@@ -18,7 +18,7 @@ export class WorkspaceDatasetsPage {
   }
 
   get newVersionButton(): Locator {
-    return this.page.getByRole("button", { name: "Create new version" });
+    return this.page.getByRole("button", { name: "New version", exact: true });
   }
 
   get newVersionDialog(): Locator {
@@ -185,20 +185,19 @@ export class WorkspaceDatasetsPage {
 
   // --- access --------------------------------------------------------------
 
-  get organizationShareSwitch(): Locator {
-    return this.page.getByRole("switch", {
-      name: "Share with the whole Organization",
-    });
+  /** The title of the Access management tab's visibility summary, which doubles as its control. */
+  get visibilityPicker(): Locator {
+    return this.page.getByRole("button", { name: "Visibility", exact: true });
   }
 
+  /** Switching between private and organization applies straight away, without a confirmation. */
   async setSharedWithOrganization(shared: boolean) {
-    if ((await this.organizationShareSwitch.getAttribute("aria-checked")) !== String(shared)) {
-      await this.organizationShareSwitch.click();
-    }
-    await expect(this.organizationShareSwitch).toHaveAttribute(
-      "aria-checked",
-      String(shared),
-    );
+    const label = shared ? "Organization" : "Private";
+    await this.visibilityPicker.click();
+    await this.page
+      .getByRole("option", { name: new RegExp(`^${label}`) })
+      .click();
+    await expect(this.visibilityPicker).toHaveText(label);
   }
 
   linkRow(workspaceName: string): Locator {
@@ -208,11 +207,11 @@ export class WorkspaceDatasetsPage {
   }
 
   async shareWithWorkspace(workspaceName: string) {
-    await this.page.getByRole("button", { name: "Share with a workspace" }).click();
-    const dialog = this.page.getByRole("dialog");
-    await dialog.getByRole("combobox", { name: "Select a workspace" }).fill(workspaceName);
+    await this.page.getByRole("button", { name: "Add workspace" }).click();
+    const dialog = dialogTitled(this.page, /with a workspace$/);
+    await dialog.getByRole("combobox").fill(workspaceName);
     await this.page.getByRole("option", { name: workspaceName, exact: true }).click();
-    await dialog.getByRole("button", { name: "Link" }).click();
+    await dialog.getByRole("button", { name: "Share", exact: true }).click();
     await expect(dialog).toBeHidden();
     await expect(this.linkRow(workspaceName)).toBeVisible();
   }
