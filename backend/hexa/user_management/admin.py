@@ -254,6 +254,10 @@ class CustomUserAdmin(UserAdmin):
     search_fields = ("case_insensitive_email", "first_name", "last_name")
     ordering = None
 
+    def has_delete_permission(self, request, obj=None):
+        # Users are never hard deleted: deactivate them with `is_active` instead.
+        return False
+
     @staticmethod
     def teams(user: User):
         first_teams = list(user.team_set.all()[:2])

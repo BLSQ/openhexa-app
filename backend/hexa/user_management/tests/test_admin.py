@@ -85,3 +85,40 @@ class OrganizationMembershipAdminTest(TestCase):
         self.assertEqual(
             [result["text"] for result in response.json()["results"]], ["alpha"]
         )
+
+
+class UserAdminTest(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.STAFF = User.objects.create_user(
+            "staff@openhexa.org", "password", is_staff=True, is_superuser=True
+        )
+        cls.JANE = User.objects.create_user("jane@openhexa.org", "password")
+
+    def setUp(self):
+        self.client.force_login(self.STAFF)
+
+    def test_users_cannot_be_deleted(self):
+        response = self.client.post(
+            reverse("admin:user_management_user_delete", args=[self.JANE.pk]),
+            {"post": "yes"},
+        )
+        self.assertEqual(response.status_code, 403)
+
+        response = self.client.post(
+            reverse("admin:user_management_user_changelist"),
+            {
+                "action": "delete_selected",
+                "_selected_action": [self.JANE.pk],
+                "post": "yes",
+            },
+        )
+        self.assertNotEqual(response.status_code, 302)
+        self.assertTrue(User.objects.filter(pk=self.JANE.pk).exists())
+
+    def test_users_can_be_deactivated(self):
+        response = self.client.get(
+            reverse("admin:user_management_user_change", args=[self.JANE.pk])
+        )
+        self.assertContains(response, 'name="is_active"')
+        self.assertNotContains(response, "deletelink")
