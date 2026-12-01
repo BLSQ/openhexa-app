@@ -81,11 +81,17 @@ def _failure_detail(response: requests.Response) -> str:
 
 
 class ForgejoClient(GitClient):
-    def __init__(self, *, url: str, username: str, password: str):
+    def __init__(
+        self, *, url: str, username: str, password: str, token: str | None = None
+    ):
         self._url = url.rstrip("/")
         self._username = username
+        self._password = password
         self._session = requests.Session()
-        self._session.auth = (username, password)
+        if token:
+            self._session.headers["Authorization"] = f"token {token}"
+        else:
+            self._session.auth = (username, password)
 
     def _send(self, method: str, url: str, **kwargs) -> requests.Response:
         kwargs.setdefault("timeout", REQUEST_TIMEOUT)
@@ -248,14 +254,13 @@ class ForgejoClient(GitClient):
         refuses to import from private network addresses, itself included.
         Credentials go in their own fields since Forgejo rejects them in the URL.
         """
-        username, password = self._session.auth
         response = self._request(
             "POST",
             "/repos/migrate",
             json={
                 "clone_addr": f"{self._url}/{source_org_slug}/{source_repo_name}.git",
-                "auth_username": username,
-                "auth_password": password,
+                "auth_username": self._username,
+                "auth_password": self._password,
                 "repo_owner": target_org_slug,
                 "repo_name": target_repo_name,
                 "service": "git",
@@ -575,5 +580,6 @@ def get_forgejo_client() -> GitClient:
             url=settings.GIT_SERVER_URL,
             username=settings.GIT_SERVER_ADMIN_USERNAME,
             password=settings.GIT_SERVER_ADMIN_PASSWORD,
+            token=settings.GIT_SERVER_ADMIN_TOKEN,
         )
     return _forgejo_client

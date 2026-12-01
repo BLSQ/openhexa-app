@@ -1416,6 +1416,7 @@ class ForgejoClientGetForgejoClientTest(TestCase):
         GIT_SERVER_URL="http://test-forgejo:3000",
         GIT_SERVER_ADMIN_USERNAME="admin",
         GIT_SERVER_ADMIN_PASSWORD="secret",
+        GIT_SERVER_ADMIN_TOKEN="tok",
     )
     def test_get_forgejo_client(self):
         import hexa.git.forgejo as forgejo_module
@@ -1426,6 +1427,6 @@ class ForgejoClientGetForgejoClientTest(TestCase):
         self.assertIsInstance(client, ForgejoClient)
         self.assertEqual(client._url, "http://test-forgejo:3000")
         self.assertEqual(client._username, "admin")
-        self.assertEqual(client._session.auth, ("admin", "secret"))
+        self.assertEqual(client._session.headers["Authorization"], "token tok")
 
         forgejo_module._forgejo_client = None
