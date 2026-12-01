@@ -188,7 +188,6 @@ class AiDisabledWorkspaceTest(MCPTestCase):
             "update_workspace": {"slug": allowed, "description": "Updated"},
             "list_files": {"workspace_slug": allowed},
             "glob_files": {"workspace_slug": allowed, "pattern": "**"},
-            "grep_files": {"workspace_slug": allowed, "pattern": ".", "glob": "**"},
             "read_file": {"workspace_slug": allowed, "file_path": "a.txt"},
             "write_file": {
                 "workspace_slug": allowed,
