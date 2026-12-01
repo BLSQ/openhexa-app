@@ -97,6 +97,21 @@ class ToolCallAdminTest(MCPTestCase):
         self.assertEqual(response.status_code, 403)
         self.assertTrue(ToolCall.objects.filter(pk=self.VIEWER_CALL.pk).exists())
 
+    def test_tool_calls_are_deleted_with_their_user(self):
+        user = User.objects.create_user("leaving@openhexa.org", "password")
+        call = ToolCall.objects.create(
+            user=user, tool_name="list_files", arguments={}, success=True
+        )
+
+        response = self.client.post(
+            reverse("admin:user_management_user_delete", args=[user.pk]),
+            {"post": "yes"},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(User.objects.filter(pk=user.pk).exists())
+        self.assertFalse(ToolCall.objects.filter(pk=call.pk).exists())
+
     def test_list_renders_calls_with_non_object_arguments(self):
         ToolCall.objects.create(
             user=self.USER_VIEWER,
