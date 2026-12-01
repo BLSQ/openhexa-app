@@ -201,17 +201,19 @@ export class WorkspaceWebappsPage {
     await expect(this.toast("Web app updated successfully")).toBeVisible();
   }
 
-  /** Visibility is changed from the page header, behind a confirmation. */
+  /** Visibility is changed from the Share dialog of the page header. */
   async setPublic(isPublic: boolean) {
-    const action = isPublic ? "Make public" : "Make private";
-    await this.page.getByRole("button", { name: action, exact: true }).click();
-    await this.page
-      .getByRole("dialog")
-      .getByRole("button", { name: action, exact: true })
+    await this.page.getByRole("button", { name: "Share", exact: true }).click();
+    const dialog = dialogTitled(this.page, "Share");
+    // The radio inputs are visually hidden: their labels are what is clicked.
+    await dialog
+      .getByText(isPublic ? "Public" : "Private", { exact: true })
       .click();
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
     await expect(
       this.toast(isPublic ? "Web app is now public" : "Web app is now private"),
     ).toBeVisible();
+    await expect(dialog).toBeHidden();
   }
 
   // --- play ----------------------------------------------------------------

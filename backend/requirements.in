@@ -37,7 +37,7 @@ uvicorn
 dhis2.py
 
 # connector_s3
-boto3==1.43.118
+boto3==1.44.9
 moto[s3]
 
 # connector_airflow
@@ -91,9 +91,9 @@ azure-storage-blob
 azure-identity
 
 # AI assistant
-pydantic-ai-slim[anthropic,google,openai]==2.55.0
-pydantic-evals==2.55.0
-genai-prices==0.1.13
+pydantic-ai-slim[anthropic,google,openai]==2.69.0
+pydantic-evals==2.69.0
+genai-prices==0.2.5
 anthropic[vertex]
 logfire==4.41.0
 vcrpy
