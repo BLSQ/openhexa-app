@@ -4,6 +4,7 @@ from logging import getLogger
 import sentry_sdk
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, render
+from django.utils import timezone
 
 from hexa.superset.models import SupersetDashboard
 from hexa.webapps.models import Webapp
@@ -81,7 +82,7 @@ def view_superset_dashboard_by_external_id(
     Warning: This endpoint is only implemented to ease the migration from the Vercel app to the new system of embedded dashboard.
     It has to be removed in the future once the app https://vercel.com/bluesquare/superset-dashboards-poc is deleted.
     """
-    if date.today() >= LEGACY_ENDPOINT_SUNSET_DATE:
+    if timezone.localdate() >= LEGACY_ENDPOINT_SUNSET_DATE:
         return HttpResponse(
             "This endpoint has been removed. Please use the new dashboard URL. Contact the OpenHEXA team for more information.",
             status=410,

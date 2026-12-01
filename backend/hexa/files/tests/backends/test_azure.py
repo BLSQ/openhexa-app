@@ -13,7 +13,7 @@ class AzureBlobStorageTest(StorageTestMixin, TestCase):
         super().setUp()
         # Check that Azurite is running
         try:
-            response = requests.get(settings.AZURITE_TEST_SERVER)
+            response = requests.get(settings.AZURITE_TEST_SERVER, timeout=5)
             if not response.headers.get("Server").startswith("Azurite-Blob"):
                 raise Exception("Azurite is not running")
         except Exception:

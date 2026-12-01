@@ -583,7 +583,9 @@ class DAGRun(Base, WithStatus):
             {
                 "priority": priority if priority else "info",
                 "message": message,
-                "timestamp": datetime.utcnow().isoformat(),
+                # Stored as a naive UTC string; existing rows and their readers
+                # depend on that format.
+                "timestamp": datetime.utcnow().isoformat(),  # noqa: DTZ003
             }
         )
         self.save()
