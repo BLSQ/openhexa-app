@@ -51,11 +51,7 @@ class ToolCallAdmin(admin.ModelAdmin):
         return False
 
     def has_delete_permission(self, request, obj=None):
-        # Tool calls cascade with their user, and the admin refuses a cascade it may
-        # not delete, so only deleting them from their own pages is blocked.
-        if request.resolver_match.url_name.startswith("mcp_toolcall_"):
-            return False
-        return super().has_delete_permission(request, obj)
+        return False
 
     @admin.display(description="User", ordering="user__email")
     def user_calls(self, obj):
