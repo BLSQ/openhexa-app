@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.23.1](https://github.com/BLSQ/openhexa-app/compare/5.23.0...5.23.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* MCP for Claude desktop app ([#2307](https://github.com/BLSQ/openhexa-app/issues/2307)) ([ea630d7](https://github.com/BLSQ/openhexa-app/commit/ea630d7dd16a644281d3b847e707d21a2f4591f0))
+
 ## [5.23.0](https://github.com/BLSQ/openhexa-app/compare/5.22.2...5.23.0) (2026-11-27)
 
 
