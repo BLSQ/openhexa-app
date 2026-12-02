@@ -1,5 +1,23 @@
 # Changelog
 
+## [5.24.0](https://github.com/BLSQ/openhexa-app/compare/5.23.0...5.24.0) (2026-12-02)
+
+
+### Features
+
+* **analytics:** add organization context to Mixpanel user profiles and events ([#2287](https://github.com/BLSQ/openhexa-app/issues/2287)) ([ec02718](https://github.com/BLSQ/openhexa-app/commit/ec0271809bfdacca6704972e7ea4367961604fa4))
+* **analytics:** track workspace, connection, webapp, and dataset visibility events ([#2286](https://github.com/BLSQ/openhexa-app/issues/2286)) ([83ef890](https://github.com/BLSQ/openhexa-app/commit/83ef8905c4739d63a4efe113ed6aaaffec8648c9))
+* **analytics:** wire data-mp-no-record privacy hook and remove unused pageView ([#2288](https://github.com/BLSQ/openhexa-app/issues/2288)) ([8418b57](https://github.com/BLSQ/openhexa-app/commit/8418b572abdbbd222662a86ff42842ebb357060f))
+* enable block ai on workspace (HEXA-1918) ([#2265](https://github.com/BLSQ/openhexa-app/issues/2265)) ([aff65d8](https://github.com/BLSQ/openhexa-app/commit/aff65d89bdf7ac562ad5c118f61fdbb93752999a))
+* sign in/up with Google (HEXA-1958) ([#2272](https://github.com/BLSQ/openhexa-app/issues/2272)) ([19e4d80](https://github.com/BLSQ/openhexa-app/commit/19e4d80437cc761f43d14b38dd7cf1ea050e8daa))
+
+
+### Bug Fixes
+
+* **analytics:** reset Mixpanel identity and stop replay on logout ([#2289](https://github.com/BLSQ/openhexa-app/issues/2289)) ([35e6900](https://github.com/BLSQ/openhexa-app/commit/35e69006ab271268994d534202f978b891298a12))
+* check if user is active for webapp tokens ([#2296](https://github.com/BLSQ/openhexa-app/issues/2296)) ([506cd78](https://github.com/BLSQ/openhexa-app/commit/506cd78a191fa105f1aeafb0d79d3c989068044b))
+* use token auth with forgejo (HEXA-1960) ([#2298](https://github.com/BLSQ/openhexa-app/issues/2298)) ([39c1585](https://github.com/BLSQ/openhexa-app/commit/39c15859f309644f9d6488577a48d8fa927bd54b))
+
 ## [5.23.0](https://github.com/BLSQ/openhexa-app/compare/5.22.2...5.23.0) (2026-11-27)
 
 
