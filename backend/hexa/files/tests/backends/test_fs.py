@@ -264,6 +264,33 @@ class FileSystemStorageTest(StorageTestMixin, TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(b"".join(resp.streaming_content), bytes(range(100)))
 
+    def test_download_file_if_range_served_in_full(self):
+        resp = self._download(
+            "tiles.pmtiles",
+            bytes(range(100)),
+            Range="bytes=10-19",
+            **{"If-Range": '"old-version"'},
+        )
+
+        self.assertEqual(resp.status_code, 200)
+        self.assertNotIn("Content-Range", resp)
+        self.assertEqual(b"".join(resp.streaming_content), bytes(range(100)))
+
+    def test_head_download_file_ignores_range(self):
+        self.storage.create_bucket("default-bucket")
+        self.storage.save_object("default-bucket", "tiles.pmtiles", bytes(100))
+        url = self.storage.generate_download_url(
+            bucket_name="default-bucket", target_key="tiles.pmtiles"
+        )
+        for header in ["bytes=10-19", "bytes=100-"]:
+            with self.subTest(range=header):
+                with patch("hexa.files.views.storage", self.storage):
+                    resp = self.client.head(url, headers={"Range": header})
+
+                self.assertEqual(resp.status_code, 200)
+                self.assertEqual(resp["Content-Length"], "100")
+                self.assertNotIn("Content-Range", resp)
+
     def test_download_file_range_keeps_attachment(self):
         self.storage.create_bucket("default-bucket")
         self.storage.save_object("default-bucket", "data.parquet", bytes(100))

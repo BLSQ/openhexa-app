@@ -64,8 +64,13 @@ def _ranged_file_response(
     (PMTiles, Parquet, COG) can be read in slices like on the cloud storage backends.
     """
     size = os.path.getsize(full_path)
+    range_header = request.headers.get("Range")
+    # Ranges only apply to GET, and as no validator (ETag, Last-Modified) is sent, an
+    # If-Range never matches: both mean serving the whole file (RFC 9110 §14.2, §13.1.5).
+    if request.method != "GET" or "If-Range" in request.headers:
+        range_header = None
     try:
-        byte_range = parse_byte_range(request.headers.get("Range"), size)
+        byte_range = parse_byte_range(range_header, size)
     except RangeNotSatisfiable:
         response = HttpResponse(status=416)
         response["Content-Range"] = f"bytes */{size}"
