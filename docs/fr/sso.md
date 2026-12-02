@@ -70,6 +70,7 @@ Définissez les variables d'environnement suivantes dans votre déploiement :
 | `OIDC_{ID}_CLIENT_SECRET` | Non | Secret client OAuth2. Requis pour les clients confidentiels. |
 | `OIDC_{ID}_DISPLAY_NAME` | Non | Libellé affiché sur le bouton de connexion. Par défaut, l'identifiant du fournisseur en majuscules. |
 | `OIDC_{ID}_NEW_ACCOUNT_EMAIL_RECIPIENTS` | Non | Liste d'adresses e-mail d'administrateurs à notifier lorsqu'un nouveau compte OpenHEXA est créé automatiquement via ce fournisseur. |
+| `OIDC_{ID}_ALLOW_SIGNUP` | Non | Vaut `true` par défaut, ce qui crée un compte pour tout utilisateur du fournisseur d'identité. Définissez `false` pour n'accepter que les utilisateurs existants et ceux qui ont une invitation en attente à un espace de travail ou à une organisation. Utilisez `false` pour les fournisseurs publics comme Google, sauf si tout le monde peut s'inscrire. |
 | `OIDC_{ID}_CALLBACK_PATH` | Non | Chemin personnalisé de l'URI de redirection, sans barre oblique initiale, par exemple `polio/login/callback/`. À définir lorsque le fournisseur d'identité a enregistré une ancienne URI de redirection à un chemin non standard et que vous souhaitez qu'OpenHEXA la respecte sans demander à l'administrateur du fournisseur d'en enregistrer une nouvelle. |
 | `OIDC_{ID}_LOGIN_PATH` | Non | Chemin de connexion associé, par exemple `polio/login/`. Nécessaire uniquement si `OIDC_{ID}_CALLBACK_PATH` est défini et que les utilisateurs lancent la connexion directement depuis cette URL. |
 
@@ -133,9 +134,10 @@ Le document de découverte d'Entra ID est disponible à `{SERVER_URL}/.well-know
 
 Lorsqu'un utilisateur s'authentifie pour la première fois et qu'aucun compte OpenHEXA n'existe pour son adresse e-mail :
 
-1. Un compte est créé automatiquement à partir des claims OIDC : `email`, `given_name` (ou `first_name`) et `family_name` (ou `last_name`).
-2. Le compte n'a pas de mot de passe utilisable — l'utilisateur ne peut se connecter que via le fournisseur d'identité.
-3. Si `OIDC_{ID}_NEW_ACCOUNT_EMAIL_RECIPIENTS` est défini, un e-mail de notification est envoyé aux adresses listées.
+1. Si `OIDC_{ID}_ALLOW_SIGNUP` vaut `false` et qu'aucune invitation à un espace de travail ou à une organisation n'est en attente pour cet e-mail, l'utilisateur est renvoyé vers la page de connexion avec une erreur et aucun compte n'est créé.
+2. Un compte est créé automatiquement à partir des claims OIDC : `email`, `given_name` (ou `first_name`) et `family_name` (ou `last_name`).
+3. Le compte n'a pas de mot de passe utilisable — l'utilisateur ne peut se connecter que via le fournisseur d'identité.
+4. Si `OIDC_{ID}_NEW_ACCOUNT_EMAIL_RECIPIENTS` est défini, un e-mail de notification est envoyé aux adresses listées.
 
 ### Utilisateurs existants
 
