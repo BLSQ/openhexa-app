@@ -20,8 +20,23 @@ from hexa.workspaces.models import Workspace
 PUBLIC_FILE_CACHE_MAX_AGE = 300
 
 
+def _with_open_cors(response: HttpResponse) -> HttpResponse:
+    # Public files and download links carry no credentials (a download link is
+    # authorized by its token, like a signed cloud storage URL), so any origin is allowed.
+    # Range readers learn the file size from Content-Range, which must be exposed.
+    response["Access-Control-Allow-Origin"] = "*"
+    response["Access-Control-Allow-Methods"] = "GET, HEAD, OPTIONS"
+    response["Access-Control-Allow-Headers"] = "Range"
+    response[
+        "Access-Control-Expose-Headers"
+    ] = "Content-Range, Accept-Ranges, Content-Length"
+    return response
+
+
 @xframe_options_exempt
 def download_file(request: HttpRequest, token: str) -> HttpResponse:
+    if request.method == "OPTIONS":
+        return _with_open_cors(HttpResponse(status=204))
     if hasattr(storage, "get_bucket_object_by_token") is False:
         return HttpResponseBadRequest("Storage does not support token-based access")
     object = storage.get_bucket_object_by_token(token)
@@ -29,7 +44,7 @@ def download_file(request: HttpRequest, token: str) -> HttpResponse:
     as_attachment = request.GET.get("attachment", "false") == "true"
     response = _ranged_file_response(request, full_path, as_attachment)
     response["Content-Security-Policy"] = "sandbox"
-    return response
+    return _with_open_cors(response)
 
 
 def _read_bytes(filelike, length: int):
@@ -89,19 +104,10 @@ def upload_file(request: HttpRequest, token: str) -> HttpResponse:
         return HttpResponseBadRequest("Invalid token")
 
 
-def _with_public_cors(response: HttpResponse) -> HttpResponse:
-    # Public files are meant to be embedded anywhere (web apps, maps, notebooks) and
-    # carry no credentials, so any origin is allowed.
-    response["Access-Control-Allow-Origin"] = "*"
-    response["Access-Control-Allow-Methods"] = "GET, HEAD, OPTIONS"
-    response["Access-Control-Allow-Headers"] = "Range"
-    return response
-
-
 @require_http_methods(["GET", "HEAD", "OPTIONS"])
 def public_file(request: HttpRequest, workspace_slug: str, path: str) -> HttpResponse:
     if request.method == "OPTIONS":
-        return _with_public_cors(HttpResponse(status=204))
+        return _with_open_cors(HttpResponse(status=204))
 
     workspace = Workspace.objects.filter(slug=workspace_slug).first()
     if workspace is None or not public_files_served(workspace):
@@ -126,4 +132,4 @@ def public_file(request: HttpRequest, workspace_slug: str, path: str) -> HttpRes
     # redirect never points to an expired URL, while repeated reads (map tiles) reuse it.
     response["Cache-Control"] = f"public, max-age={PUBLIC_FILE_CACHE_MAX_AGE}"
     response["Referrer-Policy"] = "no-referrer"
-    return _with_public_cors(response)
+    return _with_open_cors(response)

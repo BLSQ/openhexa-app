@@ -295,16 +295,45 @@ class FileSystemStorageTest(StorageTestMixin, TestCase):
 
     def test_head_download_file(self):
         self.storage.create_bucket("default-bucket")
-        self.storage.save_object("default-bucket", "tiles.pmtiles", bytes(100))
+        self.storage.save_object("default-bucket", "tiles.pmtiles", b"a" * 1000)
         url = self.storage.generate_download_url(
             bucket_name="default-bucket", target_key="tiles.pmtiles"
         )
         with patch("hexa.files.views.storage", self.storage):
-            resp = self.client.head(url)
+            # Browsers always send Accept-Encoding: gzip.
+            resp = self.client.head(url, headers={"Accept-Encoding": "gzip"})
 
         self.assertEqual(resp.status_code, 200)
-        self.assertEqual(resp["Content-Length"], "100")
+        self.assertNotIn("Content-Encoding", resp)
+        self.assertEqual(resp["Content-Length"], "1000")
         self.assertEqual(resp["Accept-Ranges"], "bytes")
+
+    def test_download_file_is_readable_cross_origin(self):
+        resp = self._download(
+            "tiles.pmtiles",
+            bytes(range(100)),
+            Range="bytes=0-9",
+            Origin="https://app.webapps.example.com",
+        )
+
+        self.assertEqual(resp.status_code, 206)
+        self.assertEqual(resp["Access-Control-Allow-Origin"], "*")
+        self.assertIn("Content-Range", resp["Access-Control-Expose-Headers"])
+        self.assertNotIn("Access-Control-Allow-Credentials", resp)
+
+    def test_download_file_preflight(self):
+        resp = self.client.options(
+            "/files/dl/some-token/",
+            headers={
+                "Origin": "https://app.webapps.example.com",
+                "Access-Control-Request-Method": "GET",
+                "Access-Control-Request-Headers": "range",
+            },
+        )
+
+        self.assertEqual(resp.status_code, 204)
+        self.assertEqual(resp["Access-Control-Allow-Origin"], "*")
+        self.assertIn("Range", resp["Access-Control-Allow-Headers"])
 
     def test_get_mount_config(self):
         self.assertEqual(
