@@ -56,7 +56,7 @@ Le flux de connexion utilise le grant Authorization Code avec PKCE :
 5. La claim d'e-mail de l'utilisateur est utilisée pour trouver ou créer un compte OpenHEXA.
 
 !!! info "Connexion par mot de passe"
-    Lorsqu'un fournisseur OIDC est configuré, le formulaire de connexion par mot de passe est automatiquement masqué. C'est intentionnel pour les déploiements où tous les utilisateurs doivent s'authentifier via le fournisseur d'identité. L'activation simultanée des deux méthodes n'est pas prise en charge.
+    Lorsqu'un fournisseur OIDC est configuré, le formulaire de connexion par mot de passe est masqué par défaut, pour les déploiements où tous les utilisateurs doivent s'authentifier via le fournisseur d'identité. Définissez `PASSWORD_LOGIN_ENABLED=true` pour proposer la connexion par mot de passe à côté des boutons des fournisseurs (par exemple, Google à côté de l'e-mail et du mot de passe).
 
 ## Configurer un fournisseur
 

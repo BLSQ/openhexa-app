@@ -56,7 +56,7 @@ The login flow uses the standard Authorization Code grant with PKCE:
 5. The user's email claim is used to find or create an OpenHEXA account.
 
 !!! info "Password login"
-    When any OIDC provider is configured, the password login form is hidden automatically. This is intentional for deployments where all users must authenticate through the identity provider. Enabling both methods simultaneously is not supported.
+    When any OIDC provider is configured, the password login form is hidden by default, for deployments where all users must authenticate through the identity provider. Set `PASSWORD_LOGIN_ENABLED=true` to offer password login alongside the provider buttons (for example, Google next to email and password).
 
 ## Configuring a provider
 
