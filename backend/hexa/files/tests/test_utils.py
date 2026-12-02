@@ -62,6 +62,9 @@ class ParseByteRangeTest(TestCase):
             "bytes=abc-def",
             "bytes=0-10,20-30",
             "bytes=10-5",
+            "bytes=" + "1" * 5000 + "-",
+            "bytes=0-" + "9" * 5000,
+            "bytes=\u0661-\u0662",
         ]:
             with self.subTest(header=header):
                 self.assertIsNone(parse_byte_range(header, 100))
@@ -74,6 +77,8 @@ class ParseByteRangeTest(TestCase):
             ("bytes=-500", (0, 99)),
             ("bytes=90-500", (90, 99)),
             ("bytes=99-99", (99, 99)),
+            ("Bytes=0-9", (0, 9)),
+            ("BYTES=-10", (90, 99)),
         ]:
             with self.subTest(header=header):
                 self.assertEqual(parse_byte_range(header, 100), expected)

@@ -1,7 +1,8 @@
 import posixpath
 import re
 
-BYTE_RANGE_RE = re.compile(r"bytes=(\d*)-(\d*)")
+# Bounded so that int() never meets a huge digit run, which raises past 4300 digits.
+BYTE_RANGE_RE = re.compile(r"bytes=([0-9]{0,19})-([0-9]{0,19})", re.IGNORECASE)
 
 
 class RangeNotSatisfiable(Exception):
