@@ -362,6 +362,22 @@ class FileSystemStorageTest(StorageTestMixin, TestCase):
         self.assertEqual(resp["Access-Control-Allow-Origin"], "*")
         self.assertIn("Range", resp["Access-Control-Allow-Headers"])
 
+    def test_download_file_preflight_from_webapp_origin(self):
+        # Web app origins are answered by django-cors-headers (see hexa.webapps.apps), and
+        # browsers preflight suffix ranges (bytes=-N), so CORS_ALLOW_HEADERS needs "range".
+        webapp_origin = f"https://probe-app.{settings.WEBAPPS_DOMAIN_HOST}"
+        resp = self.client.options(
+            "/files/dl/sometoken/",
+            headers={
+                "Origin": webapp_origin,
+                "Access-Control-Request-Method": "GET",
+                "Access-Control-Request-Headers": "range",
+            },
+        )
+
+        self.assertEqual(resp["Access-Control-Allow-Origin"], webapp_origin)
+        self.assertIn("range", resp["Access-Control-Allow-Headers"].lower())
+
     def test_get_mount_config(self):
         self.assertEqual(
             self.storage.get_bucket_mount_config("my_bucket"),
