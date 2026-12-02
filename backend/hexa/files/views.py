@@ -1,3 +1,5 @@
+import os
+
 from django.http import (
     FileResponse,
     Http404,
@@ -12,6 +14,7 @@ from django.views.decorators.http import require_http_methods
 
 from hexa.files import storage
 from hexa.files.public import find_public_file, public_files_served
+from hexa.files.utils import RangeNotSatisfiable, parse_byte_range
 from hexa.workspaces.models import Workspace
 
 PUBLIC_FILE_CACHE_MAX_AGE = 300
@@ -23,11 +26,52 @@ def download_file(request: HttpRequest, token: str) -> HttpResponse:
         return HttpResponseBadRequest("Storage does not support token-based access")
     object = storage.get_bucket_object_by_token(token)
     full_path = storage.path(object.path)
-    as_attachment = request.GET.get("attachment", "false")
-    response = FileResponse(
-        open(full_path, "rb"), as_attachment=as_attachment == "true"
-    )
+    as_attachment = request.GET.get("attachment", "false") == "true"
+    response = _ranged_file_response(request, full_path, as_attachment)
     response["Content-Security-Policy"] = "sandbox"
+    return response
+
+
+def _read_bytes(filelike, length: int):
+    remaining = length
+    while remaining > 0:
+        chunk = filelike.read(min(FileResponse.block_size, remaining))
+        if not chunk:
+            break
+        remaining -= len(chunk)
+        yield chunk
+
+
+def _ranged_file_response(
+    request: HttpRequest, full_path, as_attachment: bool
+) -> HttpResponse:
+    """Serve a file, or the single byte range asked for, so that cloud-native formats
+    (PMTiles, Parquet, COG) can be read in slices like on the cloud storage backends.
+    """
+    size = os.path.getsize(full_path)
+    try:
+        byte_range = parse_byte_range(request.headers.get("Range"), size)
+    except RangeNotSatisfiable:
+        response = HttpResponse(status=416)
+        response["Content-Range"] = f"bytes */{size}"
+        response["Accept-Ranges"] = "bytes"
+        return response
+
+    filelike = open(full_path, "rb")
+    response = FileResponse(filelike, as_attachment=as_attachment)
+    response["Accept-Ranges"] = "bytes"
+    if byte_range is None:
+        return response
+
+    start, end = byte_range
+    length = end - start + 1
+    filelike.seek(start)
+    # FileResponse would stream up to the end of the file: swap in a bounded stream. The
+    # file stays registered for closing by FileResponse.
+    response.streaming_content = _read_bytes(filelike, length)
+    response.status_code = 206
+    response["Content-Length"] = length
+    response["Content-Range"] = f"bytes {start}-{end}/{size}"
     return response
 
 

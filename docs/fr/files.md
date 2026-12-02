@@ -45,7 +45,7 @@ https://<votre-instance-openhexa>/files/<slug_du_workspace>/public/<chemin_dans_
 
 Par exemple, `public/maps/regions.pmtiles` est servi à `/files/<slug_du_workspace>/public/maps/regions.pmtiles`.
 
-- L'URL redirige vers un lien de téléchargement temporaire du stockage. Sur un stockage cloud (Google Cloud Storage, S3, Azure), les requêtes partielles (range) sont prises en charge. Le stockage sur système de fichiers local renvoie toujours le fichier entier.
+- L'URL redirige vers un lien de téléchargement temporaire du stockage. Les requêtes partielles (range) sont prises en charge sur tous les types de stockage : les bibliothèques cartographiques et des outils comme DuckDB peuvent ne lire que les parties d'un fichier dont ils ont besoin.
 - Les fichiers sont toujours envoyés en téléchargement : ouvrir un lien dans un onglet télécharge le fichier au lieu de l'afficher. La lecture depuis du code (`fetch()`, `<img>`, bibliothèques cartographiques) n'est pas affectée.
 - N'importe quel site web peut récupérer ces fichiers (CORS ouvert à toutes les origines). Sur Azure, l'accès depuis d'autres origines nécessite aussi de configurer CORS sur le compte de stockage, OpenHEXA ne le faisant pas.
 - Le contenu des dossiers n'est jamais listé, et les fichiers en dehors du dossier `public`, ou dont le nom commence par un ".", ne sont jamais servis.

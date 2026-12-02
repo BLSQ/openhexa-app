@@ -3,11 +3,14 @@ import shutil
 from io import BytesIO
 from pathlib import Path
 from tempfile import mkdtemp
+from types import SimpleNamespace
 from unittest.mock import patch
 
+from django.conf import settings
 from django.core.files.uploadedfile import SimpleUploadedFile
 
 from hexa.core.test import TestCase
+from hexa.datasets.api import generate_download_url as generate_dataset_download_url
 from hexa.files.backends.fs import FileSystemStorage
 from hexa.files.tests.backends.base import StorageTestMixin
 
@@ -204,6 +207,104 @@ class FileSystemStorageTest(StorageTestMixin, TestCase):
 
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp["Content-Security-Policy"], "sandbox")
+
+    def _download(self, key, content, **headers):
+        self.storage.create_bucket("default-bucket")
+        self.storage.save_object("default-bucket", key, content)
+        url = self.storage.generate_download_url(
+            bucket_name="default-bucket", target_key=key
+        )
+        with patch("hexa.files.views.storage", self.storage):
+            return self.client.get(url, headers=headers)
+
+    def test_download_file_advertises_ranges(self):
+        resp = self._download("tiles.pmtiles", bytes(range(100)))
+
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp["Accept-Ranges"], "bytes")
+        self.assertEqual(resp["Content-Length"], "100")
+        self.assertEqual(b"".join(resp.streaming_content), bytes(range(100)))
+
+    def test_download_file_range(self):
+        resp = self._download("tiles.pmtiles", bytes(range(100)), Range="bytes=10-19")
+
+        self.assertEqual(resp.status_code, 206)
+        self.assertEqual(resp["Content-Range"], "bytes 10-19/100")
+        self.assertEqual(resp["Content-Length"], "10")
+        self.assertEqual(resp["Accept-Ranges"], "bytes")
+        self.assertEqual(resp["Content-Security-Policy"], "sandbox")
+        self.assertEqual(b"".join(resp.streaming_content), bytes(range(10, 20)))
+
+    def test_download_file_suffix_range(self):
+        resp = self._download("tiles.pmtiles", bytes(range(100)), Range="bytes=-5")
+
+        self.assertEqual(resp.status_code, 206)
+        self.assertEqual(resp["Content-Range"], "bytes 95-99/100")
+        self.assertEqual(b"".join(resp.streaming_content), bytes(range(95, 100)))
+
+    def test_download_file_range_larger_than_a_block(self):
+        content = bytes(range(256)) * 100
+        resp = self._download("tiles.pmtiles", content, Range="bytes=1000-")
+
+        self.assertEqual(resp.status_code, 206)
+        self.assertEqual(resp["Content-Length"], str(len(content) - 1000))
+        self.assertEqual(b"".join(resp.streaming_content), content[1000:])
+
+    def test_download_file_range_not_satisfiable(self):
+        resp = self._download("tiles.pmtiles", bytes(range(100)), Range="bytes=100-")
+
+        self.assertEqual(resp.status_code, 416)
+        self.assertEqual(resp["Content-Range"], "bytes */100")
+
+    def test_download_file_multiple_ranges_served_in_full(self):
+        resp = self._download(
+            "tiles.pmtiles", bytes(range(100)), Range="bytes=0-9,20-29"
+        )
+
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(b"".join(resp.streaming_content), bytes(range(100)))
+
+    def test_download_file_range_keeps_attachment(self):
+        self.storage.create_bucket("default-bucket")
+        self.storage.save_object("default-bucket", "data.parquet", bytes(100))
+        url = self.storage.generate_download_url(
+            bucket_name="default-bucket",
+            target_key="data.parquet",
+            force_attachment=True,
+        )
+        with patch("hexa.files.views.storage", self.storage):
+            resp = self.client.get(url, headers={"Range": "bytes=0-9"})
+
+        self.assertEqual(resp.status_code, 206)
+        self.assertIn("attachment", resp["Content-Disposition"])
+
+    def test_download_dataset_file_range(self):
+        bucket = settings.WORKSPACE_DATASETS_BUCKET
+        self.storage.create_bucket(bucket)
+        self.storage.save_object(bucket, "dataset/v1/tiles.pmtiles", bytes(range(100)))
+        with patch("hexa.datasets.api.storage", self.storage):
+            url = generate_dataset_download_url(
+                SimpleNamespace(uri="dataset/v1/tiles.pmtiles")
+            )
+        with patch("hexa.files.views.storage", self.storage):
+            resp = self.client.get(url, headers={"Range": "bytes=0-9"})
+
+        self.assertEqual(resp.status_code, 206)
+        self.assertEqual(resp["Content-Range"], "bytes 0-9/100")
+        self.assertEqual(b"".join(resp.streaming_content), bytes(range(10)))
+
+    def test_head_download_file(self):
+        self.storage.create_bucket("default-bucket")
+        self.storage.save_object("default-bucket", "tiles.pmtiles", bytes(100))
+        url = self.storage.generate_download_url(
+            bucket_name="default-bucket", target_key="tiles.pmtiles"
+        )
+        with patch("hexa.files.views.storage", self.storage):
+            resp = self.client.head(url)
+
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp["Content-Length"], "100")
+        self.assertEqual(resp["Accept-Ranges"], "bytes")
 
     def test_get_mount_config(self):
         self.assertEqual(
