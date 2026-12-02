@@ -9,6 +9,7 @@ from django.views.decorators.http import require_POST
 from hexa.databases.api import get_db_server_credentials
 from hexa.files import storage
 from hexa.pipelines.models import PipelineRun, PipelineRunState
+from hexa.user_management.utils import is_two_factor_pending
 from hexa.workspaces.authentication import WorkspaceToken
 from hexa.workspaces.models import (
     Workspace,
@@ -66,7 +67,7 @@ def credentials(request: HttpRequest, workspace_slug: str = None) -> HttpRespons
                 {},
                 status=404,
             )
-    elif request.user.is_authenticated:  # In a notebook user session
+    elif request.user.is_authenticated and not is_two_factor_pending(request):
         if not request.user.has_perm("workspaces.launch_notebooks", workspace):
             return JsonResponse(
                 {"error": "User does not have permission to launch notebooks"},
