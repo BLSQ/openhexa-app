@@ -52,6 +52,14 @@ class HasFailuresTest(SimpleTestCase):
         result = CopyResult(webapps=WebappsResult(failed=["app"]))
         self.assertTrue(result.has_failures)
 
+    def test_true_when_the_database_failed(self):
+        result = CopyResult(database=DatabaseResult(failed="in use"))
+        self.assertTrue(result.has_failures)
+
+    def test_false_when_the_database_was_skipped(self):
+        result = CopyResult(database=DatabaseResult(skipped="not empty"))
+        self.assertFalse(result.has_failures)
+
 
 class StepStatusTest(SimpleTestCase):
     def test_a_resource_without_problems_succeeds(self):

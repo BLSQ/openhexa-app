@@ -249,6 +249,7 @@ class CopyResult:
             resource is not None and resource.failed
             for resource in (
                 self.files,
+                self.database,
                 self.connections,
                 self.pipelines,
                 self.datasets,
