@@ -234,6 +234,18 @@ def send_signup_email(signup_request):
     )
 
 
+def has_pending_invitation(email: str) -> bool:
+    """Whether a workspace or organization has invited ``email`` and is still waiting for an answer."""
+    return (
+        WorkspaceInvitation.objects.filter(
+            email__iexact=email, status=WorkspaceInvitationStatus.PENDING
+        ).exists()
+        or OrganizationInvitation.objects.filter(
+            email__iexact=email, status=OrganizationInvitationStatus.PENDING
+        ).exists()
+    )
+
+
 def accept_pending_invitations(user: User):
     """Accept all pending invitations matching the user's email."""
     pending_invitations = chain(

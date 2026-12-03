@@ -32,6 +32,15 @@ _WHO_CONFIG = {
     "new_account_email_recipients": ["admin@example.org"],
 }
 
+_GOOGLE_CONFIG = {
+    "id": "google",
+    "client_id": "test-client-id",
+    "client_secret": "test-secret",
+    "server_url": "https://accounts.google.com",
+    "display_name": "Google",
+    "new_account_email_recipients": [],
+}
+
 
 def _make_sociallogin(
     email, provider_id="who", is_existing=False, extra=None, state=None
@@ -254,6 +263,90 @@ class SaveUserTest(TestCase):
 
         self.assertEqual(user.first_name, "Jane")
         self.assertEqual(user.last_name, "Doe")
+
+
+@override_settings(OIDC_PROVIDERS=[{**_GOOGLE_CONFIG, "allow_signup": False}])
+class PreSocialLoginSignupClosedTest(TestCase):
+    """Providers with signup turned off only let existing or invited users in."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.ORGANIZATION = Organization.objects.create(name="WHO")
+        cls.WORKSPACE = create_workspace(
+            name="Workspace", slug="workspace", organization=cls.ORGANIZATION
+        )
+
+    def setUp(self):
+        self.adapter = OpenHexaSocialAccountAdapter()
+        self.request = MagicMock()
+
+    def assertRejected(self, sociallogin):
+        with self.assertRaises(ImmediateHttpResponse) as ctx:
+            self.adapter.pre_social_login(self.request, sociallogin)
+        self.assertEqual(ctx.exception.response.status_code, 302)
+        self.assertIn("sso_error=not_allowed", ctx.exception.response.url)
+
+    def test_rejects_unknown_user(self):
+        self.assertRejected(
+            _make_sociallogin("stranger@gmail.com", provider_id="google")
+        )
+
+    def test_rejects_user_with_only_a_signup_request(self):
+        SignupRequest.objects.create(email="stranger@gmail.com")
+
+        self.assertRejected(
+            _make_sociallogin("stranger@gmail.com", provider_id="google")
+        )
+
+    def test_rejects_user_with_non_pending_invitation(self):
+        WorkspaceInvitation.objects.create(
+            workspace=self.WORKSPACE,
+            email="jane@gmail.com",
+            role=WorkspaceMembershipRole.VIEWER,
+            status=WorkspaceInvitationStatus.DECLINED,
+        )
+
+        self.assertRejected(_make_sociallogin("jane@gmail.com", provider_id="google"))
+
+    def test_links_existing_user(self):
+        user = User.objects.create_user("jane@gmail.com", "unused-password")
+        sociallogin = _make_sociallogin("jane@gmail.com", provider_id="google")
+
+        self.adapter.pre_social_login(self.request, sociallogin)
+
+        sociallogin.connect.assert_called_once_with(self.request, user)
+
+    def test_allows_user_invited_to_a_workspace(self):
+        WorkspaceInvitation.objects.create(
+            workspace=self.WORKSPACE,
+            email="jane@gmail.com",
+            role=WorkspaceMembershipRole.VIEWER,
+        )
+
+        self.adapter.pre_social_login(
+            self.request, _make_sociallogin("Jane@Gmail.com", provider_id="google")
+        )
+
+    def test_allows_user_invited_to_an_organization(self):
+        OrganizationInvitation.objects.create(
+            organization=self.ORGANIZATION,
+            email="jane@gmail.com",
+            role=OrganizationMembershipRole.MEMBER,
+        )
+
+        self.adapter.pre_social_login(
+            self.request, _make_sociallogin("jane@gmail.com", provider_id="google")
+        )
+
+    @override_settings(OIDC_PROVIDERS=[{**_GOOGLE_CONFIG, "allow_signup": True}])
+    def test_allows_unknown_user_when_signup_open(self):
+        self.adapter.pre_social_login(
+            self.request, _make_sociallogin("stranger@gmail.com", provider_id="google")
+        )
+
+    @override_settings(OIDC_PROVIDERS=[_WHO_CONFIG])
+    def test_allows_unknown_user_when_provider_has_no_signup_setting(self):
+        self.adapter.pre_social_login(self.request, _make_sociallogin("jane@who.int"))
 
 
 class IsAutoSignupAllowedTest(TestCase):

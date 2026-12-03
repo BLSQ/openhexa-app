@@ -75,6 +75,8 @@ def _load_oidc_providers() -> list[dict]:
                                  redirect_uri registered at a non-standard path.
       OIDC_{ID}_LOGIN_PATH     — companion login path, e.g. "polio/login/". Optional;
                                  only needed if users will hit this URL directly.
+      OIDC_{ID}_ALLOW_SIGNUP   — "false" to only let in existing and invited users
+                                 (default "true").
 
     Hyphens in provider IDs map to underscores in env var names,
     e.g. "who-ciam" reads from OIDC_WHO_CIAM_CLIENT_ID.
@@ -107,6 +109,8 @@ def _load_oidc_providers() -> list[dict]:
                 ],
                 "callback_path": os.environ.get(f"OIDC_{env_key}_CALLBACK_PATH", ""),
                 "login_path": os.environ.get(f"OIDC_{env_key}_LOGIN_PATH", ""),
+                "allow_signup": os.environ.get(f"OIDC_{env_key}_ALLOW_SIGNUP", "true")
+                == "true",
             }
         )
     return providers
