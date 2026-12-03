@@ -15,7 +15,10 @@ jest.mock("react-toastify", () => ({
   toast: { success: jest.fn(), warning: jest.fn(), error: jest.fn() },
 }));
 
-const run = (status: WorkspaceCopyRunStatus) => ({
+const run = (
+  status: WorkspaceCopyRunStatus,
+  outcome: { error?: string; warnings?: string[] } = {},
+) => ({
   __typename: "WorkspaceCopyRun",
   id: "run-1",
   status,
@@ -26,10 +29,10 @@ const run = (status: WorkspaceCopyRunStatus) => ({
     slug: "malaria",
     name: "Malaria",
   },
-  error: null,
+  error: outcome.error ?? null,
   workspace: null,
   steps: [],
-  warnings: [],
+  warnings: outcome.warnings ?? [],
 });
 
 const activeRunMock = (active: ReturnType<typeof run> | null) => ({
@@ -37,16 +40,16 @@ const activeRunMock = (active: ReturnType<typeof run> | null) => ({
   result: { data: { activeWorkspaceCopyRun: active } },
 });
 
-const finishedRunMock = (status: WorkspaceCopyRunStatus) => ({
+const finishedRunMock = (finished: ReturnType<typeof run>) => ({
   request: {
     query: FinishedWorkspaceCopyRunDocument,
     variables: { id: "run-1" },
   },
-  result: { data: { workspaceCopyRun: run(status) } },
+  result: { data: { workspaceCopyRun: finished } },
 });
 
 const followCopyUntilItEnds = async (
-  finalStatus: WorkspaceCopyRunStatus,
+  finished: ReturnType<typeof run>,
   onFinished = jest.fn(),
 ) => {
   const wrapper = ({ children }: { children: ReactNode }) => (
@@ -54,7 +57,7 @@ const followCopyUntilItEnds = async (
       mocks={[
         activeRunMock(run(WorkspaceCopyRunStatus.Running)),
         activeRunMock(null),
-        finishedRunMock(finalStatus),
+        finishedRunMock(finished),
       ]}
       cache={new InMemoryCache(CACHE_CONFIG)}
     >
@@ -80,7 +83,7 @@ describe("useActiveWorkspaceCopyRun", () => {
 
   it("refreshes the page and announces a copy that succeeded", async () => {
     const onFinished = await followCopyUntilItEnds(
-      WorkspaceCopyRunStatus.Success,
+      run(WorkspaceCopyRunStatus.Success),
     );
 
     expect(onFinished).toHaveBeenCalledTimes(1);
@@ -89,12 +92,32 @@ describe("useActiveWorkspaceCopyRun", () => {
     );
   });
 
-  it("tells the user when the copy failed", async () => {
-    await followCopyUntilItEnds(WorkspaceCopyRunStatus.Failed);
+  it("tells the user why the copy failed", async () => {
+    await followCopyUntilItEnds(
+      run(WorkspaceCopyRunStatus.Failed, { error: "The database is in use." }),
+    );
 
     await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith("The duplication failed."),
+      expect(toast.error).toHaveBeenCalledWith(
+        "The duplication failed.\nThe database is in use.",
+        expect.objectContaining({ autoClose: false }),
+      ),
     );
     expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("lists what to check when some resources could not be copied", async () => {
+    await followCopyUntilItEnds(
+      run(WorkspaceCopyRunStatus.SuccessWithErrors, {
+        warnings: ["The database was not copied: in use"],
+      }),
+    );
+
+    await waitFor(() =>
+      expect(toast.warning).toHaveBeenCalledWith(
+        "{{name}} was created, but some resources could not be copied.\nThe database was not copied: in use",
+        expect.objectContaining({ autoClose: false }),
+      ),
+    );
   });
 });

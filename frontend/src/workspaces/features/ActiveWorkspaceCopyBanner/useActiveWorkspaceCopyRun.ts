@@ -51,18 +51,37 @@ const useActiveWorkspaceCopyRun = (onFinished: () => void) => {
         const finished = data?.workspaceCopyRun;
         if (!finished) return;
         const name = finished.targetWorkspaceName;
+        // The reason is the only thing the user can act on, so it stays up
+        // until they close it.
+        const withDetails = (headline: string, details: string[]) =>
+          [headline, ...details].join("\n");
+        const sticky = {
+          autoClose: false as const,
+          style: { whiteSpace: "pre-line" as const },
+        };
         if (finished.status === WorkspaceCopyRunStatus.Success) {
           toast.success(t("{{name}} is ready.", { name }));
         } else if (
           finished.status === WorkspaceCopyRunStatus.SuccessWithErrors
         ) {
           toast.warning(
-            t("{{name}} was created, but some resources could not be copied.", {
-              name,
-            }),
+            withDetails(
+              t(
+                "{{name}} was created, but some resources could not be copied.",
+                { name },
+              ),
+              finished.warnings,
+            ),
+            sticky,
           );
         } else if (finished.status === WorkspaceCopyRunStatus.Failed) {
-          toast.error(t("The duplication failed."));
+          toast.error(
+            withDetails(
+              t("The duplication failed."),
+              finished.error ? [finished.error] : [],
+            ),
+            sticky,
+          );
         }
       })
       .catch(() => {
