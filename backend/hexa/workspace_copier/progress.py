@@ -11,6 +11,7 @@ entrypoint supplies:
 
 import time
 from datetime import datetime
+from logging import getLogger
 from typing import Literal, Protocol, runtime_checkable
 
 from django.db.models import F, TextField, Value
@@ -20,6 +21,10 @@ from django.utils import timezone
 from hexa.workspace_copier.models import WorkspaceCopyRun
 
 Level = Literal["INFO", "WARNING", "ERROR"]
+
+logger = getLogger(__name__)
+
+HIDDEN_DETAILS = "details are in the server log"
 
 
 def format_entry(timestamp: datetime, level: Level, message: str) -> str:
@@ -31,6 +36,12 @@ def format_entry(timestamp: datetime, level: Level, message: str) -> str:
 @runtime_checkable
 class ProgressReporter(Protocol):
     def log(self, message: str, *, level: Level = "INFO") -> None:
+        ...
+
+    def step(self, name: str, status: str) -> None:
+        ...
+
+    def describe(self, exc: Exception) -> str:
         ...
 
 
@@ -46,6 +57,21 @@ class BaseReporter:
 
     def error(self, message: str) -> None:
         self.log(message, level="ERROR")
+
+    def step(self, name: str, status: str) -> None:
+        """Record that the copier ``name`` reached ``status``.
+
+        Only the async job keeps steps, to show the requester a short progress
+        list; the other flows read the log lines.
+        """
+
+    def describe(self, exc: Exception) -> str:
+        """Text of ``exc`` to put in a log line or a warning.
+
+        Copiers go through this rather than formatting the exception, so a
+        reporter read by someone who is not an administrator can hide it.
+        """
+        return str(exc).strip()
 
 
 class NullReporter(BaseReporter):
@@ -104,10 +130,14 @@ class DatabaseReporter(BaseReporter):
         max_buffer: int = 50,
     ):
         self.run_id = run.pk
+        # Any member can read their own app run, and an exception may name
+        # internal hosts or queries.
+        self.hide_exceptions = run.acts_as_requester
         self.flush_interval = flush_interval
         self.max_buffer = max_buffer
         self.buffer: list[str] = []
         self._last_flush = time.monotonic()
+        self.steps: dict[str, str] = {}
 
     def log(self, message: str, *, level: Level = "INFO") -> None:
         self.buffer.append(format_entry(timezone.localtime(), level, message))
@@ -129,4 +159,18 @@ class DatabaseReporter(BaseReporter):
         WorkspaceCopyRun.objects.filter(pk=self.run_id).update(
             logs=Concat(F("logs"), Value(chunk), output_field=TextField()),
             updated_at=timezone.now(),
+        )
+
+    def describe(self, exc: Exception) -> str:
+        if not self.hide_exceptions:
+            return super().describe(exc)
+        logger.warning("Workspace copy run %s: %r", self.run_id, exc)
+        return HIDDEN_DETAILS
+
+    def step(self, name: str, status: str) -> None:
+        # Flushed first so the logs never lag behind the step they belong to.
+        self.flush()
+        self.steps[name] = status
+        WorkspaceCopyRun.objects.filter(pk=self.run_id).update(
+            steps=self.steps, updated_at=timezone.now()
         )

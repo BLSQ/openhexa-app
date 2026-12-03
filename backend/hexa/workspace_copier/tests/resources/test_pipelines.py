@@ -37,13 +37,18 @@ class PipelinesCopierTest(SimpleTestCase):
     ):
         mock_list.return_value = [("pid-1", "my-pipeline", "My Pipeline")]
         mock_target_codes.return_value = set()  # nothing on target yet
-        mock_detail.return_value = {"type": "zipFile", "name": "My Pipeline"}
+        mock_detail.return_value = {
+            "type": "zipFile",
+            "name": "My Pipeline",
+            "schedule": "5 4 * * *",
+        }
         mock_create.return_value = ("tgt-pid", "my-pipeline")
         mock_upload.return_value = (["v1"], None)
 
         PipelinesCopier().copy(self.source, self.target, self.result, NullReporter())
 
         self.assertEqual(self.result.pipelines.created, [("my-pipeline", ["v1"])])
+        self.assertEqual(self.result.pipelines.warnings, [])
         mock_update.assert_called_once()
 
     @patch("hexa.workspace_copier.resources.pipelines._list_target_codes")

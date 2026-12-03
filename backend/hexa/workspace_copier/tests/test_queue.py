@@ -7,6 +7,7 @@ from django.utils import timezone
 from hexa.workspace_copier.models import WorkspaceCopyRun, WorkspaceCopyRunStatus
 from hexa.workspace_copier.queue import (
     INTERRUPTED_MESSAGE,
+    UNEXPECTED_FAILURE_MESSAGE,
     execute_copy_run,
     fail_interrupted_runs,
     workspace_copy_queue,
@@ -111,6 +112,24 @@ class ExecuteCopyRunTest(TestCase):
         self.assertEqual(run.result_workspace_slug, "")
         self.assertEqual(run.summary, "")
         self.assertTokensErased(run)
+
+    @patch("hexa.workspace_copier.queue.issue_requester_token", return_value="tok")
+    def test_credential_error_of_an_app_run_stays_in_the_server_log(
+        self, _token, mock_run_copy
+    ):
+        mock_run_copy.side_effect = CredentialError(
+            ["source: ListWorkspace returned HTTP 502: <html>10.2.3.4</html>"]
+        )
+        run = _create_run(source_token=None, target_token=None, acts_as_requester=True)
+
+        with self.assertLogs("hexa.workspace_copier.queue", level="ERROR") as logs:
+            execute_copy_run(str(run.id))
+
+        run.refresh_from_db()
+        self.assertEqual(run.status, WorkspaceCopyRunStatus.FAILED)
+        self.assertEqual(run.error, UNEXPECTED_FAILURE_MESSAGE)
+        self.assertNotIn("10.2.3.4", run.logs)
+        self.assertIn("10.2.3.4", logs.output[0])
 
     def test_unexpected_exception_marks_failed(self, mock_run_copy):
         mock_run_copy.side_effect = RuntimeError("boom")
