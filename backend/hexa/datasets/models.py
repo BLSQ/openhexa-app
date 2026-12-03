@@ -236,6 +236,16 @@ class Dataset(MetadataMixin, Base):
     def is_public(self) -> bool:
         return self.visibility == DatasetVisibility.PUBLIC
 
+    def is_visitor(self, user) -> bool:
+        """Whether the user reaches the dataset only because it is public.
+
+        Visitors read its content, but not who made it or which workspaces use it.
+        """
+        return (
+            self.is_public
+            and not Dataset.objects.filter_for_user(user).filter(pk=self.pk).exists()
+        )
+
     @property
     def latest_version(self):
         versions = self.get_prefetched("versions")
@@ -356,6 +366,9 @@ class Dataset(MetadataMixin, Base):
         if not (self.is_public or user.has_perm("datasets.view_dataset", self)):
             raise PermissionDenied
         return True
+
+    def can_view_metadata_authors(self, user: User):
+        return not self.is_visitor(user)
 
     def can_update_metadata(self, user: User):
         if not user.has_perm("datasets.update_dataset", self):
@@ -491,6 +504,9 @@ class DatasetVersion(MetadataMixin, Base):
             raise PermissionDenied
         return True
 
+    def can_view_metadata_authors(self, user: User):
+        return not self.dataset.is_visitor(user)
+
     def can_update_metadata(self, user: User):
         if not user.has_perm("datasets.update_dataset_version", self):
             raise PermissionDenied
@@ -601,6 +617,9 @@ class DatasetVersionFile(MetadataMixin, Base):
         ):
             raise PermissionDenied
         return True
+
+    def can_view_metadata_authors(self, user: User):
+        return not self.dataset_version.dataset.is_visitor(user)
 
     def can_update_metadata(self, user: User):
         if not user.has_perm("datasets.update_dataset_version_file", self):

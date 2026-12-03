@@ -321,19 +321,10 @@ def resolve_version_file_download_url(
 
 
 def _is_visitor(info, dataset: Dataset) -> bool:
-    """Whether the caller reaches the dataset only because it is public.
-
-    Visitors read its content, but not who made it or which workspaces use it.
-    """
-    if not dataset.is_public:
-        return False
+    """Cache `Dataset.is_visitor` for the request."""
     visitors = info.context.setdefault("dataset_visitor", {})
     if dataset.pk not in visitors:
-        visitors[dataset.pk] = (
-            not Dataset.objects.filter_for_user(info.context["request"].user)
-            .filter(pk=dataset.pk)
-            .exists()
-        )
+        visitors[dataset.pk] = dataset.is_visitor(info.context["request"].user)
     return visitors[dataset.pk]
 
 

@@ -64,6 +64,10 @@ class MetadataMixin(models.Model):
     def can_view_metadata(self, user: User) -> bool:
         raise NotImplementedError
 
+    def can_view_metadata_authors(self, user: User) -> bool:
+        """Whether the user may see who created or updated the attributes."""
+        return True
+
     def can_update_metadata(self, user: User) -> bool:
         raise NotImplementedError
 

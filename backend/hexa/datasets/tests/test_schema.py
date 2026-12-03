@@ -29,6 +29,7 @@ from hexa.workspaces.models import (
 from hexa.workspaces.tests.testutils import create_workspace
 
 from ...metadata.models import MetadataAttribute
+from ...metadata.tests.testutils import encode_base_64
 from ..models import (
     Dataset,
     DatasetFileSample,
@@ -1930,6 +1931,7 @@ class DatasetLinkBySlugTest(GraphQLTestCase, DatasetTestMixin):
 
 
 class PublicDatasetGraphQLTest(GraphQLTestCase, DatasetTestMixin):
+    ANONYMOUS_ATTRIBUTE = {"key": "description", "createdBy": None, "updatedBy": None}
     PUBLIC_DATASET_QUERY = """
         query PublicDataset($slug: String!) {
             publicDataset(slug: $slug) {
@@ -1939,14 +1941,14 @@ class PublicDatasetGraphQLTest(GraphQLTestCase, DatasetTestMixin):
                 workspace { slug }
                 createdBy { email }
                 links { totalItems }
-                attributes { key }
+                attributes { key createdBy { email } updatedBy { email } }
                 latestVersion {
                     createdBy { email }
                     files {
                         items {
                             filename
                             createdBy { email }
-                            attributes { key }
+                            attributes { key createdBy { email } updatedBy { email } }
                             downloadUrl
                         }
                     }
@@ -1986,6 +1988,10 @@ class PublicDatasetGraphQLTest(GraphQLTestCase, DatasetTestMixin):
         cls.file = cls.create_dataset_version_file(
             cls.superuser, dataset_version=version
         )
+        for target in [cls.dataset, cls.file]:
+            target.update_or_create_attribute(
+                key="description", value="Cases", principal=cls.superuser
+            )
         Dataset.objects.filter(pk=cls.dataset.pk).update(
             visibility=DatasetVisibility.PUBLIC, public_slug="malaria"
         )
@@ -2027,12 +2033,12 @@ class PublicDatasetGraphQLTest(GraphQLTestCase, DatasetTestMixin):
                 self.assertIsNone(dataset["workspace"])
                 self.assertIsNone(dataset["createdBy"])
                 self.assertEqual(dataset["links"]["totalItems"], 0)
-                self.assertEqual(dataset["attributes"], [])
+                self.assertEqual(dataset["attributes"], [self.ANONYMOUS_ATTRIBUTE])
                 version = dataset["latestVersion"]
                 self.assertIsNone(version["createdBy"])
                 [file] = version["files"]["items"]
                 self.assertIsNone(file["createdBy"])
-                self.assertEqual(file["attributes"], [])
+                self.assertEqual(file["attributes"], [self.ANONYMOUS_ATTRIBUTE])
                 self.assertIsNotNone(file["downloadUrl"])
                 self.assertEqual(
                     self.prepare_download(), {"success": True, "errors": []}
@@ -2047,6 +2053,32 @@ class PublicDatasetGraphQLTest(GraphQLTestCase, DatasetTestMixin):
         self.assertEqual(
             dataset["latestVersion"]["createdBy"], {"email": "superuser@blsq.org"}
         )
+        authored_attribute = {
+            "key": "description",
+            "createdBy": {"email": "superuser@blsq.org"},
+            "updatedBy": {"email": "superuser@blsq.org"},
+        }
+        self.assertEqual(dataset["attributes"], [authored_attribute])
+        [file] = dataset["latestVersion"]["files"]["items"]
+        self.assertEqual(file["attributes"], [authored_attribute])
+
+    def test_visitor_reads_attributes_by_target_without_authors(self):
+        target_id = encode_base_64(
+            f"{self.file.id}:{ContentType.objects.get_for_model(DatasetVersionFile).id}"
+        )
+        self.client.force_login(self.outsider)
+        r = self.run_query(
+            """
+            query MetadataAttributes($targetId: OpaqueID!) {
+                metadataAttributes(targetId: $targetId) {
+                    key createdBy { email } updatedBy { email }
+                }
+            }
+            """,
+            {"targetId": target_id},
+        )
+
+        self.assertEqual(r["data"]["metadataAttributes"], [self.ANONYMOUS_ATTRIBUTE])
 
     def test_only_public_datasets_have_a_permalink(self):
         self.set_visibility(DatasetVisibility.ORGANIZATION)
