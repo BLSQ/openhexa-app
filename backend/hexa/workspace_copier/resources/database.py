@@ -99,7 +99,7 @@ class DatabaseCopier(ResourceCopier):
             )
             return
         except psycopg2.Error as exc:
-            self._fail(result, reporter, str(exc).strip())
+            self._fail(result, reporter, reporter.describe(exc))
             return
 
         result.database.copied = True

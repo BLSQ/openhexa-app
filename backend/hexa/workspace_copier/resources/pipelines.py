@@ -119,11 +119,14 @@ class PipelinesCopier(ResourceCopier):
                     # case is a notebook pipeline whose .ipynb is missing from
                     # the source bucket, so it can't be put on the target.
                     pipes_result.failed.append(src_code)
+                    detail = reporter.describe(exc)
                     pipes_result.warnings.append(
                         f"pipeline '{src_code}' could not be copied — handle "
-                        f"manually ({exc})."
+                        f"manually ({detail})."
                     )
-                    reporter.warning(f"   FAILED to copy pipeline '{src_code}' ({exc})")
+                    reporter.warning(
+                        f"   FAILED to copy pipeline '{src_code}' ({detail})"
+                    )
 
     def _copy_pipeline(
         self,

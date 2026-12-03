@@ -104,14 +104,17 @@ def execute_copy_run(run_id: str) -> None:
         reporter.error(str(exc))
         run.error = str(exc)
     except CredentialError as exc:
-        for err in exc.errors:
-            reporter.error(err)
-        run.error = "\n".join(exc.errors)
+        if run.acts_as_requester:
+            logger.error("Workspace copy run %s failed: %s", run_id, exc)
+            run.error = UNEXPECTED_FAILURE_MESSAGE
+            reporter.error(run.error)
+        else:
+            for err in exc.errors:
+                reporter.error(err)
+            run.error = "\n".join(exc.errors)
     except Exception as exc:
         logger.exception("Workspace copy run %s failed", run_id)
         if run.acts_as_requester:
-            # Any member can read their own app run, and the exception may name
-            # internal hosts or queries: the details stay in the server log.
             run.error = UNEXPECTED_FAILURE_MESSAGE
             reporter.error(run.error)
         else:

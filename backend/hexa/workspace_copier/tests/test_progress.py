@@ -1,7 +1,7 @@
 from django.test import TestCase
 
 from hexa.workspace_copier.models import WorkspaceCopyRun
-from hexa.workspace_copier.progress import DatabaseReporter
+from hexa.workspace_copier.progress import HIDDEN_DETAILS, DatabaseReporter
 
 
 class DatabaseReporterTest(TestCase):
@@ -55,3 +55,21 @@ class DatabaseReporterTest(TestCase):
 
         self.assertIn("Copying files", self._logs())
         self.assertEqual({"workspace": "SUCCESS", "files": "RUNNING"}, self.run.steps)
+
+    def test_describes_an_exception_in_full_for_an_admin_run(self):
+        reporter = DatabaseReporter(self.run)
+
+        self.assertEqual(
+            "host 10.2.3.4 refused",
+            reporter.describe(Exception("host 10.2.3.4 refused\n")),
+        )
+
+    def test_keeps_an_exception_of_an_app_run_in_the_server_log(self):
+        self.run.acts_as_requester = True
+        reporter = DatabaseReporter(self.run)
+
+        with self.assertLogs("hexa.workspace_copier.progress", level="WARNING") as logs:
+            detail = reporter.describe(Exception("host 10.2.3.4 refused"))
+
+        self.assertEqual(HIDDEN_DETAILS, detail)
+        self.assertIn("10.2.3.4", logs.output[0])

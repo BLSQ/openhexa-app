@@ -161,21 +161,23 @@ class WebappsCopier(ResourceCopier):
                     )
             except (ForgejoAPIError, requests.RequestException) as exc:
                 wa_result.failed.append(src_slug)
+                detail = _describe_git_error(exc, reporter)
                 wa_result.warnings.append(
                     f"web app '{src_slug}' could not be copied — handle "
-                    f"manually ({_describe_git_error(exc)})."
+                    f"manually ({detail})."
                 )
-                reporter.warning(f"   FAILED to copy web app '{src_slug}' ({exc})")
+                reporter.warning(f"   FAILED to copy web app '{src_slug}' ({detail})")
                 continue
             except (GraphQLError, httpx.HTTPError) as exc:
                 # Per-app like the other copiers, and httpx too: a timeout on one
                 # web app must not abort the ones after it.
                 wa_result.failed.append(src_slug)
+                detail = reporter.describe(exc)
                 wa_result.warnings.append(
                     f"web app '{src_slug}' could not be copied — handle manually "
-                    f"({exc})."
+                    f"({detail})."
                 )
-                reporter.warning(f"   FAILED to copy web app '{src_slug}' ({exc})")
+                reporter.warning(f"   FAILED to copy web app '{src_slug}' ({detail})")
                 continue
             wa_result.created.append(target_slug)
             reporter.info(f"   created web app '{target_slug}'")
@@ -228,14 +230,14 @@ def _copy_static(
     return copy
 
 
-def _describe_git_error(exc: Exception) -> str:
+def _describe_git_error(exc: Exception, reporter: ProgressReporter) -> str:
     if (
         isinstance(exc, ForgejoAPIError)
         and exc.url.endswith("/repos/migrate")
         and "disallowed hosts" in exc.detail
     ):
         return MIGRATION_REFUSED_HINT
-    return str(exc)
+    return reporter.describe(exc)
 
 
 # ---------------------------------------------------------------------------
