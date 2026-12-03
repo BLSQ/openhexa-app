@@ -119,4 +119,4 @@ class ConnectionsCopierTest(SimpleTestCase):
         )
 
         self.assertEqual(values, {"host": "h", "password": ""})
-        self.assertEqual(len(self.result.connections.warnings), 1)
+        self.assertEqual(self.result.connections.warnings, [])

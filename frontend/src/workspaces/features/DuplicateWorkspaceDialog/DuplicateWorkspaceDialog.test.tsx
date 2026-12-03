@@ -54,6 +54,7 @@ const run = (
       step(WorkspaceCopyStepName.Workspace, WorkspaceCopyStepStatus.Pending),
     ],
     warnings = [] as string[],
+    includeConnectionSecrets = true,
   } = {},
 ) => ({
   __typename: "WorkspaceCopyRun",
@@ -69,6 +70,7 @@ const run = (
   error: null,
   steps,
   warnings,
+  includeConnectionSecrets,
   workspace: slug
     ? { __typename: "Workspace", slug, name: "Malaria (copy)" }
     : null,
@@ -192,11 +194,20 @@ describe("DuplicateWorkspaceDialog", () => {
               WorkspaceCopyStepStatus.Success,
             ),
             step(
-              WorkspaceCopyStepName.Pipelines,
+              WorkspaceCopyStepName.Database,
               WorkspaceCopyStepStatus.SuccessWithWarnings,
             ),
+            step(
+              WorkspaceCopyStepName.Connections,
+              WorkspaceCopyStepStatus.Success,
+            ),
+            step(
+              WorkspaceCopyStepName.Pipelines,
+              WorkspaceCopyStepStatus.Success,
+            ),
           ],
-          warnings: ["pipeline 'etl' schedule not copied"],
+          warnings: ["The database was not copied: not empty"],
+          includeConnectionSecrets: false,
         },
       ),
     ]);
@@ -221,12 +232,18 @@ describe("DuplicateWorkspaceDialog", () => {
       await screen.findByRole("button", { name: "Open {{name}}" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Done, with warnings")).toBeVisible();
+    expect(screen.getAllByText("Done")).toHaveLength(3);
     expect(
-      screen.getByText("pipeline 'etl' schedule not copied"),
+      screen.getByText("The database was not copied: not empty"),
     ).toBeVisible();
     expect(
       screen.getByText(
-        "Pipeline schedules are not copied: set them again in the new workspace once you have checked the pipelines.",
+        "Connection secrets were not copied: set them again in the new workspace.",
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getByText(
+        "Pipeline schedules are not copied: set them again in the new workspace once you have checked the pipelines. The details below list the pipelines that had one.",
       ),
     ).toBeVisible();
     expect(

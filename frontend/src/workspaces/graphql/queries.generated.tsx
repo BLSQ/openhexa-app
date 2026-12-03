@@ -377,19 +377,19 @@ export type WorkspaceCopyRunQueryVariables = Types.Exact<{
 }>;
 
 
-export type WorkspaceCopyRunQuery = { __typename?: 'Query', workspaceCopyRun?: { __typename?: 'WorkspaceCopyRun', id: string, status: Types.WorkspaceCopyRunStatus, targetWorkspaceName: string, sourceWorkspaceSlug: string, error?: string | null, warnings: Array<string>, logs: { __typename?: 'WorkspaceCopyRunLogs', text: string, nextOffset: number }, sourceWorkspace?: { __typename?: 'Workspace', slug: string, name: string } | null, steps: Array<{ __typename?: 'WorkspaceCopyStep', name: Types.WorkspaceCopyStepName, status: Types.WorkspaceCopyStepStatus }>, workspace?: { __typename?: 'Workspace', slug: string, name: string } | null } | null };
+export type WorkspaceCopyRunQuery = { __typename?: 'Query', workspaceCopyRun?: { __typename?: 'WorkspaceCopyRun', id: string, status: Types.WorkspaceCopyRunStatus, targetWorkspaceName: string, sourceWorkspaceSlug: string, error?: string | null, warnings: Array<string>, includeConnectionSecrets: boolean, logs: { __typename?: 'WorkspaceCopyRunLogs', text: string, nextOffset: number }, sourceWorkspace?: { __typename?: 'Workspace', slug: string, name: string } | null, steps: Array<{ __typename?: 'WorkspaceCopyStep', name: Types.WorkspaceCopyStepName, status: Types.WorkspaceCopyStepStatus }>, workspace?: { __typename?: 'Workspace', slug: string, name: string } | null } | null };
 
 export type ActiveWorkspaceCopyRunQueryVariables = Types.Exact<{ [key: string]: never; }>;
 
 
-export type ActiveWorkspaceCopyRunQuery = { __typename?: 'Query', activeWorkspaceCopyRun?: { __typename?: 'WorkspaceCopyRun', id: string, status: Types.WorkspaceCopyRunStatus, targetWorkspaceName: string, sourceWorkspaceSlug: string, error?: string | null, warnings: Array<string>, sourceWorkspace?: { __typename?: 'Workspace', slug: string, name: string } | null, steps: Array<{ __typename?: 'WorkspaceCopyStep', name: Types.WorkspaceCopyStepName, status: Types.WorkspaceCopyStepStatus }>, workspace?: { __typename?: 'Workspace', slug: string, name: string } | null } | null };
+export type ActiveWorkspaceCopyRunQuery = { __typename?: 'Query', activeWorkspaceCopyRun?: { __typename?: 'WorkspaceCopyRun', id: string, status: Types.WorkspaceCopyRunStatus, targetWorkspaceName: string, sourceWorkspaceSlug: string, error?: string | null, warnings: Array<string>, includeConnectionSecrets: boolean, sourceWorkspace?: { __typename?: 'Workspace', slug: string, name: string } | null, steps: Array<{ __typename?: 'WorkspaceCopyStep', name: Types.WorkspaceCopyStepName, status: Types.WorkspaceCopyStepStatus }>, workspace?: { __typename?: 'Workspace', slug: string, name: string } | null } | null };
 
 export type FinishedWorkspaceCopyRunQueryVariables = Types.Exact<{
   id: Types.Scalars['UUID']['input'];
 }>;
 
 
-export type FinishedWorkspaceCopyRunQuery = { __typename?: 'Query', workspaceCopyRun?: { __typename?: 'WorkspaceCopyRun', id: string, status: Types.WorkspaceCopyRunStatus, targetWorkspaceName: string, sourceWorkspaceSlug: string, error?: string | null, warnings: Array<string>, sourceWorkspace?: { __typename?: 'Workspace', slug: string, name: string } | null, steps: Array<{ __typename?: 'WorkspaceCopyStep', name: Types.WorkspaceCopyStepName, status: Types.WorkspaceCopyStepStatus }>, workspace?: { __typename?: 'Workspace', slug: string, name: string } | null } | null };
+export type FinishedWorkspaceCopyRunQuery = { __typename?: 'Query', workspaceCopyRun?: { __typename?: 'WorkspaceCopyRun', id: string, status: Types.WorkspaceCopyRunStatus, targetWorkspaceName: string, sourceWorkspaceSlug: string, error?: string | null, warnings: Array<string>, includeConnectionSecrets: boolean, sourceWorkspace?: { __typename?: 'Workspace', slug: string, name: string } | null, steps: Array<{ __typename?: 'WorkspaceCopyStep', name: Types.WorkspaceCopyStepName, status: Types.WorkspaceCopyStepStatus }>, workspace?: { __typename?: 'Workspace', slug: string, name: string } | null } | null };
 
 export type WorkspaceDatabaseInUseQueryVariables = Types.Exact<{
   slug: Types.Scalars['String']['input'];

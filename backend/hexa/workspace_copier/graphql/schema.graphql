@@ -69,6 +69,8 @@ type WorkspaceCopyRun {
   steps: [WorkspaceCopyStep!]!
   "What the user should check or redo by hand, once the run is over."
   warnings: [String!]!
+  "Whether connection secrets are copied, or left empty in the new workspace."
+  includeConnectionSecrets: Boolean!
   "Why the run failed, if it did."
   error: String
   createdAt: DateTime!

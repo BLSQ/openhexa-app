@@ -13,6 +13,7 @@ const RUN = {
   workspace: null,
   steps: [],
   warnings: [],
+  includeConnectionSecrets: true,
 };
 
 describe("ActiveWorkspaceCopyBanner", () => {

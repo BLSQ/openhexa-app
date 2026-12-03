@@ -7431,6 +7431,8 @@ export type WorkspaceCopyRun = {
   error?: Maybe<Scalars['String']['output']>;
   finishedAt?: Maybe<Scalars['DateTime']['output']>;
   id: Scalars['UUID']['output'];
+  /** Whether connection secrets are copied, or left empty in the new workspace. */
+  includeConnectionSecrets: Scalars['Boolean']['output'];
   /**
    * Timestamped progress lines, appended while the run is going. Pass the
    * previous `nextOffset` as `offset` to get only the lines added since.

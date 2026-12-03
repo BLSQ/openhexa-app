@@ -120,10 +120,15 @@ const DuplicateWorkspaceDialog = ({
     [WorkspaceCopyStepStatus.Failed]: t("Failed"),
   };
 
-  // Settings never copied, whatever happens during the run.
+  // What a copy leaves out by design, so not a warning.
   const resourceNotes: Partial<Record<WorkspaceCopyResource, string>> = {
+    ...(run?.includeConnectionSecrets === false && {
+      [WorkspaceCopyResource.Connections]: t(
+        "Connection secrets were not copied: set them again in the new workspace.",
+      ),
+    }),
     [WorkspaceCopyResource.Pipelines]: t(
-      "Pipeline schedules are not copied: set them again in the new workspace once you have checked the pipelines.",
+      "Pipeline schedules are not copied: set them again in the new workspace once you have checked the pipelines. The details below list the pipelines that had one.",
     ),
     [WorkspaceCopyResource.Webapps]: t(
       "Web app subdomains, custom domains and favorites are not copied: the public URLs of the web apps change.",
@@ -644,7 +649,12 @@ const DuplicateWorkspaceDialog = ({
 const StepIcon = ({ status }: { status: WorkspaceCopyStepStatus }) => {
   switch (status) {
     case WorkspaceCopyStepStatus.Running:
-      return <Spinner size="xs" />;
+      // Boxed to the size of the other icons, so the step labels stay aligned.
+      return (
+        <span className="flex h-5 w-5 items-center justify-center">
+          <Spinner size="xs" />
+        </span>
+      );
     case WorkspaceCopyStepStatus.Success:
       return <CheckCircleIcon className="h-5 w-5 text-green-600" />;
     case WorkspaceCopyStepStatus.SuccessWithWarnings:
@@ -675,6 +685,7 @@ DuplicateWorkspaceDialog.fragments = {
         status
       }
       warnings
+      includeConnectionSecrets
       workspace {
         slug
         name

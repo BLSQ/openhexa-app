@@ -38,6 +38,7 @@ query run($id: UUID!, $offset: Int) {
     logs(offset: $offset) { text nextOffset }
     steps { name status }
     warnings
+    includeConnectionSecrets
     error
     workspace { slug }
   }
@@ -414,6 +415,13 @@ class WorkspaceCopyRunQueryTest(GraphQLTestCase):
             ["1 file(s) could not be copied — see the logs for the list."],
             run["warnings"],
         )
+
+    def test_whether_secrets_were_left_out_is_exposed(self):
+        WorkspaceCopyRun.objects.filter(id=self.RUN.id).update(
+            include_connection_secrets=False
+        )
+
+        self.assertFalse(self.query_run(self.OWNER)["includeConnectionSecrets"])
 
     def test_the_workspace_is_null_until_created(self):
         WorkspaceCopyRun.objects.filter(id=self.RUN.id).update(result_workspace_slug="")

@@ -6627,6 +6627,11 @@ type WorkspaceCopyRun {
   id: UUID!
 
   """
+  Whether connection secrets are copied, or left empty in the new workspace.
+  """
+  includeConnectionSecrets: Boolean!
+
+  """
   Timestamped progress lines, appended while the run is going. Pass the
   previous `nextOffset` as `offset` to get only the lines added since.
   """

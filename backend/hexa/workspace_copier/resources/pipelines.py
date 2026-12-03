@@ -175,9 +175,10 @@ class PipelinesCopier(ResourceCopier):
         # schedule deliberately left unset on the target
         src_schedule = detail.get("schedule")
         if src_schedule:
-            schedule_wrn_msg = f"pipeline '{target_code}' schedule '{src_schedule}' not copied — set it manually once validated"
-            pipes_result.warnings.append(schedule_wrn_msg)
-            reporter.warning(f"   {schedule_wrn_msg}")
+            reporter.info(
+                f"   pipeline '{target_code}' schedule '{src_schedule}' not copied "
+                "— set it manually once validated"
+            )
 
         pipes_result.created.append((target_code, uploaded_names))
         reporter.info(

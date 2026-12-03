@@ -33,6 +33,7 @@ const run = (
   workspace: null,
   steps: [],
   warnings: outcome.warnings ?? [],
+  includeConnectionSecrets: true,
 });
 
 const activeRunMock = (active: ReturnType<typeof run> | null) => ({
