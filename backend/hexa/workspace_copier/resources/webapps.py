@@ -153,6 +153,7 @@ class WebappsCopier(ResourceCopier):
                     target_slug = _copy_static(
                         GitWebapp.objects.get(workspace=source_ws, slug=src_slug),
                         target_ws,
+                        options.created_by_id,
                     ).slug
                 else:
                     target_slug = _create_on_target(
@@ -160,26 +161,28 @@ class WebappsCopier(ResourceCopier):
                     )
             except (ForgejoAPIError, requests.RequestException) as exc:
                 wa_result.failed.append(src_slug)
+                detail = _describe_git_error(exc, reporter)
                 wa_result.warnings.append(
                     f"web app '{src_slug}' could not be copied — handle "
-                    f"manually ({_describe_git_error(exc)})."
+                    f"manually ({detail})."
                 )
-                reporter.warning(f"   FAILED to copy web app '{src_slug}' ({exc})")
+                reporter.warning(f"   FAILED to copy web app '{src_slug}' ({detail})")
                 continue
             except (GraphQLError, httpx.HTTPError) as exc:
                 # Per-app like the other copiers, and httpx too: a timeout on one
                 # web app must not abort the ones after it.
                 wa_result.failed.append(src_slug)
+                detail = reporter.describe(exc)
                 wa_result.warnings.append(
                     f"web app '{src_slug}' could not be copied — handle manually "
-                    f"({exc})."
+                    f"({detail})."
                 )
-                reporter.warning(f"   FAILED to copy web app '{src_slug}' ({exc})")
+                reporter.warning(f"   FAILED to copy web app '{src_slug}' ({detail})")
                 continue
             wa_result.created.append(target_slug)
             reporter.info(f"   created web app '{target_slug}'")
         if wa_result.created:
-            wa_result.warnings.append(NOT_COPIED_NOTE)
+            wa_result.notes.append(NOT_COPIED_NOTE)
 
 
 # ---------------------------------------------------------------------------
@@ -187,12 +190,15 @@ class WebappsCopier(ResourceCopier):
 # ---------------------------------------------------------------------------
 
 
-def _copy_static(webapp: GitWebapp, target_ws: Workspace) -> GitWebapp:
+def _copy_static(
+    webapp: GitWebapp, target_ws: Workspace, created_by_id: str | None = None
+) -> GitWebapp:
     """Copy a static web app's row and repository, keeping its published version.
 
     The row is written with the ORM rather than ``create_if_has_perm``: pre-flight
-    already checked that the token can edit the target, and on the same server
-    the original author still exists, so the copy keeps it.
+    already checked that the token can edit the target. The copy belongs to
+    ``created_by_id`` when given; otherwise it keeps the original author, who
+    still exists on the same server.
 
     The repository is created first: a failed clone leaves nothing behind
     (Forgejo deletes it), while a row without its repository would be broken.
@@ -211,7 +217,7 @@ def _copy_static(webapp: GitWebapp, target_ws: Workspace) -> GitWebapp:
         url=webapp.url,
         is_public=webapp.is_public,
         allowed_operations=webapp.allowed_operations,
-        created_by=webapp.created_by,
+        created_by_id=created_by_id or webapp.created_by_id,
         repository=build_repo_name(f"{target_ws.slug}-webapp-{slug}"),
         published_commit=webapp.published_commit,
     )
@@ -224,14 +230,14 @@ def _copy_static(webapp: GitWebapp, target_ws: Workspace) -> GitWebapp:
     return copy
 
 
-def _describe_git_error(exc: Exception) -> str:
+def _describe_git_error(exc: Exception, reporter: ProgressReporter) -> str:
     if (
         isinstance(exc, ForgejoAPIError)
         and exc.url.endswith("/repos/migrate")
         and "disallowed hosts" in exc.detail
     ):
         return MIGRATION_REFUSED_HINT
-    return str(exc)
+    return reporter.describe(exc)
 
 
 # ---------------------------------------------------------------------------

@@ -75,6 +75,8 @@ def _load_oidc_providers() -> list[dict]:
                                  redirect_uri registered at a non-standard path.
       OIDC_{ID}_LOGIN_PATH     — companion login path, e.g. "polio/login/". Optional;
                                  only needed if users will hit this URL directly.
+      OIDC_{ID}_ALLOW_SIGNUP   — "false" to only let in existing and invited users
+                                 (default "true").
 
     Hyphens in provider IDs map to underscores in env var names,
     e.g. "who-ciam" reads from OIDC_WHO_CIAM_CLIENT_ID.
@@ -107,13 +109,20 @@ def _load_oidc_providers() -> list[dict]:
                 ],
                 "callback_path": os.environ.get(f"OIDC_{env_key}_CALLBACK_PATH", ""),
                 "login_path": os.environ.get(f"OIDC_{env_key}_LOGIN_PATH", ""),
+                "allow_signup": os.environ.get(f"OIDC_{env_key}_ALLOW_SIGNUP", "true")
+                == "true",
             }
         )
     return providers
 
 
 OIDC_PROVIDERS = _load_oidc_providers()
-PASSWORD_LOGIN_ENABLED = not bool(OIDC_PROVIDERS)
+# Defaults to off when SSO providers are configured, so enterprise SSO instances keep
+# forcing SSO; set explicitly to offer both (e.g. Google next to password login).
+PASSWORD_LOGIN_ENABLED = (
+    os.environ.get("PASSWORD_LOGIN_ENABLED", "false" if OIDC_PROVIDERS else "true")
+    == "true"
+)
 
 # Trust the X_FORWARDED_PROTO header from the proxy or load balancer so Django is aware it is accessed by https
 if os.environ.get("TRUST_FORWARDED_PROTO", "false") == "true":
@@ -833,6 +842,7 @@ ACCESSMOD_SET_PASSWORD_URL = os.environ.get("ACCESSMOD_SET_PASSWORD_URL")
 GIT_SERVER_URL = os.environ.get("GIT_SERVER_URL", "http://forgejo:3000")
 GIT_SERVER_ADMIN_USERNAME = os.environ.get("GIT_SERVER_ADMIN_USERNAME")
 GIT_SERVER_ADMIN_PASSWORD = os.environ.get("GIT_SERVER_ADMIN_PASSWORD")
+GIT_SERVER_ADMIN_TOKEN = os.environ.get("GIT_SERVER_ADMIN_TOKEN")
 GIT_PROXY_USERNAME = os.environ.get("GIT_PROXY_USERNAME")
 GIT_PROXY_PASSWORD = os.environ.get("GIT_PROXY_PASSWORD")
 GIT_PUBLIC_URL = os.environ.get("GIT_PUBLIC_URL", "http://localhost:3200")
@@ -841,6 +851,7 @@ if GIT_PUBLIC_URL and GIT_PUBLIC_URL not in CSRF_TRUSTED_ORIGINS:
 
 # OAuth2 Provider (django-oauth-toolkit)
 OAUTH2_PROVIDER_APPLICATION_MODEL = "oauth2_provider.Application"
+OAUTH2_PROVIDER_ACCESS_TOKEN_MODEL = "oauth2_provider.AccessToken"
 OAUTH2_PROVIDER = {
     "PKCE_REQUIRED": True,
     "SCOPES": {
@@ -867,6 +878,13 @@ GIT_ACCESS_TOKEN_EXPIRE_SECONDS = int(
 # expiry is the only bound on a leaked one.
 WORKSPACE_IDENTITY_TOKEN_EXPIRE_SECONDS = int(
     os.environ.get("WORKSPACE_IDENTITY_TOKEN_EXPIRE_SECONDS", 24 * 60 * 60)
+)
+
+# Lifetime of the token a workspace copy run requested from the app acts with.
+# It is revoked when the run ends; expiry only bounds a run whose worker died
+# without the cleanup running, so it must outlast the longest copy.
+WORKSPACE_COPY_TOKEN_EXPIRE_SECONDS = int(
+    os.environ.get("WORKSPACE_COPY_TOKEN_EXPIRE_SECONDS", 24 * 60 * 60)  # 24 hours
 )
 
 # Public OAuth2 clients used by git credential helpers. FORGEJO_OAUTH_CLIENT_ID

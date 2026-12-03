@@ -49,6 +49,7 @@ import { WebappApiAccess_WebappFragmentDoc } from '../../webapps/features/Webapp
 import { WorkspacePicker_ValueFragmentDoc } from '../features/WorkspacePicker/WorkspacePicker.generated';
 import { WorkspaceMemberPicker_WorkspaceFragmentDoc } from '../features/WorkspaceMemberPicker/WorkspaceMemberPicker.generated';
 import { WorkspaceConnectionPicker_WorkspaceFragmentDoc } from '../features/WorkspaceConnectionPicker/WorkspaceConnectionPicker.generated';
+import { DuplicateWorkspaceDialog_RunFragmentDoc } from '../features/DuplicateWorkspaceDialog/DuplicateWorkspaceDialog.generated';
 import * as Apollo from '@apollo/client';
 const defaultOptions = {} as const;
 export type WorkspacesPageQueryVariables = Types.Exact<{ [key: string]: never; }>;
@@ -61,7 +62,7 @@ export type WorkspacePageQueryVariables = Types.Exact<{
 }>;
 
 
-export type WorkspacePageQuery = { __typename?: 'Query', workspace?: { __typename?: 'Workspace', slug: string, name: string, description?: string | null, dockerImage?: string | null, configuration: any, webappsEnabled: boolean, publicFiles?: { __typename?: 'WorkspacePublicFiles', url?: string | null } | null, countries: Array<{ __typename?: 'Country', code: string, flag: string, name: string }>, permissions: { __typename?: 'WorkspacePermissions', delete: boolean, update: boolean, manageMembers: boolean, managePublicFiles: boolean, launchNotebookServer: boolean }, organization: { __typename?: 'Organization', id: string, name: string, shortName?: string | null, logo?: string | null, permissions: { __typename?: 'OrganizationPermissions', manageMembers: boolean, createWorkspace: { __typename?: 'CreateWorkspacePermission', isAllowed: boolean } }, subscription?: { __typename?: 'Subscription', planCode: string, endDate: any, isExpired: boolean, isInGracePeriod: boolean, isExpiringSoon: boolean } | null }, shortcuts: Array<{ __typename?: 'ShortcutItem', id: string, name: string, url: string, order: number }> } | null };
+export type WorkspacePageQuery = { __typename?: 'Query', workspace?: { __typename?: 'Workspace', slug: string, name: string, description?: string | null, dockerImage?: string | null, configuration: any, aiEnabled: boolean, webappsEnabled: boolean, publicFiles?: { __typename?: 'WorkspacePublicFiles', url?: string | null } | null, countries: Array<{ __typename?: 'Country', code: string, flag: string, name: string }>, permissions: { __typename?: 'WorkspacePermissions', delete: boolean, update: boolean, manageMembers: boolean, managePublicFiles: boolean, manageAi: boolean, launchNotebookServer: boolean }, organization: { __typename?: 'Organization', id: string, name: string, shortName?: string | null, logo?: string | null, permissions: { __typename?: 'OrganizationPermissions', manageMembers: boolean, createWorkspace: { __typename?: 'CreateWorkspacePermission', isAllowed: boolean } }, subscription?: { __typename?: 'Subscription', planCode: string, endDate: any, isExpired: boolean, isInGracePeriod: boolean, isExpiringSoon: boolean } | null }, shortcuts: Array<{ __typename?: 'ShortcutItem', id: string, name: string, url: string, order: number }> } | null };
 
 export type WorkspacePipelinesPageQueryVariables = Types.Exact<{
   workspaceSlug: Types.Scalars['String']['input'];
@@ -75,7 +76,7 @@ export type WorkspacePipelinesPageQueryVariables = Types.Exact<{
 }>;
 
 
-export type WorkspacePipelinesPageQuery = { __typename?: 'Query', workspace?: { __typename?: 'Workspace', slug: string, name: string, pipelineTags: Array<string>, pipelineLastRunStatuses: Array<Types.PipelineRunStatus>, webappsEnabled: boolean, organization: { __typename?: 'Organization', id: string, aiBudgetLimitReached: boolean, name: string, shortName?: string | null, logo?: string | null, aiSettings?: { __typename?: 'AiSettings', enabled?: boolean | null } | null, permissions: { __typename?: 'OrganizationPermissions', manageMembers: boolean, createWorkspace: { __typename?: 'CreateWorkspacePermission', isAllowed: boolean } }, subscription?: { __typename?: 'Subscription', planCode: string, endDate: any, isExpired: boolean, isInGracePeriod: boolean, isExpiringSoon: boolean } | null }, permissions: { __typename?: 'WorkspacePermissions', generateToken: boolean, manageMembers: boolean, update: boolean, launchNotebookServer: boolean }, shortcuts: Array<{ __typename?: 'ShortcutItem', id: string, name: string, url: string, order: number }>, countries: Array<{ __typename?: 'Country', flag: string, code: string }> } | null, pipelines: { __typename?: 'PipelinesPage', totalItems: number, totalPages: number, pageNumber: number, items: Array<{ __typename?: 'Pipeline', id: string, code: string, name?: string | null, schedule?: string | null, description?: string | null, type: Types.PipelineType, createdAt: any, functionalType?: Types.PipelineFunctionalType | null, sourceTemplate?: { __typename?: 'PipelineTemplate', id: string, name: string } | null, currentVersion?: { __typename?: 'PipelineVersion', versionName: string, createdAt: any, user?: { __typename?: 'User', id: string, email: string, displayName: string, avatar: { __typename?: 'Avatar', initials: string, color: string } } | null } | null, lastRuns: { __typename?: 'PipelineRunPage', items: Array<{ __typename?: 'PipelineRun', executionDate?: any | null, id: string, status: Types.PipelineRunStatus, hasErrorMessages: boolean, user?: { __typename?: 'User', id: string, email: string, displayName: string, avatar: { __typename?: 'Avatar', initials: string, color: string } } | null }> }, tags: Array<{ __typename?: 'Tag', id: string, name: string }> }> } };
+export type WorkspacePipelinesPageQuery = { __typename?: 'Query', workspace?: { __typename?: 'Workspace', slug: string, name: string, pipelineTags: Array<string>, pipelineLastRunStatuses: Array<Types.PipelineRunStatus>, aiAvailable: boolean, webappsEnabled: boolean, organization: { __typename?: 'Organization', id: string, aiBudgetLimitReached: boolean, name: string, shortName?: string | null, logo?: string | null, permissions: { __typename?: 'OrganizationPermissions', manageMembers: boolean, createWorkspace: { __typename?: 'CreateWorkspacePermission', isAllowed: boolean } }, subscription?: { __typename?: 'Subscription', planCode: string, endDate: any, isExpired: boolean, isInGracePeriod: boolean, isExpiringSoon: boolean } | null }, permissions: { __typename?: 'WorkspacePermissions', generateToken: boolean, manageMembers: boolean, update: boolean, launchNotebookServer: boolean }, shortcuts: Array<{ __typename?: 'ShortcutItem', id: string, name: string, url: string, order: number }>, countries: Array<{ __typename?: 'Country', flag: string, code: string }> } | null, pipelines: { __typename?: 'PipelinesPage', totalItems: number, totalPages: number, pageNumber: number, items: Array<{ __typename?: 'Pipeline', id: string, code: string, name?: string | null, schedule?: string | null, description?: string | null, type: Types.PipelineType, createdAt: any, functionalType?: Types.PipelineFunctionalType | null, sourceTemplate?: { __typename?: 'PipelineTemplate', id: string, name: string } | null, currentVersion?: { __typename?: 'PipelineVersion', versionName: string, createdAt: any, user?: { __typename?: 'User', id: string, email: string, displayName: string, avatar: { __typename?: 'Avatar', initials: string, color: string } } | null } | null, lastRuns: { __typename?: 'PipelineRunPage', items: Array<{ __typename?: 'PipelineRun', executionDate?: any | null, id: string, status: Types.PipelineRunStatus, hasErrorMessages: boolean, user?: { __typename?: 'User', id: string, email: string, displayName: string, avatar: { __typename?: 'Avatar', initials: string, color: string } } | null }> }, tags: Array<{ __typename?: 'Tag', id: string, name: string }> }> } };
 
 export type WorkspaceNotebooksPageQueryVariables = Types.Exact<{
   workspaceSlug: Types.Scalars['String']['input'];
@@ -89,7 +90,7 @@ export type WorkspaceDataStudioPageQueryVariables = Types.Exact<{
 }>;
 
 
-export type WorkspaceDataStudioPageQuery = { __typename?: 'Query', workspace?: { __typename?: 'Workspace', slug: string, webappsEnabled: boolean, name: string, permissions: { __typename?: 'WorkspacePermissions', createSavedQuery: boolean, shareSavedQuery: boolean, manageMembers: boolean, update: boolean, launchNotebookServer: boolean }, organization: { __typename?: 'Organization', id: string, aiBudgetLimitReached: boolean, name: string, shortName?: string | null, logo?: string | null, aiSettings?: { __typename?: 'AiSettings', enabled?: boolean | null } | null, permissions: { __typename?: 'OrganizationPermissions', manageMembers: boolean, createWorkspace: { __typename?: 'CreateWorkspacePermission', isAllowed: boolean } }, subscription?: { __typename?: 'Subscription', planCode: string, endDate: any, isExpired: boolean, isInGracePeriod: boolean, isExpiringSoon: boolean } | null }, shortcuts: Array<{ __typename?: 'ShortcutItem', id: string, name: string, url: string, order: number }>, countries: Array<{ __typename?: 'Country', flag: string, code: string }> } | null };
+export type WorkspaceDataStudioPageQuery = { __typename?: 'Query', workspace?: { __typename?: 'Workspace', slug: string, aiAvailable: boolean, webappsEnabled: boolean, name: string, permissions: { __typename?: 'WorkspacePermissions', createSavedQuery: boolean, shareSavedQuery: boolean, manageMembers: boolean, update: boolean, launchNotebookServer: boolean }, organization: { __typename?: 'Organization', id: string, aiBudgetLimitReached: boolean, name: string, shortName?: string | null, logo?: string | null, permissions: { __typename?: 'OrganizationPermissions', manageMembers: boolean, createWorkspace: { __typename?: 'CreateWorkspacePermission', isAllowed: boolean } }, subscription?: { __typename?: 'Subscription', planCode: string, endDate: any, isExpired: boolean, isInGracePeriod: boolean, isExpiringSoon: boolean } | null }, shortcuts: Array<{ __typename?: 'ShortcutItem', id: string, name: string, url: string, order: number }>, countries: Array<{ __typename?: 'Country', flag: string, code: string }> } | null };
 
 export type WorkspaceSavedQueriesPageQueryVariables = Types.Exact<{
   workspaceSlug: Types.Scalars['String']['input'];
@@ -147,7 +148,7 @@ export type WorkspacePipelineCodePageQueryVariables = Types.Exact<{
 }>;
 
 
-export type WorkspacePipelineCodePageQuery = { __typename?: 'Query', workspace?: { __typename?: 'Workspace', slug: string, name: string, webappsEnabled: boolean, organization: { __typename?: 'Organization', id: string, aiBudgetLimitReached: boolean, name: string, shortName?: string | null, logo?: string | null, aiSettings?: { __typename?: 'AiSettings', enabled?: boolean | null } | null, permissions: { __typename?: 'OrganizationPermissions', manageMembers: boolean, createWorkspace: { __typename?: 'CreateWorkspacePermission', isAllowed: boolean } }, subscription?: { __typename?: 'Subscription', planCode: string, endDate: any, isExpired: boolean, isInGracePeriod: boolean, isExpiringSoon: boolean } | null }, permissions: { __typename?: 'WorkspacePermissions', manageMembers: boolean, update: boolean, launchNotebookServer: boolean }, shortcuts: Array<{ __typename?: 'ShortcutItem', id: string, name: string, url: string, order: number }>, countries: Array<{ __typename?: 'Country', flag: string, code: string }> } | null, pipeline?: { __typename?: 'Pipeline', id: string, code: string, name?: string | null, type: Types.PipelineType, permissions: { __typename?: 'PipelinePermissions', createVersion: boolean, run: boolean, delete: boolean, update: boolean, createTemplateVersion: { __typename?: 'CreateTemplateVersionPermission', isAllowed: boolean, reasons: Array<Types.CreateTemplateVersionPermissionReason> } }, currentVersion?: { __typename?: 'PipelineVersion', id: string, versionName: string, name?: string | null, description?: string | null, config?: any | null, externalLink?: any | null, createdAt: any, files: Array<{ __typename?: 'FileNode', id: string, name: string, path: string, type: Types.FileType, content?: string | null, encoding?: Types.FileEncoding | null, parentId?: string | null, autoSelect: boolean, language?: string | null, lineCount?: number | null, size?: number | null, tooLarge?: boolean | null }>, templateVersion?: { __typename?: 'PipelineTemplateVersion', id: string } | null, user?: { __typename?: 'User', displayName: string } | null, parameters: Array<{ __typename?: 'PipelineParameter', code: string, name: string, help?: string | null, type: Types.ParameterType, default?: any | null, required: boolean, choices?: Array<any> | null, connection?: string | null, widget?: Types.ParameterWidget | null, multiple: boolean, directory?: string | null, disables: Array<string>, disableWhen: boolean, choicesFromFile?: { __typename?: 'PipelineParameterChoicesFromFile', path: string, format?: Types.PipelineParameterChoicesFileFormat | null, column?: string | null } | null }>, pipeline: { __typename?: 'Pipeline', id: string, code: string } } | null, assistantConversations: Array<{ __typename?: 'AssistantConversation', id: string, name?: string | null, createdAt: any, updatedAt: any }>, template?: { __typename?: 'PipelineTemplate', id: string, name: string, code: string } | null, workspace: { __typename?: 'Workspace', slug: string } } | null };
+export type WorkspacePipelineCodePageQuery = { __typename?: 'Query', workspace?: { __typename?: 'Workspace', slug: string, name: string, aiAvailable: boolean, webappsEnabled: boolean, organization: { __typename?: 'Organization', id: string, aiBudgetLimitReached: boolean, name: string, shortName?: string | null, logo?: string | null, permissions: { __typename?: 'OrganizationPermissions', manageMembers: boolean, createWorkspace: { __typename?: 'CreateWorkspacePermission', isAllowed: boolean } }, subscription?: { __typename?: 'Subscription', planCode: string, endDate: any, isExpired: boolean, isInGracePeriod: boolean, isExpiringSoon: boolean } | null }, permissions: { __typename?: 'WorkspacePermissions', manageMembers: boolean, update: boolean, launchNotebookServer: boolean }, shortcuts: Array<{ __typename?: 'ShortcutItem', id: string, name: string, url: string, order: number }>, countries: Array<{ __typename?: 'Country', flag: string, code: string }> } | null, pipeline?: { __typename?: 'Pipeline', id: string, code: string, name?: string | null, type: Types.PipelineType, permissions: { __typename?: 'PipelinePermissions', createVersion: boolean, run: boolean, delete: boolean, update: boolean, createTemplateVersion: { __typename?: 'CreateTemplateVersionPermission', isAllowed: boolean, reasons: Array<Types.CreateTemplateVersionPermissionReason> } }, currentVersion?: { __typename?: 'PipelineVersion', id: string, versionName: string, name?: string | null, description?: string | null, config?: any | null, externalLink?: any | null, createdAt: any, files: Array<{ __typename?: 'FileNode', id: string, name: string, path: string, type: Types.FileType, content?: string | null, encoding?: Types.FileEncoding | null, parentId?: string | null, autoSelect: boolean, language?: string | null, lineCount?: number | null, size?: number | null, tooLarge?: boolean | null }>, templateVersion?: { __typename?: 'PipelineTemplateVersion', id: string } | null, user?: { __typename?: 'User', displayName: string } | null, parameters: Array<{ __typename?: 'PipelineParameter', code: string, name: string, help?: string | null, type: Types.ParameterType, default?: any | null, required: boolean, choices?: Array<any> | null, connection?: string | null, widget?: Types.ParameterWidget | null, multiple: boolean, directory?: string | null, disables: Array<string>, disableWhen: boolean, choicesFromFile?: { __typename?: 'PipelineParameterChoicesFromFile', path: string, format?: Types.PipelineParameterChoicesFileFormat | null, column?: string | null } | null }>, pipeline: { __typename?: 'Pipeline', id: string, code: string } } | null, assistantConversations: Array<{ __typename?: 'AssistantConversation', id: string, name?: string | null, createdAt: any, updatedAt: any }>, template?: { __typename?: 'PipelineTemplate', id: string, name: string, code: string } | null, workspace: { __typename?: 'Workspace', slug: string } } | null };
 
 export type GetPipelineVersionFilesQueryVariables = Types.Exact<{
   versionId: Types.Scalars['UUID']['input'];
@@ -329,7 +330,7 @@ export type WorkspaceWebappsPageQueryVariables = Types.Exact<{
 }>;
 
 
-export type WorkspaceWebappsPageQuery = { __typename?: 'Query', workspace?: { __typename?: 'Workspace', slug: string, name: string, webappsEnabled: boolean, organization: { __typename?: 'Organization', id: string, aiBudgetLimitReached: boolean, name: string, shortName?: string | null, logo?: string | null, aiSettings?: { __typename?: 'AiSettings', enabled?: boolean | null } | null, permissions: { __typename?: 'OrganizationPermissions', manageMembers: boolean, createWorkspace: { __typename?: 'CreateWorkspacePermission', isAllowed: boolean } }, subscription?: { __typename?: 'Subscription', planCode: string, endDate: any, isExpired: boolean, isInGracePeriod: boolean, isExpiringSoon: boolean } | null }, permissions: { __typename?: 'WorkspacePermissions', manageMembers: boolean, update: boolean, launchNotebookServer: boolean }, shortcuts: Array<{ __typename?: 'ShortcutItem', id: string, name: string, url: string, order: number }>, countries: Array<{ __typename?: 'Country', flag: string, code: string }> } | null, webapps: { __typename?: 'WebappsPage', totalPages: number, totalItems: number, items: Array<{ __typename?: 'Webapp', id: string, slug: string, name: string, icon?: string | null, description?: string | null, url: string, serveUrl: string, type: Types.WebappType, isPublic: boolean, isFavorite: boolean, isShortcut: boolean, createdBy: { __typename?: 'User', firstName?: string | null, lastName?: string | null, id: string, email: string, displayName: string, avatar: { __typename?: 'Avatar', initials: string, color: string } }, workspace: { __typename?: 'Workspace', slug: string, name: string }, permissions: { __typename?: 'WebappPermissions', update: boolean, delete: boolean } }> }, favoriteWebapps: { __typename?: 'WebappsPage', items: Array<{ __typename?: 'Webapp', id: string, slug: string, icon?: string | null, name: string, type: Types.WebappType, url: string, serveUrl: string, workspace: { __typename?: 'Workspace', slug: string, name: string } }> } };
+export type WorkspaceWebappsPageQuery = { __typename?: 'Query', workspace?: { __typename?: 'Workspace', slug: string, name: string, aiAvailable: boolean, webappsEnabled: boolean, organization: { __typename?: 'Organization', id: string, aiBudgetLimitReached: boolean, name: string, shortName?: string | null, logo?: string | null, permissions: { __typename?: 'OrganizationPermissions', manageMembers: boolean, createWorkspace: { __typename?: 'CreateWorkspacePermission', isAllowed: boolean } }, subscription?: { __typename?: 'Subscription', planCode: string, endDate: any, isExpired: boolean, isInGracePeriod: boolean, isExpiringSoon: boolean } | null }, permissions: { __typename?: 'WorkspacePermissions', manageMembers: boolean, update: boolean, launchNotebookServer: boolean }, shortcuts: Array<{ __typename?: 'ShortcutItem', id: string, name: string, url: string, order: number }>, countries: Array<{ __typename?: 'Country', flag: string, code: string }> } | null, webapps: { __typename?: 'WebappsPage', totalPages: number, totalItems: number, items: Array<{ __typename?: 'Webapp', id: string, slug: string, name: string, icon?: string | null, description?: string | null, url: string, serveUrl: string, type: Types.WebappType, isPublic: boolean, isFavorite: boolean, isShortcut: boolean, createdBy: { __typename?: 'User', firstName?: string | null, lastName?: string | null, id: string, email: string, displayName: string, avatar: { __typename?: 'Avatar', initials: string, color: string } }, workspace: { __typename?: 'Workspace', slug: string, name: string }, permissions: { __typename?: 'WebappPermissions', update: boolean, delete: boolean } }> }, favoriteWebapps: { __typename?: 'WebappsPage', items: Array<{ __typename?: 'Webapp', id: string, slug: string, icon?: string | null, name: string, type: Types.WebappType, url: string, serveUrl: string, workspace: { __typename?: 'Workspace', slug: string, name: string } }> } };
 
 export type WorkspaceWebappPageQueryVariables = Types.Exact<{
   workspaceSlug: Types.Scalars['String']['input'];
@@ -337,7 +338,7 @@ export type WorkspaceWebappPageQueryVariables = Types.Exact<{
 }>;
 
 
-export type WorkspaceWebappPageQuery = { __typename?: 'Query', workspace?: { __typename?: 'Workspace', slug: string, name: string, webappsEnabled: boolean, organization: { __typename?: 'Organization', id: string, aiBudgetLimitReached: boolean, name: string, shortName?: string | null, logo?: string | null, aiSettings?: { __typename?: 'AiSettings', enabled?: boolean | null } | null, permissions: { __typename?: 'OrganizationPermissions', manageMembers: boolean, createWorkspace: { __typename?: 'CreateWorkspacePermission', isAllowed: boolean } }, subscription?: { __typename?: 'Subscription', planCode: string, endDate: any, isExpired: boolean, isInGracePeriod: boolean, isExpiringSoon: boolean } | null }, permissions: { __typename?: 'WorkspacePermissions', launchNotebookServer: boolean, manageMembers: boolean, update: boolean }, shortcuts: Array<{ __typename?: 'ShortcutItem', id: string, name: string, url: string, order: number }>, countries: Array<{ __typename?: 'Country', flag: string, code: string }> } | null, webapp?: { __typename?: 'Webapp', id: string, slug: string, name: string, description?: string | null, url: string, previewUrl: string, pointsToOpenhexaWebapp: boolean, type: Types.WebappType, icon?: string | null, subdomain: string, serveUrl: string, isPublic: boolean, allowedOperations: Array<Types.WebappOperationScope>, source: { __typename?: 'GitSource', repositoryUrl: string, publishedVersion?: string | null } | { __typename?: 'IframeSource' } | { __typename?: 'SupersetSource', dashboardId: string, instance: { __typename?: 'SupersetInstance', id: string, name: string, url: string } }, assistantConversations: Array<{ __typename?: 'AssistantConversation', id: string, name?: string | null, createdAt: any, updatedAt: any }>, permissions: { __typename?: 'WebappPermissions', update: boolean, delete: boolean, share: boolean } } | null };
+export type WorkspaceWebappPageQuery = { __typename?: 'Query', workspace?: { __typename?: 'Workspace', aiAvailable: boolean, slug: string, name: string, webappsEnabled: boolean, organization: { __typename?: 'Organization', id: string, aiBudgetLimitReached: boolean, name: string, shortName?: string | null, logo?: string | null, permissions: { __typename?: 'OrganizationPermissions', manageMembers: boolean, createWorkspace: { __typename?: 'CreateWorkspacePermission', isAllowed: boolean } }, subscription?: { __typename?: 'Subscription', planCode: string, endDate: any, isExpired: boolean, isInGracePeriod: boolean, isExpiringSoon: boolean } | null }, permissions: { __typename?: 'WorkspacePermissions', launchNotebookServer: boolean, manageMembers: boolean, update: boolean }, shortcuts: Array<{ __typename?: 'ShortcutItem', id: string, name: string, url: string, order: number }>, countries: Array<{ __typename?: 'Country', flag: string, code: string }> } | null, webapp?: { __typename?: 'Webapp', id: string, slug: string, name: string, description?: string | null, url: string, previewUrl: string, pointsToOpenhexaWebapp: boolean, type: Types.WebappType, icon?: string | null, subdomain: string, serveUrl: string, isPublic: boolean, allowedOperations: Array<Types.WebappOperationScope>, source: { __typename?: 'GitSource', repositoryUrl: string, publishedVersion?: string | null } | { __typename?: 'IframeSource' } | { __typename?: 'SupersetSource', dashboardId: string, instance: { __typename?: 'SupersetInstance', id: string, name: string, url: string } }, assistantConversations: Array<{ __typename?: 'AssistantConversation', id: string, name?: string | null, createdAt: any, updatedAt: any }>, permissions: { __typename?: 'WebappPermissions', update: boolean, delete: boolean, share: boolean } } | null };
 
 export type PipelineVersionPickerQueryVariables = Types.Exact<{
   pipelineId: Types.Scalars['UUID']['input'];
@@ -369,6 +370,33 @@ export type WorkspaceConnectionPickerQueryVariables = Types.Exact<{
 
 
 export type WorkspaceConnectionPickerQuery = { __typename?: 'Query', workspace?: { __typename?: 'Workspace', slug: string, connections: Array<{ __typename?: 'CustomConnection', id: string, name: string, slug: string, type: Types.ConnectionType } | { __typename?: 'DHIS2Connection', id: string, name: string, slug: string, type: Types.ConnectionType } | { __typename?: 'GCSConnection', id: string, name: string, slug: string, type: Types.ConnectionType } | { __typename?: 'IASOConnection', id: string, name: string, slug: string, type: Types.ConnectionType } | { __typename?: 'PostgreSQLConnection', id: string, name: string, slug: string, type: Types.ConnectionType } | { __typename?: 'S3Connection', id: string, name: string, slug: string, type: Types.ConnectionType }> } | null };
+
+export type WorkspaceCopyRunQueryVariables = Types.Exact<{
+  id: Types.Scalars['UUID']['input'];
+  logsOffset: Types.Scalars['Int']['input'];
+}>;
+
+
+export type WorkspaceCopyRunQuery = { __typename?: 'Query', workspaceCopyRun?: { __typename?: 'WorkspaceCopyRun', id: string, status: Types.WorkspaceCopyRunStatus, targetWorkspaceName: string, sourceWorkspaceSlug: string, error?: string | null, warnings: Array<string>, includeConnectionSecrets: boolean, logs: { __typename?: 'WorkspaceCopyRunLogs', text: string, nextOffset: number }, sourceWorkspace?: { __typename?: 'Workspace', slug: string, name: string } | null, steps: Array<{ __typename?: 'WorkspaceCopyStep', name: Types.WorkspaceCopyStepName, status: Types.WorkspaceCopyStepStatus }>, workspace?: { __typename?: 'Workspace', slug: string, name: string } | null } | null };
+
+export type ActiveWorkspaceCopyRunQueryVariables = Types.Exact<{ [key: string]: never; }>;
+
+
+export type ActiveWorkspaceCopyRunQuery = { __typename?: 'Query', activeWorkspaceCopyRun?: { __typename?: 'WorkspaceCopyRun', id: string, status: Types.WorkspaceCopyRunStatus, targetWorkspaceName: string, sourceWorkspaceSlug: string, error?: string | null, warnings: Array<string>, includeConnectionSecrets: boolean, sourceWorkspace?: { __typename?: 'Workspace', slug: string, name: string } | null, steps: Array<{ __typename?: 'WorkspaceCopyStep', name: Types.WorkspaceCopyStepName, status: Types.WorkspaceCopyStepStatus }>, workspace?: { __typename?: 'Workspace', slug: string, name: string } | null } | null };
+
+export type FinishedWorkspaceCopyRunQueryVariables = Types.Exact<{
+  id: Types.Scalars['UUID']['input'];
+}>;
+
+
+export type FinishedWorkspaceCopyRunQuery = { __typename?: 'Query', workspaceCopyRun?: { __typename?: 'WorkspaceCopyRun', id: string, status: Types.WorkspaceCopyRunStatus, targetWorkspaceName: string, sourceWorkspaceSlug: string, error?: string | null, warnings: Array<string>, includeConnectionSecrets: boolean, sourceWorkspace?: { __typename?: 'Workspace', slug: string, name: string } | null, steps: Array<{ __typename?: 'WorkspaceCopyStep', name: Types.WorkspaceCopyStepName, status: Types.WorkspaceCopyStepStatus }>, workspace?: { __typename?: 'Workspace', slug: string, name: string } | null } | null };
+
+export type WorkspaceDatabaseInUseQueryVariables = Types.Exact<{
+  slug: Types.Scalars['String']['input'];
+}>;
+
+
+export type WorkspaceDatabaseInUseQuery = { __typename?: 'Query', workspace?: { __typename?: 'Workspace', slug: string, databaseInUse?: boolean | null } | null };
 
 
 export const WorkspacesPageDocument = gql`
@@ -420,6 +448,7 @@ export const WorkspacePageDocument = gql`
     description
     dockerImage
     configuration
+    aiEnabled
     publicFiles {
       url
     }
@@ -433,6 +462,7 @@ export const WorkspacePageDocument = gql`
       update
       manageMembers
       managePublicFiles
+      manageAi
     }
     ...ArchiveWorkspace_workspace
     ...InviteMemberWorkspace_workspace
@@ -599,11 +629,9 @@ export const WorkspaceDataStudioPageDocument = gql`
       createSavedQuery
       shareSavedQuery
     }
+    aiAvailable
     organization {
       id
-      aiSettings {
-        enabled
-      }
       aiBudgetLimitReached
     }
     ...WorkspaceLayout_workspace
@@ -1001,11 +1029,9 @@ export const WorkspacePipelineCodePageDocument = gql`
   workspace(slug: $workspaceSlug) {
     slug
     name
+    aiAvailable
     organization {
       id
-      aiSettings {
-        enabled
-      }
       aiBudgetLimitReached
     }
     ...PipelineLayout_workspace
@@ -2451,11 +2477,9 @@ export type WorkspaceWebappsPageQueryResult = Apollo.QueryResult<WorkspaceWebapp
 export const WorkspaceWebappPageDocument = gql`
     query WorkspaceWebappPage($workspaceSlug: String!, $webappSlug: String!) {
   workspace(slug: $workspaceSlug) {
+    aiAvailable
     organization {
       id
-      aiSettings {
-        enabled
-      }
       aiBudgetLimitReached
     }
     ...WebappForm_workspace
@@ -2693,3 +2717,168 @@ export type WorkspaceConnectionPickerQueryHookResult = ReturnType<typeof useWork
 export type WorkspaceConnectionPickerLazyQueryHookResult = ReturnType<typeof useWorkspaceConnectionPickerLazyQuery>;
 export type WorkspaceConnectionPickerSuspenseQueryHookResult = ReturnType<typeof useWorkspaceConnectionPickerSuspenseQuery>;
 export type WorkspaceConnectionPickerQueryResult = Apollo.QueryResult<WorkspaceConnectionPickerQuery, WorkspaceConnectionPickerQueryVariables>;
+export const WorkspaceCopyRunDocument = gql`
+    query WorkspaceCopyRun($id: UUID!, $logsOffset: Int!) {
+  workspaceCopyRun(id: $id) {
+    ...DuplicateWorkspaceDialog_run
+    logs(offset: $logsOffset) {
+      text
+      nextOffset
+    }
+  }
+}
+    ${DuplicateWorkspaceDialog_RunFragmentDoc}`;
+
+/**
+ * __useWorkspaceCopyRunQuery__
+ *
+ * To run a query within a React component, call `useWorkspaceCopyRunQuery` and pass it any options that fit your needs.
+ * When your component renders, `useWorkspaceCopyRunQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useWorkspaceCopyRunQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *      logsOffset: // value for 'logsOffset'
+ *   },
+ * });
+ */
+export function useWorkspaceCopyRunQuery(baseOptions: Apollo.QueryHookOptions<WorkspaceCopyRunQuery, WorkspaceCopyRunQueryVariables> & ({ variables: WorkspaceCopyRunQueryVariables; skip?: boolean; } | { skip: boolean; }) ) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useQuery<WorkspaceCopyRunQuery, WorkspaceCopyRunQueryVariables>(WorkspaceCopyRunDocument, options);
+      }
+export function useWorkspaceCopyRunLazyQuery(baseOptions?: Apollo.LazyQueryHookOptions<WorkspaceCopyRunQuery, WorkspaceCopyRunQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return Apollo.useLazyQuery<WorkspaceCopyRunQuery, WorkspaceCopyRunQueryVariables>(WorkspaceCopyRunDocument, options);
+        }
+export function useWorkspaceCopyRunSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<WorkspaceCopyRunQuery, WorkspaceCopyRunQueryVariables>) {
+          const options = baseOptions === Apollo.skipToken ? baseOptions : {...defaultOptions, ...baseOptions}
+          return Apollo.useSuspenseQuery<WorkspaceCopyRunQuery, WorkspaceCopyRunQueryVariables>(WorkspaceCopyRunDocument, options);
+        }
+export type WorkspaceCopyRunQueryHookResult = ReturnType<typeof useWorkspaceCopyRunQuery>;
+export type WorkspaceCopyRunLazyQueryHookResult = ReturnType<typeof useWorkspaceCopyRunLazyQuery>;
+export type WorkspaceCopyRunSuspenseQueryHookResult = ReturnType<typeof useWorkspaceCopyRunSuspenseQuery>;
+export type WorkspaceCopyRunQueryResult = Apollo.QueryResult<WorkspaceCopyRunQuery, WorkspaceCopyRunQueryVariables>;
+export const ActiveWorkspaceCopyRunDocument = gql`
+    query ActiveWorkspaceCopyRun {
+  activeWorkspaceCopyRun {
+    ...DuplicateWorkspaceDialog_run
+  }
+}
+    ${DuplicateWorkspaceDialog_RunFragmentDoc}`;
+
+/**
+ * __useActiveWorkspaceCopyRunQuery__
+ *
+ * To run a query within a React component, call `useActiveWorkspaceCopyRunQuery` and pass it any options that fit your needs.
+ * When your component renders, `useActiveWorkspaceCopyRunQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useActiveWorkspaceCopyRunQuery({
+ *   variables: {
+ *   },
+ * });
+ */
+export function useActiveWorkspaceCopyRunQuery(baseOptions?: Apollo.QueryHookOptions<ActiveWorkspaceCopyRunQuery, ActiveWorkspaceCopyRunQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useQuery<ActiveWorkspaceCopyRunQuery, ActiveWorkspaceCopyRunQueryVariables>(ActiveWorkspaceCopyRunDocument, options);
+      }
+export function useActiveWorkspaceCopyRunLazyQuery(baseOptions?: Apollo.LazyQueryHookOptions<ActiveWorkspaceCopyRunQuery, ActiveWorkspaceCopyRunQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return Apollo.useLazyQuery<ActiveWorkspaceCopyRunQuery, ActiveWorkspaceCopyRunQueryVariables>(ActiveWorkspaceCopyRunDocument, options);
+        }
+export function useActiveWorkspaceCopyRunSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<ActiveWorkspaceCopyRunQuery, ActiveWorkspaceCopyRunQueryVariables>) {
+          const options = baseOptions === Apollo.skipToken ? baseOptions : {...defaultOptions, ...baseOptions}
+          return Apollo.useSuspenseQuery<ActiveWorkspaceCopyRunQuery, ActiveWorkspaceCopyRunQueryVariables>(ActiveWorkspaceCopyRunDocument, options);
+        }
+export type ActiveWorkspaceCopyRunQueryHookResult = ReturnType<typeof useActiveWorkspaceCopyRunQuery>;
+export type ActiveWorkspaceCopyRunLazyQueryHookResult = ReturnType<typeof useActiveWorkspaceCopyRunLazyQuery>;
+export type ActiveWorkspaceCopyRunSuspenseQueryHookResult = ReturnType<typeof useActiveWorkspaceCopyRunSuspenseQuery>;
+export type ActiveWorkspaceCopyRunQueryResult = Apollo.QueryResult<ActiveWorkspaceCopyRunQuery, ActiveWorkspaceCopyRunQueryVariables>;
+export const FinishedWorkspaceCopyRunDocument = gql`
+    query FinishedWorkspaceCopyRun($id: UUID!) {
+  workspaceCopyRun(id: $id) {
+    ...DuplicateWorkspaceDialog_run
+  }
+}
+    ${DuplicateWorkspaceDialog_RunFragmentDoc}`;
+
+/**
+ * __useFinishedWorkspaceCopyRunQuery__
+ *
+ * To run a query within a React component, call `useFinishedWorkspaceCopyRunQuery` and pass it any options that fit your needs.
+ * When your component renders, `useFinishedWorkspaceCopyRunQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useFinishedWorkspaceCopyRunQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useFinishedWorkspaceCopyRunQuery(baseOptions: Apollo.QueryHookOptions<FinishedWorkspaceCopyRunQuery, FinishedWorkspaceCopyRunQueryVariables> & ({ variables: FinishedWorkspaceCopyRunQueryVariables; skip?: boolean; } | { skip: boolean; }) ) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useQuery<FinishedWorkspaceCopyRunQuery, FinishedWorkspaceCopyRunQueryVariables>(FinishedWorkspaceCopyRunDocument, options);
+      }
+export function useFinishedWorkspaceCopyRunLazyQuery(baseOptions?: Apollo.LazyQueryHookOptions<FinishedWorkspaceCopyRunQuery, FinishedWorkspaceCopyRunQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return Apollo.useLazyQuery<FinishedWorkspaceCopyRunQuery, FinishedWorkspaceCopyRunQueryVariables>(FinishedWorkspaceCopyRunDocument, options);
+        }
+export function useFinishedWorkspaceCopyRunSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<FinishedWorkspaceCopyRunQuery, FinishedWorkspaceCopyRunQueryVariables>) {
+          const options = baseOptions === Apollo.skipToken ? baseOptions : {...defaultOptions, ...baseOptions}
+          return Apollo.useSuspenseQuery<FinishedWorkspaceCopyRunQuery, FinishedWorkspaceCopyRunQueryVariables>(FinishedWorkspaceCopyRunDocument, options);
+        }
+export type FinishedWorkspaceCopyRunQueryHookResult = ReturnType<typeof useFinishedWorkspaceCopyRunQuery>;
+export type FinishedWorkspaceCopyRunLazyQueryHookResult = ReturnType<typeof useFinishedWorkspaceCopyRunLazyQuery>;
+export type FinishedWorkspaceCopyRunSuspenseQueryHookResult = ReturnType<typeof useFinishedWorkspaceCopyRunSuspenseQuery>;
+export type FinishedWorkspaceCopyRunQueryResult = Apollo.QueryResult<FinishedWorkspaceCopyRunQuery, FinishedWorkspaceCopyRunQueryVariables>;
+export const WorkspaceDatabaseInUseDocument = gql`
+    query WorkspaceDatabaseInUse($slug: String!) {
+  workspace(slug: $slug) {
+    slug
+    databaseInUse
+  }
+}
+    `;
+
+/**
+ * __useWorkspaceDatabaseInUseQuery__
+ *
+ * To run a query within a React component, call `useWorkspaceDatabaseInUseQuery` and pass it any options that fit your needs.
+ * When your component renders, `useWorkspaceDatabaseInUseQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useWorkspaceDatabaseInUseQuery({
+ *   variables: {
+ *      slug: // value for 'slug'
+ *   },
+ * });
+ */
+export function useWorkspaceDatabaseInUseQuery(baseOptions: Apollo.QueryHookOptions<WorkspaceDatabaseInUseQuery, WorkspaceDatabaseInUseQueryVariables> & ({ variables: WorkspaceDatabaseInUseQueryVariables; skip?: boolean; } | { skip: boolean; }) ) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useQuery<WorkspaceDatabaseInUseQuery, WorkspaceDatabaseInUseQueryVariables>(WorkspaceDatabaseInUseDocument, options);
+      }
+export function useWorkspaceDatabaseInUseLazyQuery(baseOptions?: Apollo.LazyQueryHookOptions<WorkspaceDatabaseInUseQuery, WorkspaceDatabaseInUseQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return Apollo.useLazyQuery<WorkspaceDatabaseInUseQuery, WorkspaceDatabaseInUseQueryVariables>(WorkspaceDatabaseInUseDocument, options);
+        }
+export function useWorkspaceDatabaseInUseSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<WorkspaceDatabaseInUseQuery, WorkspaceDatabaseInUseQueryVariables>) {
+          const options = baseOptions === Apollo.skipToken ? baseOptions : {...defaultOptions, ...baseOptions}
+          return Apollo.useSuspenseQuery<WorkspaceDatabaseInUseQuery, WorkspaceDatabaseInUseQueryVariables>(WorkspaceDatabaseInUseDocument, options);
+        }
+export type WorkspaceDatabaseInUseQueryHookResult = ReturnType<typeof useWorkspaceDatabaseInUseQuery>;
+export type WorkspaceDatabaseInUseLazyQueryHookResult = ReturnType<typeof useWorkspaceDatabaseInUseLazyQuery>;
+export type WorkspaceDatabaseInUseSuspenseQueryHookResult = ReturnType<typeof useWorkspaceDatabaseInUseSuspenseQuery>;
+export type WorkspaceDatabaseInUseQueryResult = Apollo.QueryResult<WorkspaceDatabaseInUseQuery, WorkspaceDatabaseInUseQueryVariables>;

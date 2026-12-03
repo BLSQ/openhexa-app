@@ -144,31 +144,29 @@ class OAuthAuthorizeRedirectTest(TestCase):
 
     def test_redirect_renders_success_page(self):
         view = OAuthAuthorizeView()
-        for target in (
-            "http://127.0.0.1:54321/?code=abc",
-            "https://claude.ai/callback?code=abc",
-        ):
-            response = view.redirect(target, self.application)
-            self.assertEqual(response.status_code, 200)
-            self.assertIn(b"redirectUri", response.content)
-            self.assertIn(b"Authorization successful", response.content)
 
-    def test_a_callback_that_needs_the_browser_is_opened_in_it(self):
+        response = view.redirect("http://127.0.0.1:54321/?code=abc", self.application)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"redirectUri", response.content)
+        self.assertIn(b"Authorization successful", response.content)
+
+    def test_a_callback_that_needs_the_browser_is_redirected_to(self):
         view = OAuthAuthorizeView()
-
-        response = view.redirect(
+        for target in (
             "https://callback.mistral.ai/v1/integrations_auth/oauth2_callback?code=abc",
-            self.application,
-        )
+            "https://claude.ai/api/mcp/auth_callback?code=abc",
+        ):
+            with self.subTest(target=target):
+                response = view.redirect(target, self.application)
 
-        self.assertContains(response, "window.location.replace(redirectUri)")
-        self.assertNotContains(response, "fetch(")
+                self.assertEqual(response.status_code, 302)
+                self.assertEqual(response["Location"], target)
 
     def test_other_callbacks_are_called_in_the_background(self):
         view = OAuthAuthorizeView()
         for target in (
             "http://127.0.0.1:54321/?code=abc",
-            "https://claude.ai/api/mcp/auth_callback?code=abc",
             "https://chatgpt.com/connector_platform_oauth_redirect?code=abc",
         ):
             with self.subTest(target=target):
