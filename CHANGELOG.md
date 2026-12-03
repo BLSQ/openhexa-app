@@ -1,5 +1,13 @@
 # Changelog
 
+## [5.24.2](https://github.com/BLSQ/openhexa-app/compare/5.24.1...5.24.2) (2026-12-03)
+
+
+### Bug Fixes
+
+* issues in sign in/up with Google (HEXA-1958) ([#2310](https://github.com/BLSQ/openhexa-app/issues/2310)) ([bc51d00](https://github.com/BLSQ/openhexa-app/commit/bc51d00f502c1841c17013958d4ba0cb6e589f38))
+* redirect directly for some MCP clients ([#2313](https://github.com/BLSQ/openhexa-app/issues/2313)) ([8787494](https://github.com/BLSQ/openhexa-app/commit/8787494f9ac65f3359eca0e265097227cb67996a))
+
 ## [5.24.1](https://github.com/BLSQ/openhexa-app/compare/5.24.0...5.24.1) (2026-12-02)
 
 
