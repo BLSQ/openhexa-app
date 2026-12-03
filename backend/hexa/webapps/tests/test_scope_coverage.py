@@ -52,6 +52,9 @@ NEVER_GRANTED = {
         "publicFiles",
         # Only the duplicate dialog needs it, and no scope grants duplicateWorkspace.
         "databaseInUse",
+        # Like the organization's aiSettings, AI settings web apps have no use for.
+        "aiEnabled",
+        "aiAvailable",
     },
     "Pipeline": {
         "workspace",
@@ -70,10 +73,15 @@ NEVER_GRANTED = {
     "DatabaseTable": {"rows", "sample"},
     "DatasetVersionFile": {"uri"},
     "User": {"lastLogin", "dateJoined", "analyticsEnabled"},
-    "Me": {"hasTwoFactorEnabled"},
+    "Me": {"hasTwoFactorEnabled", "twoFactorPending"},
     # Whether web apps get any part in public resources is HEXA-1847's call.
     # No scope grants duplicateWorkspace, so a web app must not be told it may.
-    "WorkspacePermissions": {"shareSavedQuery", "managePublicFiles", "duplicate"},
+    "WorkspacePermissions": {
+        "shareSavedQuery",
+        "managePublicFiles",
+        "duplicate",
+        "manageAi",
+    },
 }
 
 

@@ -16,7 +16,7 @@ from oauth2_provider.views import AuthorizationView
 from hexa.mcp.server import get_tools_list
 from hexa.oauth.scopes import GIT_SCOPE, MCP_SCOPE
 
-NAVIGATE_CALLBACK_HOSTS = {"callback.mistral.ai"}
+NAVIGATE_CALLBACK_HOSTS = {"callback.mistral.ai", "claude.ai"}
 
 
 def mcp_tools() -> list[dict]:

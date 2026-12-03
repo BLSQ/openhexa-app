@@ -1,5 +1,52 @@
 # Changelog
 
+## [5.24.1](https://github.com/BLSQ/openhexa-app/compare/5.24.0...5.24.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* MCP for Claude desktop app ([#2306](https://github.com/BLSQ/openhexa-app/issues/2306)) ([82ee4b9](https://github.com/BLSQ/openhexa-app/commit/82ee4b9fe656f80328a8a7ca8f442925a6410839))
+
+## [5.24.0](https://github.com/BLSQ/openhexa-app/compare/5.23.0...5.24.0) (2026-12-02)
+
+
+### Features
+
+* **analytics:** add organization context to Mixpanel user profiles and events ([#2287](https://github.com/BLSQ/openhexa-app/issues/2287)) ([ec02718](https://github.com/BLSQ/openhexa-app/commit/ec0271809bfdacca6704972e7ea4367961604fa4))
+* **analytics:** track workspace, connection, webapp, and dataset visibility events ([#2286](https://github.com/BLSQ/openhexa-app/issues/2286)) ([83ef890](https://github.com/BLSQ/openhexa-app/commit/83ef8905c4739d63a4efe113ed6aaaffec8648c9))
+* **analytics:** wire data-mp-no-record privacy hook and remove unused pageView ([#2288](https://github.com/BLSQ/openhexa-app/issues/2288)) ([8418b57](https://github.com/BLSQ/openhexa-app/commit/8418b572abdbbd222662a86ff42842ebb357060f))
+* enable block ai on workspace (HEXA-1918) ([#2265](https://github.com/BLSQ/openhexa-app/issues/2265)) ([aff65d8](https://github.com/BLSQ/openhexa-app/commit/aff65d89bdf7ac562ad5c118f61fdbb93752999a))
+* sign in/up with Google (HEXA-1958) ([#2272](https://github.com/BLSQ/openhexa-app/issues/2272)) ([19e4d80](https://github.com/BLSQ/openhexa-app/commit/19e4d80437cc761f43d14b38dd7cf1ea050e8daa))
+
+
+### Bug Fixes
+
+* **analytics:** reset Mixpanel identity and stop replay on logout ([#2289](https://github.com/BLSQ/openhexa-app/issues/2289)) ([35e6900](https://github.com/BLSQ/openhexa-app/commit/35e69006ab271268994d534202f978b891298a12))
+* check if user is active for webapp tokens ([#2296](https://github.com/BLSQ/openhexa-app/issues/2296)) ([506cd78](https://github.com/BLSQ/openhexa-app/commit/506cd78a191fa105f1aeafb0d79d3c989068044b))
+* use token auth with forgejo (HEXA-1960) ([#2298](https://github.com/BLSQ/openhexa-app/issues/2298)) ([39c1585](https://github.com/BLSQ/openhexa-app/commit/39c15859f309644f9d6488577a48d8fa927bd54b))
+
+## [5.23.0](https://github.com/BLSQ/openhexa-app/compare/5.22.2...5.23.0) (2026-11-27)
+
+
+### Features
+
+* Add a Playwright test suite to test demo ahead of a release ([#2237](https://github.com/BLSQ/openhexa-app/issues/2237)) ([1b415eb](https://github.com/BLSQ/openhexa-app/commit/1b415ebecabacb0243175159bd2edb3124b6aa1e))
+* auto create account when signing up via console (HEXA-1875) (HEXA-1892) ([#2250](https://github.com/BLSQ/openhexa-app/issues/2250)) ([ca45c1e](https://github.com/BLSQ/openhexa-app/commit/ca45c1e332a22fe0e74306129abf317427281c06))
+* **dataset:** making a dataset public via frontend (HEXA-1791) ([#2238](https://github.com/BLSQ/openhexa-app/issues/2238)) ([3fcfecd](https://github.com/BLSQ/openhexa-app/commit/3fcfecd76a00ee7753f724e3191bc0837a134843))
+* getting started video when no workspace in organisation(HEXA-1890) ([#2249](https://github.com/BLSQ/openhexa-app/issues/2249)) ([0156b6d](https://github.com/BLSQ/openhexa-app/commit/0156b6dd391d3085c96af95cede610074eb6b00f))
+* **mcp:** restrict read_file to source code files ([#2280](https://github.com/BLSQ/openhexa-app/issues/2280)) ([e36c4d0](https://github.com/BLSQ/openhexa-app/commit/e36c4d00a5fcf31dbcb7eacd3c9ee406ab4ef930))
+* plan expiration banners for organisation admins(HEXA-1981) ([#2233](https://github.com/BLSQ/openhexa-app/issues/2233)) ([b2dc678](https://github.com/BLSQ/openhexa-app/commit/b2dc6784f57c95b85976213c2ff34bddce12de00))
+
+
+### Bug Fixes
+
+* add (.md, .markdown, .rst, .rmd, .qmd) ([#2281](https://github.com/BLSQ/openhexa-app/issues/2281)) ([fc39930](https://github.com/BLSQ/openhexa-app/commit/fc39930795ee900020cb8c68e032067395bd5b48))
+* create your own organization place and URL (HEXA-1957) ([#2264](https://github.com/BLSQ/openhexa-app/issues/2264)) ([ba71824](https://github.com/BLSQ/openhexa-app/commit/ba7182471dbbe18c318d7841b83d89e04b5a4768))
+* document oh sdk r package in docs (HEXA-1961) ([#2283](https://github.com/BLSQ/openhexa-app/issues/2283)) ([4df8d39](https://github.com/BLSQ/openhexa-app/commit/4df8d397d11f95fd6f68462de2da515f1d21c118))
+* making a resource public requires the same permission everywhere (HEXA-1848) ([#2248](https://github.com/BLSQ/openhexa-app/issues/2248)) ([ebc24a3](https://github.com/BLSQ/openhexa-app/commit/ebc24a38df324d54bc18887d9bafb0adcf068edc))
+* MCP OAuth for Mistral Vibe (HEXA-1911) ([#2251](https://github.com/BLSQ/openhexa-app/issues/2251)) ([3952e05](https://github.com/BLSQ/openhexa-app/commit/3952e05d46630c81aaa6cc87678440e9a38bbdd3))
+* save as new button fix ([#2244](https://github.com/BLSQ/openhexa-app/issues/2244)) ([c2403b3](https://github.com/BLSQ/openhexa-app/commit/c2403b3dd7e29666146689df22d257f976384b39))
+
 ## [5.22.2](https://github.com/BLSQ/openhexa-app/compare/5.22.1...5.22.2) (2026-11-17)
 
 

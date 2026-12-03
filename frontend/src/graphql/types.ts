@@ -534,7 +534,6 @@ export enum AssistantToolName {
   GetWorkspace = 'get_workspace',
   GlobFiles = 'glob_files',
   GlobWebappFiles = 'glob_webapp_files',
-  GrepFiles = 'grep_files',
   GrepWebappFiles = 'grep_webapp_files',
   ListConnections = 'list_connections',
   ListDatasets = 'list_datasets',
@@ -575,6 +574,7 @@ export enum AuthorizeMcpConnectionError {
   ClientNotFound = 'CLIENT_NOT_FOUND',
   OrganizationNotFound = 'ORGANIZATION_NOT_FOUND',
   ToolNotFound = 'TOOL_NOT_FOUND',
+  WorkspaceAiDisabled = 'WORKSPACE_AI_DISABLED',
   WorkspaceNotFound = 'WORKSPACE_NOT_FOUND'
 }
 
@@ -2833,46 +2833,6 @@ export type GlobFilesResult = {
   truncated?: Maybe<Scalars['Boolean']['output']>;
 };
 
-export type GrepFileCount = {
-  __typename?: 'GrepFileCount';
-  count: Scalars['Int']['output'];
-  path: Scalars['String']['output'];
-};
-
-export enum GrepFilesError {
-  InvalidPath = 'INVALID_PATH',
-  InvalidPattern = 'INVALID_PATTERN',
-  NotFound = 'NOT_FOUND',
-  PermissionDenied = 'PERMISSION_DENIED'
-}
-
-export type GrepFilesResult = {
-  __typename?: 'GrepFilesResult';
-  /** With outputMode CONTENT. */
-  content?: Maybe<Scalars['String']['output']>;
-  /** With outputMode COUNT. */
-  counts?: Maybe<Array<GrepFileCount>>;
-  errors: Array<GrepFilesError>;
-  /** With outputMode FILES_WITH_MATCHES. */
-  files?: Maybe<Array<Scalars['String']['output']>>;
-  notice?: Maybe<Scalars['String']['output']>;
-  success: Scalars['Boolean']['output'];
-  /** With outputMode COUNT: matches across all files. */
-  total?: Maybe<Scalars['Int']['output']>;
-  /** True when there are more entries past headLimit, or the search stopped early. */
-  truncated?: Maybe<Scalars['Boolean']['output']>;
-};
-
-/** How grepFiles reports its matches. */
-export enum GrepOutputMode {
-  /** Matching lines as `path:line:text`, context lines as `path-line-text`. */
-  Content = 'CONTENT',
-  /** Number of matches per file, and their total. */
-  Count = 'COUNT',
-  /** Paths of the files that match. */
-  FilesWithMatches = 'FILES_WITH_MATCHES'
-}
-
 /** IASO connection object */
 export type IasoConnection = Connection & {
   __typename?: 'IASOConnection';
@@ -3225,6 +3185,8 @@ export type Me = {
   hasTwoFactorEnabled: Scalars['Boolean']['output'];
   /** The permissions assigned to the currently authenticated user. */
   permissions: MePermissions;
+  /** Indicates that the user is logged in but must still enter their two-factor code (e.g. after an SSO login). */
+  twoFactorPending: Scalars['Boolean']['output'];
   /** The user object representing the currently authenticated user. */
   user?: Maybe<User>;
 };
@@ -3524,6 +3486,8 @@ export type Mutation = {
   uploadPipelineRunProfile: UploadPipelineRunProfileResult;
   /** Verifies a device for two-factor authentication. */
   verifyDevice: VerifyDeviceResult;
+  /** Completes two-factor authentication for a session opened through SSO. */
+  verifyTwoFactorLogin: VerifyTwoFactorLoginResult;
   /** Write text content to a file in a workspace's bucket. Use the overwrite flag to replace an existing file. */
   writeFileContent: WriteFileContentResult;
 };
@@ -4201,6 +4165,11 @@ export type MutationUploadPipelineRunProfileArgs = {
 
 export type MutationVerifyDeviceArgs = {
   input: VerifyDeviceInput;
+};
+
+
+export type MutationVerifyTwoFactorLoginArgs = {
+  input: VerifyTwoFactorLoginInput;
 };
 
 
@@ -5186,13 +5155,6 @@ export type Query = {
    * Hidden files are skipped.
    */
   globFiles: GlobFilesResult;
-  /**
-   * Search the text files of a workspace's bucket matching `glob` with a Python regular
-   * expression. Every file searched is downloaded: a search stops after 50 MB or 20 seconds
-   * and returns what it found with a notice. Files over 1 MB are skipped. headLimit and
-   * offset page through the entries.
-   */
-  grepFiles: GrepFilesResult;
   /** The consent context for a pending authorization, by OAuth client id. */
   mcpAuthorizationRequest?: Maybe<McpAuthorizationRequest>;
   /** The MCP clients the current user has connected. */
@@ -5414,19 +5376,6 @@ export type QueryGetFileByPathArgs = {
 
 
 export type QueryGlobFilesArgs = {
-  pattern: Scalars['String']['input'];
-  prefix?: InputMaybe<Scalars['String']['input']>;
-  workspaceSlug: Scalars['String']['input'];
-};
-
-
-export type QueryGrepFilesArgs = {
-  context?: InputMaybe<Scalars['Int']['input']>;
-  glob: Scalars['String']['input'];
-  headLimit?: InputMaybe<Scalars['Int']['input']>;
-  ignoreCase?: InputMaybe<Scalars['Boolean']['input']>;
-  offset?: InputMaybe<Scalars['Int']['input']>;
-  outputMode?: InputMaybe<GrepOutputMode>;
   pattern: Scalars['String']['input'];
   prefix?: InputMaybe<Scalars['String']['input']>;
   workspaceSlug: Scalars['String']['input'];
@@ -6603,6 +6552,7 @@ export enum UpdateMcpConnectionError {
   NotFound = 'NOT_FOUND',
   OrganizationNotFound = 'ORGANIZATION_NOT_FOUND',
   ToolNotFound = 'TOOL_NOT_FOUND',
+  WorkspaceAiDisabled = 'WORKSPACE_AI_DISABLED',
   WorkspaceNotFound = 'WORKSPACE_NOT_FOUND'
 }
 
@@ -7077,6 +7027,7 @@ export enum UpdateWorkspaceError {
 
 /** Represents the input for updating a workspace. */
 export type UpdateWorkspaceInput = {
+  aiEnabled?: InputMaybe<Scalars['Boolean']['input']>;
   configuration?: InputMaybe<Scalars['JSON']['input']>;
   countries?: InputMaybe<Array<CountryInput>>;
   description?: InputMaybe<Scalars['String']['input']>;
@@ -7213,6 +7164,21 @@ export type VerifyDeviceInput = {
 export type VerifyDeviceResult = {
   __typename?: 'VerifyDeviceResult';
   errors?: Maybe<Array<VerifyDeviceError>>;
+  success: Scalars['Boolean']['output'];
+};
+
+export enum VerifyTwoFactorLoginError {
+  InvalidOtp = 'INVALID_OTP',
+  NoDevice = 'NO_DEVICE'
+}
+
+export type VerifyTwoFactorLoginInput = {
+  token: Scalars['String']['input'];
+};
+
+export type VerifyTwoFactorLoginResult = {
+  __typename?: 'VerifyTwoFactorLoginResult';
+  errors?: Maybe<Array<VerifyTwoFactorLoginError>>;
   success: Scalars['Boolean']['output'];
 };
 
@@ -7372,6 +7338,8 @@ export type WebappsPage = {
 /** Represents a workspace. A workspace is a shared environment where users can collaborate on data projects. */
 export type Workspace = {
   __typename?: 'Workspace';
+  aiAvailable: Scalars['Boolean']['output'];
+  aiEnabled: Scalars['Boolean']['output'];
   assistantConversations: Array<AssistantConversation>;
   /** File storage of the workspace represented as a bucket */
   bucket: Bucket;
@@ -7641,6 +7609,7 @@ export type WorkspacePermissions = {
   duplicate: Scalars['Boolean']['output'];
   generateToken: Scalars['Boolean']['output'];
   launchNotebookServer: Scalars['Boolean']['output'];
+  manageAi: Scalars['Boolean']['output'];
   manageMembers: Scalars['Boolean']['output'];
   managePublicFiles: Scalars['Boolean']['output'];
   manageTags: Scalars['Boolean']['output'];
