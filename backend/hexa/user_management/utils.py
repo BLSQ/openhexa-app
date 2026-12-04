@@ -4,7 +4,7 @@ from itertools import chain
 from urllib.parse import urlencode
 
 from django.conf import settings
-from django.contrib.auth.hashers import identify_hasher
+from django.contrib.auth.hashers import UNUSABLE_PASSWORD_PREFIX, identify_hasher
 from django.core import signing
 from django.urls import reverse
 from django.utils.translation import gettext, gettext_lazy, override
@@ -66,7 +66,12 @@ def get_organization_invite_url(
 
 
 def is_known_password_hash(password_hash: str) -> bool:
-    """Whether one of OpenHEXA's password hashers can check passwords against ``password_hash``."""
+    """
+    Whether ``password_hash`` can be stored as is: one of OpenHEXA's password hashers can check passwords against it,
+    or it is an unusable password (owner without one, e.g. Google signup, who logs in with Google).
+    """
+    if password_hash.startswith(UNUSABLE_PASSWORD_PREFIX):
+        return True
     try:
         hasher = identify_hasher(password_hash)
         # A hasher can be registered without its library installed (argon2, bcrypt), and would only fail at login

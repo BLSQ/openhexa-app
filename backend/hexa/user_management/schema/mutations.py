@@ -1135,8 +1135,9 @@ def _create_owner_account(
     password_hash: str,
     send_email: bool,
 ) -> User:
-    """Create the owner's account with the password they chose on the console."""
-    # The hash comes from the console, which shares Django's password hashers with OpenHEXA
+    """Create the owner's account with the password they chose on the console, or none if they have none."""
+    # The hash comes from the console, which shares Django's password hashers with OpenHEXA. An unusable one keeps
+    # the account without a password: Google sign-in finds it by email (see OpenHexaSocialAccountAdapter).
     user = User.objects.create(
         email=email,
         password=password_hash,  # `password` is the stored hash: create() stores as-is, create_user() would hash it
