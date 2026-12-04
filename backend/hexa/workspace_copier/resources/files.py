@@ -18,6 +18,11 @@ from hexa.workspace_copier.progress import ProgressReporter
 from hexa.workspace_copier.resources.base import ResourceCopier
 from hexa.workspace_copier.results import CopyResult, FilesResult, format_bytes
 from hexa.workspace_copier.transport import GraphQLError, build_http_client, gql
+from hexa.workspace_copier.uploads import (
+    AZURE_MAX_SINGLE_PUT_SIZE,
+    takes_block_uploads,
+    upload_to_storage,
+)
 
 OBJECTS_PAGE_SIZE = 100
 
@@ -27,6 +32,7 @@ CHUNK_SIZE = 4 * 1024 * 1024
 # A presigned PUT is a single-part upload, which S3 caps at 5 GiB. Anything
 # bigger needs multipart, which the presigned-URL flow cannot express — so
 # reject it up front instead of spending minutes discovering it mid-transfer.
+# Azure is the exception: a presigned URL there can stage a blob by blocks.
 MAX_UPLOAD_SIZE = 5 * 1024**3
 
 # Per-operation, not per-file: with a streamed transfer, `read` and `write`
@@ -124,21 +130,10 @@ def download(
     return written
 
 
-def upload(
-    target: Client,
-    ws_slug: str,
-    file_path: str,
-    content: IO[bytes],
-    http_client: httpx.Client,
-    content_type: str = "application/octet-stream",
-) -> None:
-    """Upload an open binary stream to the target workspace at the given key.
-
-    `content` is read from its current position. httpx derives Content-Length
-    from the file descriptor, which matters: without a known length it would
-    fall back to chunked transfer encoding, and presigned PUT endpoints reject
-    that.
-    """
+def _prepare_upload(
+    target: Client, ws_slug: str, file_path: str, content_type: str
+) -> tuple[str, dict[str, str]]:
+    """Ask the target for a presigned upload URL and the headers to send with it."""
     data = gql(
         target,
         PREPARE_UPLOAD_MUTATION,
@@ -157,15 +152,34 @@ def upload(
             f"prepareObjectUpload failed for '{file_path}': "
             + ",".join(result.get("errors") or [])
         )
-    url = result["uploadUrl"]
     headers = dict(result.get("headers") or {})
     headers.setdefault("Content-Type", content_type)
-    resp = http_client.put(url, content=content, headers=headers)
-    if not resp.is_success:
-        raise GraphQLError(
-            f"upload of '{file_path}' returned HTTP {resp.status_code}: "
-            f"{resp.text[:500]}"
-        )
+    return result["uploadUrl"], headers
+
+
+def upload(
+    target: Client,
+    ws_slug: str,
+    file_path: str,
+    content: IO[bytes],
+    http_client: httpx.Client,
+    content_type: str = "application/octet-stream",
+) -> None:
+    """Upload an open binary stream to the target workspace at the given key.
+
+    `content` is read from its current position.
+    """
+    url, headers = _prepare_upload(target, ws_slug, file_path, content_type)
+    upload_to_storage(
+        url,
+        headers,
+        content,
+        http_client,
+        label=file_path,
+        refresh_url=lambda: _prepare_upload(target, ws_slug, file_path, content_type)[
+            0
+        ],
+    )
 
 
 def walk(client: Client, ws_slug: str, prefix: str = "") -> Iterator[dict[str, Any]]:
@@ -257,6 +271,9 @@ class FilesCopier(ResourceCopier):
         result.files = files_result
 
         existing = self._existing_on_target(target, reporter)
+        # Every file of a workspace lands on the same storage backend, so the
+        # first oversized file settles this for the rest of the copy.
+        block_uploads: bool | None = None
 
         # One shared client for all presigned download/upload requests so the
         # connection pool reuses TLS handshakes across files instead of paying
@@ -288,7 +305,23 @@ class FilesCopier(ResourceCopier):
                         f"   [{count}] skipped {path} (already exists, same size)"
                     )
                     continue
-                if obj["size"] > MAX_UPLOAD_SIZE:
+                if obj["size"] > AZURE_MAX_SINGLE_PUT_SIZE and block_uploads is None:
+                    try:
+                        _, headers = _prepare_upload(
+                            target.client,
+                            target.slug,
+                            path,
+                            "application/octet-stream",
+                        )
+                    except (GraphQLError, httpx.HTTPError) as exc:
+                        reason = f"{exc.__class__.__name__}: {reporter.describe(exc)}"
+                        files_result.failed.append((path, reason))
+                        reporter.warning(
+                            f"   [{count}] FAILED to copy {path}: {reason}"
+                        )
+                        continue
+                    block_uploads = takes_block_uploads(headers)
+                if obj["size"] > MAX_UPLOAD_SIZE and not block_uploads:
                     reason = (
                         f"TooLarge: {format_bytes(obj['size'])} exceeds the "
                         f"{format_bytes(MAX_UPLOAD_SIZE)} single-part upload limit"

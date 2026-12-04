@@ -1,19 +1,13 @@
-import base64
-import io
-from unittest.mock import MagicMock, call, patch
-from urllib.parse import quote
+from unittest.mock import MagicMock, patch
 
-import httpx
 from django.test import SimpleTestCase
 
 from hexa.workspace_copier.endpoints import Endpoint
 from hexa.workspace_copier.options import CopyOptions
 from hexa.workspace_copier.progress import NullReporter
 from hexa.workspace_copier.resources.datasets import (
-    AZURE_PUT_ATTEMPTS,
     DatasetsCopier,
     _assign_target_names,
-    _azure_upload_by_blocks,
     _copy_versions,
     _list_source_datasets,
     _relative_uri,
@@ -402,133 +396,7 @@ class DatasetsCopierOptionsTest(SimpleTestCase):
 
 
 UPLOAD_URL = "https://account.blob.core.windows.net/hexa-datasets/td-1/tv-1/data.csv?sig=signature"
-AZURE_HEADERS = {"x-ms-blob-type": "BlockBlob", "Content-Type": "text/csv"}
-
-
-def _block_id(index):
-    return base64.b64encode(f"{index:032d}".encode()).decode()
-
-
-def _response(status_code=201, text=""):
-    return MagicMock(status_code=status_code, is_success=status_code < 400, text=text)
-
-
-class UploadByBlocksTest(SimpleTestCase):
-    def setUp(self):
-        self.target = Endpoint(MagicMock(), "tgt")
-        self.http_client = MagicMock()
-        self.http_client.put.return_value = _response()
-        sleep_patcher = patch("hexa.workspace_copier.resources.datasets.time.sleep")
-        self.mock_sleep = sleep_patcher.start()
-        self.addCleanup(sleep_patcher.stop)
-
-    def _upload(self, payload):
-        _azure_upload_by_blocks(
-            self.target,
-            "tv-1",
-            "data.csv",
-            "text/csv",
-            UPLOAD_URL,
-            io.BytesIO(payload),
-            self.http_client,
-        )
-
-    @patch("hexa.workspace_copier.resources.datasets.AZURE_BLOCK_SIZE", 4)
-    def test_blocks_are_staged_then_committed(self):
-        self._upload(b"0123456789")
-
-        calls = self.http_client.put.call_args_list
-        block_urls = [
-            f"{UPLOAD_URL}&comp=block&blockid={quote(_block_id(i), safe='')}"
-            for i in range(3)
-        ]
-        self.assertEqual(
-            [call.args[0] for call in calls],
-            [*block_urls, f"{UPLOAD_URL}&comp=blocklist"],
-        )
-        self.assertEqual(
-            [call.kwargs["content"] for call in calls[:3]],
-            [b"0123", b"4567", b"89"],
-        )
-        # A block request must not claim to be a whole blob; the blob's content
-        # type is set on the commit instead.
-        self.assertEqual([call.kwargs["headers"] for call in calls[:3]], [{}] * 3)
-        commit = calls[-1]
-        self.assertEqual(
-            commit.kwargs["headers"], {"x-ms-blob-content-type": "text/csv"}
-        )
-        self.assertEqual(
-            commit.kwargs["content"],
-            '<?xml version="1.0" encoding="utf-8"?><BlockList>'
-            f"<Latest>{_block_id(0)}</Latest><Latest>{_block_id(1)}</Latest>"
-            f"<Latest>{_block_id(2)}</Latest>"
-            "</BlockList>".encode(),
-        )
-
-    @patch("hexa.workspace_copier.resources.datasets._prepare_upload")
-    @patch("hexa.workspace_copier.resources.datasets.AZURE_BLOCK_SIZE", 4)
-    def test_expired_signed_url_is_refreshed_mid_upload(self, mock_prepare):
-        refreshed_url = UPLOAD_URL.replace("signature", "refreshed")
-        mock_prepare.return_value = (refreshed_url, AZURE_HEADERS)
-        self.http_client.put.side_effect = [_response(403), _response(), _response()]
-
-        self._upload(b"0123")
-
-        block_query = f"comp=block&blockid={quote(_block_id(0), safe='')}"
-        self.assertEqual(
-            [call.args[0] for call in self.http_client.put.call_args_list],
-            [
-                f"{UPLOAD_URL}&{block_query}",
-                f"{refreshed_url}&{block_query}",
-                # The remaining requests keep using the refreshed URL.
-                f"{refreshed_url}&comp=blocklist",
-            ],
-        )
-
-    def test_a_rejected_block_raises_without_retrying(self):
-        self.http_client.put.return_value = _response(400, text="boom")
-
-        with self.assertRaises(GraphQLError) as ctx:
-            self._upload(b"0123")
-
-        self.assertIn("data.csv", str(ctx.exception))
-        self.assertIn("boom", str(ctx.exception))
-        self.http_client.put.assert_called_once()
-        self.mock_sleep.assert_not_called()
-
-    def test_a_transient_failure_is_retried_with_backoff(self):
-        self.http_client.put.side_effect = [
-            _response(503),
-            httpx.ReadError("connection reset"),
-            _response(),
-            _response(),
-        ]
-
-        self._upload(b"0123")
-
-        block_url = f"{UPLOAD_URL}&comp=block&blockid={quote(_block_id(0), safe='')}"
-        self.assertEqual(
-            [c.args[0] for c in self.http_client.put.call_args_list],
-            [block_url, block_url, block_url, f"{UPLOAD_URL}&comp=blocklist"],
-        )
-        self.assertEqual(self.mock_sleep.call_args_list, [call(2), call(4)])
-
-    def test_a_block_that_keeps_failing_raises_once_attempts_run_out(self):
-        self.http_client.put.return_value = _response(503, text="ServerBusy")
-
-        with self.assertRaises(GraphQLError) as ctx:
-            self._upload(b"0123")
-
-        self.assertIn("ServerBusy", str(ctx.exception))
-        self.assertEqual(self.http_client.put.call_count, AZURE_PUT_ATTEMPTS)
-
-    def test_a_connection_that_keeps_failing_raises_the_transport_error(self):
-        self.http_client.put.side_effect = httpx.ConnectError("unreachable")
-
-        with self.assertRaises(httpx.ConnectError):
-            self._upload(b"0123")
-
-        self.assertEqual(self.http_client.put.call_count, AZURE_PUT_ATTEMPTS)
+UPLOAD_HEADERS = {"x-ms-blob-type": "BlockBlob", "Content-Type": "text/csv"}
 
 
 class TransferFileTest(SimpleTestCase):
@@ -538,7 +406,6 @@ class TransferFileTest(SimpleTestCase):
         download = MagicMock(is_success=True)
         download.iter_bytes.return_value = [b"0123456789"]
         self.http_client.stream.return_value.__enter__.return_value = download
-        self.http_client.put.return_value = _response()
 
     def _transfer(self):
         return _transfer_file(
@@ -551,46 +418,43 @@ class TransferFileTest(SimpleTestCase):
         )
 
     @patch("hexa.workspace_copier.resources.datasets._register_uploaded_file")
-    @patch("hexa.workspace_copier.resources.datasets._azure_upload_by_blocks")
+    @patch("hexa.workspace_copier.resources.datasets.upload_to_storage")
     @patch("hexa.workspace_copier.resources.datasets._prepare_upload")
-    @patch("hexa.workspace_copier.resources.datasets.AZURE_MAX_SINGLE_PUT_SIZE", 4)
-    def test_a_file_too_large_for_a_single_put_is_uploaded_by_blocks(
-        self, mock_prepare, mock_blocks, mock_register
+    def test_the_downloaded_bytes_are_uploaded_then_registered(
+        self, mock_prepare, mock_upload, mock_register
     ):
-        mock_prepare.return_value = (UPLOAD_URL, AZURE_HEADERS)
+        mock_prepare.return_value = (UPLOAD_URL, UPLOAD_HEADERS)
+        uploaded = []
+        mock_upload.side_effect = lambda url, headers, buffer, http, **kwargs: (
+            uploaded.append((url, headers, buffer.read(), kwargs["label"]))
+        )
 
         self.assertEqual(self._transfer(), 10)
 
-        mock_blocks.assert_called_once()
-        self.http_client.put.assert_not_called()
-        mock_register.assert_called_once()
-
-    @patch("hexa.workspace_copier.resources.datasets._register_uploaded_file")
-    @patch("hexa.workspace_copier.resources.datasets._azure_upload_by_blocks")
-    @patch("hexa.workspace_copier.resources.datasets._prepare_upload")
-    def test_a_file_that_fits_uses_a_single_put(
-        self, mock_prepare, mock_blocks, mock_register
-    ):
-        mock_prepare.return_value = (UPLOAD_URL, AZURE_HEADERS)
-
-        self.assertEqual(self._transfer(), 10)
-
-        mock_blocks.assert_not_called()
-        self.assertEqual(self.http_client.put.call_args.args[0], UPLOAD_URL)
         self.assertEqual(
-            self.http_client.put.call_args.kwargs["headers"], AZURE_HEADERS
+            uploaded, [(UPLOAD_URL, UPLOAD_HEADERS, b"0123456789", "data.csv")]
+        )
+        mock_register.assert_called_once_with(
+            self.target.client, "tv-1", "data.csv", "text/csv"
         )
 
     @patch("hexa.workspace_copier.resources.datasets._register_uploaded_file")
-    @patch("hexa.workspace_copier.resources.datasets._azure_upload_by_blocks")
+    @patch("hexa.workspace_copier.resources.datasets.upload_to_storage")
     @patch("hexa.workspace_copier.resources.datasets._prepare_upload")
-    @patch("hexa.workspace_copier.resources.datasets.AZURE_MAX_SINGLE_PUT_SIZE", 4)
-    def test_a_large_file_on_a_non_azure_backend_still_uses_a_single_put(
-        self, mock_prepare, mock_blocks, mock_register
+    def test_an_expired_upload_url_is_refreshed_for_the_same_file(
+        self, mock_prepare, mock_upload, mock_register
     ):
-        mock_prepare.return_value = (UPLOAD_URL, {"Content-Type": "text/csv"})
+        refreshed_url = UPLOAD_URL.replace("signature", "refreshed")
+        mock_prepare.side_effect = [
+            (UPLOAD_URL, UPLOAD_HEADERS),
+            (refreshed_url, UPLOAD_HEADERS),
+        ]
 
         self._transfer()
 
-        mock_blocks.assert_not_called()
-        self.http_client.put.assert_called_once()
+        refresh_url = mock_upload.call_args.kwargs["refresh_url"]
+        self.assertEqual(refresh_url(), refreshed_url)
+        self.assertEqual(
+            mock_prepare.call_args.args,
+            (self.target.client, "tv-1", "data.csv", "text/csv"),
+        )

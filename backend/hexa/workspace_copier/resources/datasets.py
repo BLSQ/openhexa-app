@@ -15,11 +15,8 @@ what this needs: ``create_dataset`` doesn't select the new dataset's ``id``
 ``sharedWithOrganization``, and there are no version/file mutations at all.
 """
 
-import base64
 import tempfile
-import time
-from typing import IO, Any
-from urllib.parse import quote
+from typing import Any
 
 import httpx
 from openhexa.graphql.graphql_client.client import Client
@@ -31,6 +28,7 @@ from hexa.workspace_copier.progress import ProgressReporter
 from hexa.workspace_copier.resources.base import ResourceCopier
 from hexa.workspace_copier.results import CopyResult, DatasetsResult, format_bytes
 from hexa.workspace_copier.transport import GraphQLError, build_http_client, gql
+from hexa.workspace_copier.uploads import upload_to_storage
 
 DATASETS_PAGE_SIZE = 50
 VERSIONS_PAGE_SIZE = 50
@@ -39,15 +37,6 @@ FILES_PAGE_SIZE = 50
 FILE_TRANSFER_TIMEOUT = 300
 SPOOL_MAX_SIZE = 32 * 1024 * 1024
 """Bytes a file transfer may hold in memory before spilling to a temp file."""
-
-AZURE_MAX_SINGLE_PUT_SIZE = 5000 * 1024 * 1024
-"""Azure's Put Blob limit: a larger blob has to be staged block by block."""
-AZURE_BLOCK_SIZE = 64 * 1024 * 1024
-"""Each block is held in memory while it is sent, so this bounds memory use."""
-AZURE_PUT_ATTEMPTS = 5
-AZURE_RETRY_BACKOFF = 2
-"""Seconds to wait before the first retry of a request; doubled on each retry."""
-AZURE_RETRYABLE_STATUS_CODES = frozenset({408, 429, 500, 502, 503, 504})
 
 
 LIST_DATASETS_QUERY = """
@@ -546,76 +535,6 @@ def _register_uploaded_file(
         )
 
 
-def _azure_upload_by_blocks(
-    target: Endpoint,
-    target_version_id: str,
-    uri: str,
-    content_type: str,
-    upload_url: str,
-    buffer: IO[bytes],
-    http_client: httpx.Client,
-) -> None:
-    """Stage ``buffer`` on Azure Blob Storage block by block, then commit the blob."""
-
-    def put(query: str, content: bytes, headers: dict[str, str] | None = None) -> None:
-        """Send one request, riding out transient failures and URL expiry.
-
-        Staging a block and committing the block list are both idempotent, so a
-        request can be replayed: losing one must not cost the blocks already
-        staged, which for a multi-gigabyte file is most of the upload.
-        """
-        nonlocal upload_url
-        refreshed = False
-        failures = 0
-        while True:
-            try:
-                response = http_client.put(
-                    f"{upload_url}&{query}", content=content, headers=headers or {}
-                )
-            except httpx.TransportError:
-                failures += 1
-                if failures == AZURE_PUT_ATTEMPTS:
-                    raise
-            else:
-                if response.is_success:
-                    return
-                if response.status_code in (401, 403) and not refreshed:
-                    # Signed URLs expire after an hour, which a multi-gigabyte
-                    # upload can outlive. A fresh URL points at the same blob,
-                    # so the blocks staged so far stay valid and only this
-                    # request has to be replayed.
-                    upload_url, _ = _prepare_upload(
-                        target.client, target_version_id, uri, content_type
-                    )
-                    refreshed = True
-                    continue
-                failures += 1
-                if (
-                    response.status_code not in AZURE_RETRYABLE_STATUS_CODES
-                    or failures == AZURE_PUT_ATTEMPTS
-                ):
-                    raise GraphQLError(
-                        f"upload of '{uri}' ({query}) returned HTTP "
-                        f"{response.status_code}: {response.text[:500]}"
-                    )
-            time.sleep(AZURE_RETRY_BACKOFF * 2 ** (failures - 1))
-
-    block_ids: list[str] = []
-    while block := buffer.read(AZURE_BLOCK_SIZE):
-        # Block ids must be unique within the blob and all decode to the same length.
-        block_id = base64.b64encode(f"{len(block_ids):032d}".encode()).decode()
-        put(f"comp=block&blockid={quote(block_id, safe='')}", block)
-        block_ids.append(block_id)
-
-    blocks = "".join(f"<Latest>{block_id}</Latest>" for block_id in block_ids)
-    put(
-        "comp=blocklist",
-        f'<?xml version="1.0" encoding="utf-8"?><BlockList>{blocks}</BlockList>'.encode(),
-        # The content type of the blob itself, not of this request.
-        {"x-ms-blob-content-type": content_type},
-    )
-
-
 def _transfer_file(
     target: Endpoint,
     file: dict[str, Any],
@@ -628,9 +547,7 @@ def _transfer_file(
 
     Dataset files are the largest artefacts in a workspace, so the body is
     spooled (to memory up to :data:`SPOOL_MAX_SIZE`, then to disk) instead of
-    being held whole in memory. httpx reads the spooled file in chunks and sets
-    ``Content-Length`` from it, which the storage backends require on a
-    presigned PUT.
+    being held whole in memory.
     """
     content_type = file["contentType"] or "application/octet-stream"
     with tempfile.SpooledTemporaryFile(max_size=SPOOL_MAX_SIZE) as buffer:
@@ -649,23 +566,16 @@ def _transfer_file(
             target.client, target_version_id, uri, content_type
         )
         buffer.seek(0)
-        if headers.get("x-ms-blob-type") and size > AZURE_MAX_SINGLE_PUT_SIZE:
-            _azure_upload_by_blocks(
-                target,
-                target_version_id,
-                uri,
-                content_type,
-                upload_url,
-                buffer,
-                http_client,
-            )
-        else:
-            response = http_client.put(upload_url, content=buffer, headers=headers)
-            if not response.is_success:
-                raise GraphQLError(
-                    f"upload of '{uri}' returned HTTP {response.status_code}: "
-                    f"{response.text[:500]}"
-                )
+        upload_to_storage(
+            upload_url,
+            headers,
+            buffer,
+            http_client,
+            label=uri,
+            refresh_url=lambda: _prepare_upload(
+                target.client, target_version_id, uri, content_type
+            )[0],
+        )
 
     _register_uploaded_file(target.client, target_version_id, uri, content_type)
     return size
