@@ -1,14 +1,16 @@
 import base64
 import io
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, call, patch
 from urllib.parse import quote
 
+import httpx
 from django.test import SimpleTestCase
 
 from hexa.workspace_copier.endpoints import Endpoint
 from hexa.workspace_copier.options import CopyOptions
 from hexa.workspace_copier.progress import NullReporter
 from hexa.workspace_copier.resources.datasets import (
+    AZURE_PUT_ATTEMPTS,
     DatasetsCopier,
     _assign_target_names,
     _azure_upload_by_blocks,
@@ -416,6 +418,9 @@ class UploadByBlocksTest(SimpleTestCase):
         self.target = Endpoint(MagicMock(), "tgt")
         self.http_client = MagicMock()
         self.http_client.put.return_value = _response()
+        sleep_patcher = patch("hexa.workspace_copier.resources.datasets.time.sleep")
+        self.mock_sleep = sleep_patcher.start()
+        self.addCleanup(sleep_patcher.stop)
 
     def _upload(self, payload):
         _azure_upload_by_blocks(
@@ -480,14 +485,50 @@ class UploadByBlocksTest(SimpleTestCase):
             ],
         )
 
-    def test_a_failed_block_raises(self):
-        self.http_client.put.return_value = _response(500, text="boom")
+    def test_a_rejected_block_raises_without_retrying(self):
+        self.http_client.put.return_value = _response(400, text="boom")
 
         with self.assertRaises(GraphQLError) as ctx:
             self._upload(b"0123")
 
         self.assertIn("data.csv", str(ctx.exception))
         self.assertIn("boom", str(ctx.exception))
+        self.http_client.put.assert_called_once()
+        self.mock_sleep.assert_not_called()
+
+    def test_a_transient_failure_is_retried_with_backoff(self):
+        self.http_client.put.side_effect = [
+            _response(503),
+            httpx.ReadError("connection reset"),
+            _response(),
+            _response(),
+        ]
+
+        self._upload(b"0123")
+
+        block_url = f"{UPLOAD_URL}&comp=block&blockid={quote(_block_id(0), safe='')}"
+        self.assertEqual(
+            [c.args[0] for c in self.http_client.put.call_args_list],
+            [block_url, block_url, block_url, f"{UPLOAD_URL}&comp=blocklist"],
+        )
+        self.assertEqual(self.mock_sleep.call_args_list, [call(2), call(4)])
+
+    def test_a_block_that_keeps_failing_raises_once_attempts_run_out(self):
+        self.http_client.put.return_value = _response(503, text="ServerBusy")
+
+        with self.assertRaises(GraphQLError) as ctx:
+            self._upload(b"0123")
+
+        self.assertIn("ServerBusy", str(ctx.exception))
+        self.assertEqual(self.http_client.put.call_count, AZURE_PUT_ATTEMPTS)
+
+    def test_a_connection_that_keeps_failing_raises_the_transport_error(self):
+        self.http_client.put.side_effect = httpx.ConnectError("unreachable")
+
+        with self.assertRaises(httpx.ConnectError):
+            self._upload(b"0123")
+
+        self.assertEqual(self.http_client.put.call_count, AZURE_PUT_ATTEMPTS)
 
 
 class TransferFileTest(SimpleTestCase):
