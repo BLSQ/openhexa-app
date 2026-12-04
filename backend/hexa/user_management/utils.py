@@ -190,6 +190,7 @@ def send_organization_add_user_email(
                 "url": action_url,
                 "workspace_invitations": workspace_invitations or [],
                 "new_account": new_account,
+                "has_password": invitee.has_usable_password(),
             },
             recipient_list=[invitee.email],
             attachments=get_email_attachments(),
