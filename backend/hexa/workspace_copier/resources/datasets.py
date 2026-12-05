@@ -28,6 +28,7 @@ from hexa.workspace_copier.progress import ProgressReporter
 from hexa.workspace_copier.resources.base import ResourceCopier
 from hexa.workspace_copier.results import CopyResult, DatasetsResult, format_bytes
 from hexa.workspace_copier.transport import GraphQLError, build_http_client, gql
+from hexa.workspace_copier.uploads import upload_to_storage
 
 DATASETS_PAGE_SIZE = 50
 VERSIONS_PAGE_SIZE = 50
@@ -546,9 +547,7 @@ def _transfer_file(
 
     Dataset files are the largest artefacts in a workspace, so the body is
     spooled (to memory up to :data:`SPOOL_MAX_SIZE`, then to disk) instead of
-    being held whole in memory. httpx reads the spooled file in chunks and sets
-    ``Content-Length`` from it, which the storage backends require on a
-    presigned PUT.
+    being held whole in memory.
     """
     content_type = file["contentType"] or "application/octet-stream"
     with tempfile.SpooledTemporaryFile(max_size=SPOOL_MAX_SIZE) as buffer:
@@ -567,12 +566,16 @@ def _transfer_file(
             target.client, target_version_id, uri, content_type
         )
         buffer.seek(0)
-        response = http_client.put(upload_url, content=buffer, headers=headers)
-        if not response.is_success:
-            raise GraphQLError(
-                f"upload of '{uri}' returned HTTP {response.status_code}: "
-                f"{response.text[:500]}"
-            )
+        upload_to_storage(
+            upload_url,
+            headers,
+            buffer,
+            http_client,
+            label=uri,
+            refresh_url=lambda: _prepare_upload(
+                target.client, target_version_id, uri, content_type
+            )[0],
+        )
 
     _register_uploaded_file(target.client, target_version_id, uri, content_type)
     return size
