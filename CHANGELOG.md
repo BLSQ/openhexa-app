@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.25.0](https://github.com/BLSQ/openhexa-app/compare/5.24.2...5.25.0) (2026-12-05)
+
+
+### Features
+
+* duplicate workspaces (HEXA-1705) ([#2252](https://github.com/BLSQ/openhexa-app/issues/2252)) ([dd9d9c3](https://github.com/BLSQ/openhexa-app/commit/dd9d9c31a7381d19da7137b3bf2a3a6412497d3d))
+
 ## [5.24.2](https://github.com/BLSQ/openhexa-app/compare/5.24.1...5.24.2) (2026-12-03)
 
 
