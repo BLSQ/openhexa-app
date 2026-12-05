@@ -174,7 +174,15 @@ class S3Storage(Storage, SupportsBucketCors):
                         "AllowedOrigins": ["*"],
                         "AllowedMethods": ["GET", "PUT", "POST", "DELETE", "HEAD"],
                         "AllowedHeaders": ["*"],
-                        "ExposeHeaders": ["ETag", "Content-Type", "Content-Length"],
+                        # Range readers (PMTiles, DuckDB, COG) read the file size
+                        # from Content-Range.
+                        "ExposeHeaders": [
+                            "ETag",
+                            "Content-Type",
+                            "Content-Length",
+                            "Content-Range",
+                            "Accept-Ranges",
+                        ],
                         "MaxAgeSeconds": 3600,
                     }
                 ]
