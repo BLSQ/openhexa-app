@@ -5,9 +5,15 @@ Hi {{invitee}},
 {% endblocktranslate %}
 
 {% if new_account %}
+{% if has_password %}
 {% blocktranslate with organization=organization %}
 Your OpenHEXA account and your organization "{{organization}}" are ready. To log in, use the same email address and password as on the Bluesquare Console.
 {% endblocktranslate %}
+{% else %}
+{% blocktranslate with organization=organization %}
+Your OpenHEXA account and your organization "{{organization}}" are ready. To log in, use "Sign in with Google" with the same email address as on the Bluesquare Console.
+{% endblocktranslate %}
+{% endif %}
 {% elif invited_by %}
 {% blocktranslate with owner_name=invited_by.display_name owner_email=invited_by.email organization=organization %}
 {{owner_name}} ({{owner_email}}) has added you to the organization "{{organization}}" on OpenHEXA.
