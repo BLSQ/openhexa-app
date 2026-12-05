@@ -27,6 +27,7 @@ class LogoutView(BaseLogoutView):
                     settings.CSRF_COOKIE_NAME: get_token(request),
                 },
                 allow_redirects=False,
+                timeout=30,
             )
             hub_response.raise_for_status()
         except requests.HTTPError as e:

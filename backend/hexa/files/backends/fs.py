@@ -2,7 +2,7 @@ import fnmatch
 import io
 import os
 import shutil
-from datetime import datetime
+from datetime import UTC, datetime
 from mimetypes import guess_type
 from pathlib import Path
 
@@ -106,7 +106,7 @@ class FileSystemStorage(Storage):
                 name=object_key.name,
                 key=object_key,
                 updated_at=datetime.fromtimestamp(
-                    os.path.getmtime(str(full_path))
+                    os.path.getmtime(str(full_path)), tz=UTC
                 ).isoformat(),
                 size=self.size(full_path),
                 path=Path(bucket_name) / object_key,
@@ -117,7 +117,9 @@ class FileSystemStorage(Storage):
             return StorageObject(
                 name=object_key.name,
                 key=object_key,
-                updated_at=datetime.fromtimestamp(os.path.getmtime(str(full_path))),
+                updated_at=datetime.fromtimestamp(
+                    os.path.getmtime(str(full_path)), tz=UTC
+                ),
                 path=Path(bucket_name) / object_key,
                 type="directory",
             )
