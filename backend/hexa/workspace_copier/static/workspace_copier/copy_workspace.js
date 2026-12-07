@@ -199,21 +199,16 @@
     // Tokens are remembered per side and server. A token saved for the other
     // side of the same server is the next best guess: one service account
     // often serves both.
-    // Only a token this function filled in is ever replaced: one the operator
-    // typed stays. An edit of the custom URL (keepUnmatched) also keeps a
-    // filled token that has no match, so fixing a typo in the URL doesn't lose
-    // the token saved under the mistyped one; picking another server clears
-    // it, as it belongs to the previous server.
+    // A token the operator typed is never overwritten.
     const filledTokens = {};
 
-    function fillToken(side, keepUnmatched) {
+    function fillToken(side) {
         const input = form.elements[side + "_token"];
         if (input.value && input.value !== filledTokens[side]) return;
         const tokens = load(sessionStorage, SESSION_KEY).tokens || {};
         const other = side === "source" ? "target" : "source";
         const key = serverKey(side);
         const token = tokens[side + "|" + key] || tokens[other + "|" + key] || "";
-        if (!token && keepUnmatched) return;
         input.value = token;
         filledTokens[side] = token;
     }
@@ -284,7 +279,7 @@
             fillSsl();
         });
         form.elements[side + "_url"].addEventListener("change", () => {
-            fillToken(side, true);
+            fillToken(side);
             fillSsl();
         });
         syncServer(side);
