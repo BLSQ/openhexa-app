@@ -2008,6 +2008,58 @@ class SignupTest(GraphQLTestCase):
         signup_request = SignupRequest.objects.get(email="newuser@email.com")
         self.assertIsNotNone(signup_request)
 
+    @override_settings(
+        ALLOW_SELF_REGISTRATION=True, SIGNUP_BLOCKED_EMAIL_DOMAINS={"blocked.com"}
+    )
+    @patch("hexa.user_management.schema.mutations.send_signup_email")
+    def test_signup_blocked_domain(self, mock_send_email):
+        """A blocked domain gets the usual answer, but no request and no email."""
+        r = self.run_query(
+            """
+            mutation signup($input: SignupInput!) {
+                signup(input: $input) {
+                    success
+                    errors
+                }
+            }
+            """,
+            {"input": {"email": "Someone@Blocked.com"}},
+        )
+
+        self.assertEqual(r["data"]["signup"], {"success": True, "errors": []})
+        self.assertFalse(SignupRequest.objects.exists())
+        mock_send_email.assert_not_called()
+
+    @override_settings(SIGNUP_BLOCKED_EMAIL_DOMAINS={"blocked.com"})
+    def test_register_blocked_domain_signup_request(self):
+        """A signup request that predates the block can no longer be completed."""
+        signup_request = SignupRequest.objects.create(email="someone@blocked.com")
+
+        r = self.run_query(
+            """
+            mutation register($input: RegisterInput!) {
+                register(input: $input) {
+                    success
+                    errors
+                }
+            }
+            """,
+            {
+                "input": {
+                    "invitationToken": signup_request.generate_token(),
+                    "password1": "Sup3rS3cr3t-pass!",
+                    "password2": "Sup3rS3cr3t-pass!",
+                    "firstName": "Some",
+                    "lastName": "One",
+                }
+            },
+        )
+
+        self.assertEqual(
+            r["data"]["register"], {"success": False, "errors": ["INVALID_TOKEN"]}
+        )
+        self.assertFalse(User.objects.filter(email="someone@blocked.com").exists())
+
 
 class UpdateOrganizationAiSettingsTest(GraphQLTestCase):
     UPDATE_AI_SETTINGS_MUTATION = """

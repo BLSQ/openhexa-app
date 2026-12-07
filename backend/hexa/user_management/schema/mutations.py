@@ -192,6 +192,11 @@ def resolve_logout(_, info, **kwargs):
     return {"success": True}
 
 
+def is_signup_blocked(email: str) -> bool:
+    """Whether the domain of this email is barred from self-registration."""
+    return email.rpartition("@")[2].lower() in settings.SIGNUP_BLOCKED_EMAIL_DOMAINS
+
+
 @identity_mutations.field("signup")
 def resolve_signup(_, info, **kwargs):
     """Handle self-registration signup request."""
@@ -202,6 +207,10 @@ def resolve_signup(_, info, **kwargs):
         return {"success": False, "errors": ["SELF_REGISTRATION_DISABLED"]}
 
     email = remove_whitespace(mutation_input["email"]).lower()
+
+    # Same answer as a successful request, so that the blocklist can't be probed.
+    if is_signup_blocked(email):
+        return {"success": True, "errors": []}
 
     if User.objects.filter(email=email).exists():
         return {"success": True, "errors": []}
@@ -234,6 +243,10 @@ def resolve_register(_, info, **kwargs):
         or SignupRequest.objects.get_pending_by_token(token)
     )
     if not invitation:
+        return {"success": False, "errors": ["INVALID_TOKEN"]}
+
+    # Signup requests made before their domain was blocked still hold a valid token.
+    if isinstance(invitation, SignupRequest) and is_signup_blocked(invitation.email):
         return {"success": False, "errors": ["INVALID_TOKEN"]}
 
     if User.objects.filter(email=invitation.email).exists():
