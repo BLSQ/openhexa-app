@@ -234,6 +234,11 @@ def send_signup_email(signup_request):
     )
 
 
+def is_signup_blocked(email: str) -> bool:
+    """Whether the domain of this email is barred from self-registration."""
+    return email.rpartition("@")[2].lower() in settings.SIGNUP_BLOCKED_EMAIL_DOMAINS
+
+
 def has_pending_invitation(email: str) -> bool:
     """Whether a workspace or organization has invited ``email`` and is still waiting for an answer."""
     return (

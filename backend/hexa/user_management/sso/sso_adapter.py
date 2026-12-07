@@ -13,6 +13,7 @@ from hexa.user_management.models import User
 from hexa.user_management.utils import (
     accept_pending_invitations,
     has_pending_invitation,
+    is_signup_blocked,
 )
 
 logger = logging.getLogger(__name__)
@@ -74,12 +75,14 @@ class OpenHexaSocialAccountAdapter(DefaultSocialAccountAdapter):
         """Whether a first SSO login may create an account.
 
         Invited users can always sign up, so invitations work on providers with
-        signup turned off.
+        signup turned off and for addresses on a blocked email domain.
         """
+        if has_pending_invitation(email):
+            return True
         provider_config = next(
             (p for p in settings.OIDC_PROVIDERS if p["id"] == provider_id), {}
         )
-        return provider_config.get("allow_signup", True) or has_pending_invitation(
+        return provider_config.get("allow_signup", True) and not is_signup_blocked(
             email
         )
 

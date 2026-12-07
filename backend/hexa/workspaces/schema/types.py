@@ -44,6 +44,24 @@ iaso_connection = ObjectType("IASOConnection")
 iaso_metadata_type = EnumType("IASOMetadataType", IASOMetadataQueryType)
 
 
+def can_view_workspace(request: HttpRequest, workspace_id) -> bool:
+    """Whether the user of the request can see this workspace, archived or not.
+
+    For resolvers that hand out a workspace, or something inside one, from an object
+    that users outside the workspace can also read (a pipeline template, for instance).
+    The visible workspaces are read once per request.
+    """
+    visible_ids = getattr(request, "_visible_workspace_ids", None)
+    if visible_ids is None:
+        visible_ids = set(
+            Workspace.objects.filter_for_user(
+                request.user, include_archived=True
+            ).values_list("pk", flat=True)
+        )
+        request._visible_workspace_ids = visible_ids
+    return workspace_id in visible_ids
+
+
 @connection_permissions_object.field("update")
 def resolve_connection_permissions_update(connection: Connection, info, **kwargs):
     request: HttpRequest = info.context["request"]
