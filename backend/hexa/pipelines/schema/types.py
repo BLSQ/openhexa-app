@@ -4,6 +4,7 @@ import zipfile
 from pathlib import Path
 
 from ariadne import EnumType, ObjectType, UnionType
+from django.core.exceptions import PermissionDenied
 from django.urls import reverse
 from sentry_sdk import capture_exception
 
@@ -22,7 +23,7 @@ from hexa.pipelines.models import (
     PipelineVersion,
 )
 from hexa.workspaces.models import Workspace
-from hexa.workspaces.schema.types import workspace_permissions
+from hexa.workspaces.schema.types import can_view_workspace, workspace_permissions
 
 pipeline_permissions = ObjectType("PipelinePermissions")
 pipeline_version_permissions = ObjectType("PipelineVersionPermissions")
@@ -366,6 +367,23 @@ def resolve_pipeline_version_version_name(version: PipelineVersion, info, **kwar
 
 
 pipeline_version_object.set_alias("number", "versionNumber")
+
+
+# A version published as a template is readable by users who cannot see its pipeline,
+# so what belongs to the pipeline rather than to the published code is checked here.
+@pipeline_version_object.field("pipeline")
+def resolve_pipeline_version_pipeline(version: PipelineVersion, info, **kwargs):
+    if not can_view_workspace(info.context["request"], version.pipeline.workspace_id):
+        raise PermissionDenied
+    return version.pipeline
+
+
+@pipeline_version_object.field("config")
+def resolve_pipeline_version_config(version: PipelineVersion, info, **kwargs):
+    # The config holds the values the publishing workspace runs with, secrets included.
+    if not can_view_workspace(info.context["request"], version.pipeline.workspace_id):
+        return None
+    return version.config
 
 
 @pipeline_version_object.field("isLatestVersion")

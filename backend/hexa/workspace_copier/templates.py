@@ -223,7 +223,8 @@ def _migrate_one(
     src_pipe = src_template.get("sourcePipeline")
     if src_pipe is None:
         result.warnings.append(
-            f"template '{name}' has no source pipeline on source — skipped."
+            f"template '{name}': its source pipeline is not visible to the source "
+            f"token's user, who needs access to the publishing workspace — skipped."
         )
         return
 
@@ -231,6 +232,11 @@ def _migrate_one(
 
     # 1. Decide host (workspace_slug, pipeline_code) and existing version numbers.
     if existing_target is not None:
+        if existing_target["sourcePipeline"] is None:
+            raise GraphQLError(
+                "already exists on target, but its source pipeline is not visible to "
+                "the target token's user, who needs access to the publishing workspace"
+            )
         host_pipe_code = existing_target["sourcePipeline"]["code"]
         host_pipe_ws = existing_target["sourcePipeline"]["workspace"]["slug"]
         existing_version_numbers = _fetch_target_template_version_numbers(target, code)
