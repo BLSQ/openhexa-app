@@ -19,7 +19,7 @@ concurrency:
 
 env:
   PR: ${{ github.event.pull_request.number }}
-  MODEL: ${{ vars.CLAUDE_MODEL || 'claude-opus-4-6' }}
+  MODEL: ${{ vars.CLAUDE_MODEL || 'claude-opus-5-5' }}
 
 jobs:
   digest:
