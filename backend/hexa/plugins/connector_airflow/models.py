@@ -4,7 +4,6 @@ import enum
 import json
 import typing
 import uuid
-from datetime import datetime
 from enum import Enum
 from functools import cache
 from logging import getLogger
@@ -583,7 +582,7 @@ class DAGRun(Base, WithStatus):
             {
                 "priority": priority if priority else "info",
                 "message": message,
-                "timestamp": datetime.utcnow().isoformat(),
+                "timestamp": timezone.now().isoformat(),
             }
         )
         self.save()

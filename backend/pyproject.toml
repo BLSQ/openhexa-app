@@ -14,6 +14,8 @@ extend-select = [
     "I",   # isort
     "UP",  # pyupgrade
     "ANN", # flake8-annotations
+    "DTZ", # flake8-datetimez
+    "S113", # request-without-timeout
 ]
 ignore = [
     "E501",
@@ -43,6 +45,10 @@ ignore = [
     "D401",
     "D404"
 ]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests build naive datetimes on purpose, as fixed inputs and expected values
+"**/tests/**" = ["DTZ"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "numpy" # Accepts: "google", "numpy", or "pep257".

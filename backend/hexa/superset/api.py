@@ -3,6 +3,8 @@ from typing import Optional, TypedDict
 import requests
 from requests.exceptions import HTTPError
 
+REQUEST_TIMEOUT = 30
+
 
 class SupersetUser(TypedDict):
     username: str
@@ -53,7 +55,10 @@ class SupersetClient:
         }
         try:
             response = requests.post(
-                self.base_url + "/api/v1/security/login", json=payload, headers=headers
+                self.base_url + "/api/v1/security/login",
+                json=payload,
+                headers=headers,
+                timeout=REQUEST_TIMEOUT,
             )
             response.raise_for_status()
             access_token = response.json()["access_token"]
@@ -61,7 +66,9 @@ class SupersetClient:
 
             # Fetch CSRF token
             response = requests.get(
-                self.base_url + "/api/v1/security/csrf_token/", headers=headers
+                self.base_url + "/api/v1/security/csrf_token/",
+                headers=headers,
+                timeout=REQUEST_TIMEOUT,
             )
             response.raise_for_status()
             headers["X-CSRF-TOKEN"] = response.json()["result"]

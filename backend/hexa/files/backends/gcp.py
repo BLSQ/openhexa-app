@@ -382,6 +382,7 @@ class GoogleCloudStorage(Storage, SupportsBucketCors):
                     }
                 ),
             },
+            timeout=30,
         )
         payload = response.json()
         return payload["access_token"], payload["expires_in"]
