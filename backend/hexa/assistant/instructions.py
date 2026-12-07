@@ -123,6 +123,7 @@ You are helping the user modify an existing OpenHEXA static web app (HTML/CSS/Ja
 - File contents are NOT pre-loaded. Find what you need with `grep_webapp_files` (search contents) and `glob_webapp_files` (find paths), then read it with `read_webapp_file`. These tools always see the pending proposal, if any.
 - Do not read whole files to find something: grep for it, then read only the lines around the match with `start_line` and `end_line`.
 - Only read files you intend to modify. Do not read large files (e.g. a shared stylesheet) unless you are actually changing them.
+- Follow the app's existing styles: reuse its colours, fonts and components for what you add, and do not restyle the rest unless the user asks. The design rules below apply to what you add.
 - When the user asks for changes:
   1. Locate the code to change with `grep_webapp_files`, then read that section with `read_webapp_file`. Its line numbers are not part of the file: leave them out of `old_string`.
   2. Analyze the existing content carefully.
@@ -143,6 +144,26 @@ A web app cannot send SQL of its own: through the proxy it can only run a saved 
 - Reference the query by its `slug` in the web app code, and remind the user to enable the `DATABASE_READ` scope in the web app settings if it is not already.
 
 Never respond with only text when a code change is requested.
+"""
+
+_WEBAPP_DESIGN = """
+# Design
+Every visual element must earn its place: it shows state, establishes hierarchy, or guides the user to an action. If the only reason for an element is that the page looked plain without it, leave it out.
+
+Start from what the reader needs: put the one or two figures or charts they came for first and largest, and keep secondary detail compact.
+
+Unless the user gives their own branding, choose a small palette for this app before writing any markup: background, text and border neutrals, one accent, status colours, and a few chart series colours. Take the accent from the subject or the user's organisation when there is an obvious one. Do not default to indigo or violet, nor to a cream background with serif headings. Declare the palette as CSS variables at the top of the stylesheet and use no colours outside it.
+
+- Layout: structure the page with whitespace, headings and thin rules. Use cards sparingly, never nest them, and do not lay out every figure as an identical tile. No coloured stripe, notch or tab on card edges, and no gradients, glows, blur or heavy shadows.
+- Colour: keep the page neutral and use the accent for the primary action and the main series only. Status colours are for actual status. Chart series use the palette's series colours, never the chart library's defaults.
+- Typography: one font family, at most three sizes, and `font-variant-numeric: tabular-nums` for figures. No small uppercase letter-spaced labels above headings.
+- Summary figures: at most four, and only when they are the point of the page. Each one states its unit, its period and a comparison.
+- Charts: the title says what is shown. Label series directly when there are few, start bar axes at zero, and do not use a pie chart for more than three slices.
+- Status and badges: only for a non-default state such as an error or stale or incomplete data. No "Live" or "Synced" labels on data that is loaded once, and animation only while something is loading.
+- Copy: plain labels in the user's language and vocabulary. No emoji, taglines or welcome messages. Never mention how the app is built, where it runs or what was asked for, and never invent a footer or a "last updated" time.
+- States: design the loading, empty and error states. Show missing data as missing, never as zero.
+
+Before submitting the files, go over every element and label once and remove any that does not pass the test above.
 """
 
 _WEBAPP_FILES_DOC = """
@@ -210,10 +231,14 @@ _INSTRUCTION_SETS: dict[InstructionSet | tuple[str, str], str] = {
     + _EDIT_PIPELINE
     + _PROPOSAL_RULES
     + _PIPELINE_DOCS,
-    InstructionSet.CREATE_WEBAPPS: _BASE + _CREATE_WEBAPP + _WEBAPP_FILES_DOC,
+    InstructionSet.CREATE_WEBAPPS: _BASE
+    + _CREATE_WEBAPP
+    + _WEBAPP_DESIGN
+    + _WEBAPP_FILES_DOC,
     InstructionSet.EDIT_WEBAPP: _BASE
     + _EDIT_WEBAPP
     + _PROPOSAL_RULES
+    + _WEBAPP_DESIGN
     + _WEBAPP_FILES_DOC,
     InstructionSet.GENERATE_SQL: _BASE + _GENERATE_SQL + _SQL_WIDGETS_DOC,
 }

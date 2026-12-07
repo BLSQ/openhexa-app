@@ -1,6 +1,7 @@
 from hexa.assistant.instructions import (
     _PIPELINE_DOCS,
     _SQL_WIDGETS_DOC,
+    _WEBAPP_DESIGN,
     _WEBAPP_FILES_DOC,
     PIPELINE_DOC_TOPICS,
     InstructionSet,
@@ -36,6 +37,30 @@ class WebappDocsInstructionsTest(TestCase):
 
     def test_edit_webapp_instructions_include_docs(self):
         self.assertIn(_WEBAPP_FILES_DOC, get_instructions(InstructionSet.EDIT_WEBAPP))
+
+
+class WebappDesignInstructionsTest(TestCase):
+    def test_webapp_instructions_include_the_design_guidance(self):
+        for instruction_set in (
+            InstructionSet.CREATE_WEBAPPS,
+            InstructionSet.EDIT_WEBAPP,
+        ):
+            self.assertIn(_WEBAPP_DESIGN, get_instructions(instruction_set))
+
+    def test_only_webapp_instruction_sets_carry_the_design_guidance(self):
+        for instruction_set in (
+            InstructionSet.GENERAL,
+            InstructionSet.CREATE_PIPELINE,
+            InstructionSet.EDIT_PIPELINE,
+            InstructionSet.GENERATE_SQL,
+        ):
+            self.assertNotIn(_WEBAPP_DESIGN, get_instructions(instruction_set))
+
+    def test_edit_webapp_instructions_keep_the_existing_styles(self):
+        self.assertIn(
+            "Follow the app's existing styles",
+            get_instructions(InstructionSet.EDIT_WEBAPP),
+        )
 
 
 class SqlWidgetsInstructionsTest(TestCase):
