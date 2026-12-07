@@ -80,7 +80,7 @@ class ManagedBackend(ProviderBackend):
     # Right now based on our Vertex available models.
     DEFAULT_MODEL_IDS: dict[str, ModelId] = {
         AiSettings.Model.HAIKU.value: ModelId("anthropic", "claude-haiku-4-5"),
-        AiSettings.Model.OPUS.value: ModelId("anthropic", "claude-opus-4-6"),
+        AiSettings.Model.OPUS.value: ModelId("anthropic", "claude-opus-5-5"),
     }
 
     # genai_prices prices managed models by the Vertex backend they really run

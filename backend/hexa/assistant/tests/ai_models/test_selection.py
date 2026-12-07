@@ -21,6 +21,7 @@ _LOGGER = "hexa.assistant.ai_models"
 
 _HAIKU_ID = "anthropic:claude-haiku-4-5"
 _OPUS_ID = "anthropic:claude-opus-4-6"
+_MANAGED_OPUS_ID = "anthropic:claude-opus-5-5"
 _GEMINI_ID = "google-cloud:gemini-3-pro-preview"
 
 # Every logical model we ship, as (provider, logical model, model id).
@@ -86,7 +87,7 @@ class ForAgentTest(SimpleTestCase):
     def test_environment_wins_over_the_agent_default(self):
         self.assertEqual(
             _for_agent(_managed_settings(), AgentKey.NAMING, AiSettings.Model.HAIKU),
-            _OPUS_ID,
+            _MANAGED_OPUS_ID,
         )
 
     @override_settings(ASSISTANT_MANAGED_AGENT_MODELS='{"general": "haiku"}')
@@ -96,14 +97,14 @@ class ForAgentTest(SimpleTestCase):
     @override_settings(ASSISTANT_MANAGED_AGENT_MODELS='{"naming": "haiku"}')
     def test_an_entry_leaves_the_other_agents_alone(self):
         self.assertEqual(
-            _for_agent(_managed_settings(), AgentKey.GENERATE_SQL), _OPUS_ID
+            _for_agent(_managed_settings(), AgentKey.GENERATE_SQL), _MANAGED_OPUS_ID
         )
 
     @override_settings(ASSISTANT_MANAGED_AGENT_MODELS='{"generate_sql": "sonnet"}')
     def test_falls_back_when_the_provider_has_no_id_for_the_model(self):
         with _assert_single_warning(self):
             resolved = _for_agent(_managed_settings(), AgentKey.GENERATE_SQL)
-        self.assertEqual(resolved, _OPUS_ID)
+        self.assertEqual(resolved, _MANAGED_OPUS_ID)
 
     @override_settings(ASSISTANT_MANAGED_AGENT_MODELS='{"generate_sql": "haiku"}')
     def test_organizations_on_their_own_key_are_left_alone(self):
@@ -155,7 +156,7 @@ class LiteralOverrideTest(SimpleTestCase):
     def test_falls_back_when_vertex_does_not_serve_the_provider(self):
         with _assert_single_warning(self):
             resolved = _for_agent(_managed_settings(), AgentKey.GENERATE_SQL)
-        self.assertEqual(resolved, _OPUS_ID)
+        self.assertEqual(resolved, _MANAGED_OPUS_ID)
 
     @override_settings(
         ASSISTANT_MANAGED_AGENT_MODELS='{"naming": "anthropic:some-new-model"}'
@@ -218,7 +219,7 @@ class DefaultOverrideTest(SimpleTestCase):
     def test_a_default_we_cannot_run_falls_back_to_the_generic_default(self):
         with _assert_single_warning(self):
             resolved = _for_agent(_managed_settings(), AgentKey.GENERAL)
-        self.assertEqual(resolved, _OPUS_ID)
+        self.assertEqual(resolved, _MANAGED_OPUS_ID)
 
     @override_settings(
         ASSISTANT_MANAGED_AGENT_MODELS='{"default": "anthropic:claude-opus-5"}'
