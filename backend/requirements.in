@@ -47,7 +47,7 @@ google-auth
 google-cloud-iam
 
 # meta
-pip-tools==7.6.2
+pip-tools==7.7.0
 
 # development
 coverage[toml]
