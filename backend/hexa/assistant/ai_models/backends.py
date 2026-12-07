@@ -129,7 +129,7 @@ class BringYourOwnKeyBackend(ProviderBackend):
     MODEL_IDS: dict[str, dict[str, ModelId]] = {
         AiSettings.Provider.ANTHROPIC.value: {
             AiSettings.Model.HAIKU.value: ModelId("anthropic", "claude-haiku-4-5"),
-            AiSettings.Model.OPUS.value: ModelId("anthropic", "claude-opus-4-6"),
+            AiSettings.Model.OPUS.value: ModelId("anthropic", "claude-opus-5-5"),
             AiSettings.Model.SONNET.value: ModelId("anthropic", "claude-sonnet-4-6"),
         },
     }

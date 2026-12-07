@@ -72,7 +72,7 @@ class NamingAgentModelTest(SimpleTestCase):
         builder = FakeModelBuilder(_make_naming_model("Title"))
         self.assertEqual(builder.ai_settings.model, AiSettings.Model.OPUS)
         self.assertEqual(
-            NamingAgent(builder).built_model.api_name, "anthropic:claude-opus-4-6"
+            NamingAgent(builder).built_model.api_name, "anthropic:claude-opus-5-5"
         )
 
     @override_settings(

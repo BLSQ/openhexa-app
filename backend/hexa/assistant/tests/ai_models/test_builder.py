@@ -129,7 +129,7 @@ class AiModelBuilderTest(TestCase):
         """
         builder = _builder(AiSettings.Provider.ANTHROPIC, AiSettings.Model.OPUS)
         result = builder.build_for_agent("naming", AiSettings.Model.HAIKU)
-        self.assertEqual(result.api_name, "claude-opus-4-6")
+        self.assertEqual(result.api_name, "claude-opus-5-5")
 
     def test_from_conversation_raises_when_workspace_has_no_organization(self):
         mock_conversation = MagicMock()
