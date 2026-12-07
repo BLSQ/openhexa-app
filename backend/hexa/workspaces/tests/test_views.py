@@ -1,7 +1,9 @@
 from urllib.parse import quote
 
 from django.core.signing import Signer
+from django.test import Client
 from django.urls import reverse
+from django_otp import DEVICE_ID_SESSION_KEY
 
 from hexa.core.test import TestCase
 from hexa.databases.api import get_db_server_credentials
@@ -144,6 +146,35 @@ class ViewsTest(TestCase):
                 user=self.USER_JULIA
             ).notebooks_server_hash,
         )
+
+    def test_workspace_credentials_401_when_two_factor_pending(self):
+        self.USER_JULIA.emaildevice_set.create(name="default", user=self.USER_JULIA)
+        client = Client()
+        client.force_login(self.USER_JULIA)
+
+        response = client.post(
+            reverse("workspaces:credentials"),
+            data={"workspace": self.WORKSPACE.slug},
+        )
+
+        self.assertEqual(response.status_code, 401)
+
+    def test_workspace_credentials_200_when_two_factor_verified(self):
+        device = self.USER_JULIA.emaildevice_set.create(
+            name="default", user=self.USER_JULIA
+        )
+        client = Client()
+        client.force_login(self.USER_JULIA)
+        session = client.session
+        session[DEVICE_ID_SESSION_KEY] = device.persistent_id
+        session.save()
+
+        response = client.post(
+            reverse("workspaces:credentials"),
+            data={"workspace": self.WORKSPACE.slug},
+        )
+
+        self.assertEqual(response.status_code, 200)
 
     def test_workspace_credentials_404_when_workspace_is_archived(self):
         self.WORKSPACE.archived = True

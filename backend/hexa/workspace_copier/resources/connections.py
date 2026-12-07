@@ -63,8 +63,8 @@ class ConnectionsCopier(ResourceCopier):
         result.connections = conns_result
         include_secrets = options.include_connection_secrets
         if not include_secrets:
-            conns_result.warnings.append(
-                "secrets were not copied — secret fields were created empty; "
+            reporter.info(
+                "   secrets are not copied — secret fields are created empty; "
                 "set them manually on the target."
             )
 

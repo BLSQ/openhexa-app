@@ -1,3 +1,5 @@
+from unittest.mock import ANY, patch
+
 from hexa.core.test import GraphQLTestCase
 from hexa.user_management.models import User
 from hexa.webapps.models import Webapp
@@ -132,6 +134,68 @@ class WebappsTest(GraphQLTestCase):
             response["data"]["createWebapp"]["webapp"]["name"], "New Webapp"
         )
 
+    @patch("hexa.webapps.schema.mutations.track")
+    def test_create_webapp_tracks_event(self, mock_track):
+        self.client.force_login(self.USER_ROOT)
+        response = self.run_query(
+            """
+            mutation createWebapp($input: CreateWebappInput!) {
+                createWebapp(input: $input) {
+                    success
+                    errors
+                }
+            }
+            """,
+            {
+                "input": {
+                    "name": "Tracked Public Webapp",
+                    "workspaceSlug": self.WS1.slug,
+                    "isPublic": True,
+                    "source": {"iframe": {"url": "http://trackedwebapp.com"}},
+                }
+            },
+        )
+        self.assertTrue(response["data"]["createWebapp"]["success"])
+        mock_track.assert_called_once_with(
+            ANY,
+            "webapps.webapp_created",
+            {
+                "workspace": self.WS1.slug,
+                "webapp_type": Webapp.WebappType.IFRAME,
+                "is_public": True,
+            },
+        )
+
+    @patch("hexa.webapps.schema.mutations.track")
+    def test_create_webapp_permission_denied_does_not_track(self, mock_track):
+        viewer = User.objects.create_user("viewer@bluesquarehub.com", "password")
+        WorkspaceMembership.objects.create(
+            user=viewer, workspace=self.WS1, role=WorkspaceMembershipRole.VIEWER
+        )
+        self.client.force_login(viewer)
+        response = self.run_query(
+            """
+            mutation createWebapp($input: CreateWebappInput!) {
+                createWebapp(input: $input) {
+                    success
+                    errors
+                }
+            }
+            """,
+            {
+                "input": {
+                    "name": "Denied Webapp",
+                    "workspaceSlug": self.WS1.slug,
+                    "source": {"iframe": {"url": "http://deniedwebapp.com"}},
+                }
+            },
+        )
+        self.assertEqual(
+            {"success": False, "errors": ["PERMISSION_DENIED"]},
+            response["data"]["createWebapp"],
+        )
+        mock_track.assert_not_called()
+
     def test_update_webapp(self):
         self.client.force_login(self.USER_ROOT)
         response = self.run_query(
@@ -161,6 +225,94 @@ class WebappsTest(GraphQLTestCase):
         )
         self.WEBAPP.refresh_from_db()
         self.assertEqual("http://updatedwebapp.com", self.WEBAPP.url)
+
+    UPDATE_WEBAPP_VISIBILITY_MUTATION = """
+        mutation updateWebapp($input: UpdateWebappInput!) {
+            updateWebapp(input: $input) {
+                success
+                errors
+            }
+        }
+    """
+
+    def _add_editor(self):
+        editor = User.objects.create_user("editor@bluesquarehub.com", "password")
+        WorkspaceMembership.objects.create(
+            user=editor, workspace=self.WS1, role=WorkspaceMembershipRole.EDITOR
+        )
+        return editor
+
+    def test_editor_cannot_make_someone_elses_webapp_public(self):
+        self.client.force_login(self._add_editor())
+        response = self.run_query(
+            self.UPDATE_WEBAPP_VISIBILITY_MUTATION,
+            {"input": {"id": str(self.WEBAPP.id), "isPublic": True}},
+        )
+        self.assertEqual(
+            ["PERMISSION_DENIED"], response["data"]["updateWebapp"]["errors"]
+        )
+        self.WEBAPP.refresh_from_db()
+        self.assertFalse(self.WEBAPP.is_public)
+
+    def test_editor_cannot_make_someone_elses_webapp_private(self):
+        self.WEBAPP.is_public = True
+        self.WEBAPP.save()
+        self.client.force_login(self._add_editor())
+        response = self.run_query(
+            self.UPDATE_WEBAPP_VISIBILITY_MUTATION,
+            {"input": {"id": str(self.WEBAPP.id), "isPublic": False}},
+        )
+        self.assertEqual(
+            ["PERMISSION_DENIED"], response["data"]["updateWebapp"]["errors"]
+        )
+        self.WEBAPP.refresh_from_db()
+        self.assertTrue(self.WEBAPP.is_public)
+
+    def test_editor_can_update_webapp_echoing_its_visibility(self):
+        self.client.force_login(self._add_editor())
+        response = self.run_query(
+            self.UPDATE_WEBAPP_VISIBILITY_MUTATION,
+            {
+                "input": {
+                    "id": str(self.WEBAPP.id),
+                    "name": "Renamed",
+                    "isPublic": False,
+                }
+            },
+        )
+        self.assertTrue(response["data"]["updateWebapp"]["success"])
+
+    def test_author_editor_can_make_webapp_public(self):
+        editor = self._add_editor()
+        self.WEBAPP.created_by = editor
+        self.WEBAPP.save()
+        self.client.force_login(editor)
+        response = self.run_query(
+            self.UPDATE_WEBAPP_VISIBILITY_MUTATION,
+            {"input": {"id": str(self.WEBAPP.id), "isPublic": True}},
+        )
+        self.assertTrue(response["data"]["updateWebapp"]["success"])
+        self.WEBAPP.refresh_from_db()
+        self.assertTrue(self.WEBAPP.is_public)
+
+    def test_webapp_share_permission(self):
+        query = """
+            query webapp($workspaceSlug: String!, $slug: String!) {
+                webapp(workspaceSlug: $workspaceSlug, slug: $slug) {
+                    permissions { update share }
+                }
+            }
+        """
+        variables = {"workspaceSlug": self.WS1.slug, "slug": self.WEBAPP.slug}
+        self.client.force_login(self._add_editor())
+        response = self.run_query(query, variables)
+        self.assertEqual(
+            {"update": True, "share": False},
+            response["data"]["webapp"]["permissions"],
+        )
+        self.client.force_login(self.USER_ROOT)
+        response = self.run_query(query, variables)
+        self.assertTrue(response["data"]["webapp"]["permissions"]["share"])
 
     def test_update_iframe_webapp_url_with_null_subdomain(self):
         """The web app form does not expose the subdomain for iframe webapps and

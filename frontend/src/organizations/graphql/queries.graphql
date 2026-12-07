@@ -1,5 +1,6 @@
 fragment Organization_organization on Organization {
   id
+  ...SubscriptionBanner_organization
   name
   shortName
   logo
@@ -116,7 +117,7 @@ fragment OrganizationDataset_link on DatasetLink {
     name
     description
     updatedAt
-    sharedWithOrganization
+    visibility
     workspace {
       slug
       name
@@ -173,6 +174,7 @@ fragment OrganizationWorkspace_workspace on Workspace {
     manageTags
     delete
   }
+  ...DuplicateWorkspace_workspace
 }
 
 query OrganizationWorkspaces(

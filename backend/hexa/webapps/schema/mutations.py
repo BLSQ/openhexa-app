@@ -7,6 +7,7 @@ from django.core.validators import URLValidator
 from django.db import IntegrityError, transaction
 from django.http import HttpRequest
 
+from hexa.analytics.api import track
 from hexa.git.enums import FileEncoding
 from hexa.git.forgejo import ForgejoAPIError
 from hexa.superset.models import SupersetInstance
@@ -117,7 +118,16 @@ def resolve_create_webapp(_, info, **kwargs):
                     url=source["iframe"]["url"],
                     allowed_operations=allowed_operations,
                 )
-            return {"success": True, "errors": [], "webapp": webapp}
+        track(
+            request,
+            "webapps.webapp_created",
+            {
+                "workspace": workspace.slug,
+                "webapp_type": webapp.type,
+                "is_public": webapp.is_public,
+            },
+        )
+        return {"success": True, "errors": [], "webapp": webapp}
     except PermissionDenied:
         return {"success": False, "errors": ["PERMISSION_DENIED"], "webapp": None}
     except ValidationError:
@@ -141,6 +151,12 @@ def resolve_update_webapp(_, info, **kwargs):
         return {"success": False, "errors": ["WEBAPP_NOT_FOUND"], "webapp": None}
 
     if not user.has_perm("webapps.update_webapp", webapp):
+        return {"success": False, "errors": ["PERMISSION_DENIED"], "webapp": None}
+    if (
+        "is_public" in input
+        and input["is_public"] != webapp.is_public
+        and not user.has_perm("webapps.share_webapp", webapp)
+    ):
         return {"success": False, "errors": ["PERMISSION_DENIED"], "webapp": None}
 
     source = input.get("source")

@@ -10,11 +10,18 @@ from django.conf import settings
 from hexa.core.text_files import decode_text
 from hexa.git.client import GitClient
 from hexa.git.enums import FileEncoding, TreeEntryType
-from hexa.git.exceptions import GitError, GitFileNotFound, GitFileTooLarge
+from hexa.git.exceptions import (
+    GitError,
+    GitFileNotFound,
+    GitFileTooLarge,
+    GitServerUnavailable,
+)
 
 logger = logging.getLogger(__name__)
 
 MAX_INLINE_BLOB_SIZE = 10 * 1024 * 1024
+REQUEST_TIMEOUT = (5, 30)
+MIGRATE_TIMEOUT = (5, 300)
 
 
 def _commit_summary(payload: dict, *, fallback_id: str = "") -> dict:
@@ -52,8 +59,17 @@ class ForgejoAPIError(GitError):
         )
 
 
+class ForgejoServerError(ForgejoAPIError, GitServerUnavailable):
+    """Forgejo, or the proxy in front of it, failed with a 5xx."""
+
+
 def _is_failure_status(status_code: int) -> bool:
     return status_code >= 300
+
+
+def _api_error(method: str, url: str, response: requests.Response) -> ForgejoAPIError:
+    error_class = ForgejoServerError if response.status_code >= 500 else ForgejoAPIError
+    return error_class(method, url, response.status_code, _failure_detail(response))
 
 
 def _failure_detail(response: requests.Response) -> str:
@@ -65,19 +81,30 @@ def _failure_detail(response: requests.Response) -> str:
 
 
 class ForgejoClient(GitClient):
-    def __init__(self, *, url: str, username: str, password: str):
+    def __init__(
+        self, *, url: str, username: str, password: str, token: str | None = None
+    ):
         self._url = url.rstrip("/")
         self._username = username
+        self._password = password
         self._session = requests.Session()
-        self._session.auth = (username, password)
+        if token:
+            self._session.headers["Authorization"] = f"token {token}"
+        else:
+            self._session.auth = (username, password)
+
+    def _send(self, method: str, url: str, **kwargs) -> requests.Response:
+        kwargs.setdefault("timeout", REQUEST_TIMEOUT)
+        try:
+            return self._session.request(method, url, allow_redirects=False, **kwargs)
+        except (requests.Timeout, requests.ConnectionError) as e:
+            raise GitServerUnavailable(f"{method} {url}: {e}") from e
 
     def _request(self, method: str, path: str, **kwargs) -> requests.Response:
         url = f"{self._url}/api/v1{path}"
-        response = self._session.request(method, url, allow_redirects=False, **kwargs)
+        response = self._send(method, url, **kwargs)
         if _is_failure_status(response.status_code):
-            raise ForgejoAPIError(
-                method.upper(), url, response.status_code, _failure_detail(response)
-            )
+            raise _api_error(method.upper(), url, response)
         return response
 
     def create_organization(self, org_slug: str, display_name: str) -> dict:
@@ -227,19 +254,19 @@ class ForgejoClient(GitClient):
         refuses to import from private network addresses, itself included.
         Credentials go in their own fields since Forgejo rejects them in the URL.
         """
-        username, password = self._session.auth
         response = self._request(
             "POST",
             "/repos/migrate",
             json={
                 "clone_addr": f"{self._url}/{source_org_slug}/{source_repo_name}.git",
-                "auth_username": username,
-                "auth_password": password,
+                "auth_username": self._username,
+                "auth_password": self._password,
                 "repo_owner": target_org_slug,
                 "repo_name": target_repo_name,
                 "service": "git",
                 "private": private,
             },
+            timeout=MIGRATE_TIMEOUT,
         )
         return response.json()
 
@@ -291,20 +318,20 @@ class ForgejoClient(GitClient):
     ) -> requests.Response:
         org_slug = org_slug or self._username
         url = f"{self._url}/api/v1/repos/{org_slug}/{repo_name}/raw/{quote(path, safe='/')}"
-        response = self._session.get(
+        response = self._send(
+            "GET",
             url,
             params={"ref": ref},
             headers={"Accept-Encoding": "identity", **(headers or {})},
             stream=True,
-            allow_redirects=False,
         )
         if response.status_code == 404:
             response.close()
             raise GitFileNotFound(path)
         if response.status_code != 416 and _is_failure_status(response.status_code):
-            detail = _failure_detail(response)
+            error = _api_error("GET", url, response)
             response.close()
-            raise ForgejoAPIError("GET", url, response.status_code, detail)
+            raise error
         return response
 
     def commit_files(
@@ -553,5 +580,6 @@ def get_forgejo_client() -> GitClient:
             url=settings.GIT_SERVER_URL,
             username=settings.GIT_SERVER_ADMIN_USERNAME,
             password=settings.GIT_SERVER_ADMIN_PASSWORD,
+            token=settings.GIT_SERVER_ADMIN_TOKEN,
         )
     return _forgejo_client

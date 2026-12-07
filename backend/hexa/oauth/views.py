@@ -16,6 +16,11 @@ from oauth2_provider.views import AuthorizationView
 from hexa.mcp.server import get_tools_list
 from hexa.oauth.scopes import GIT_SCOPE, MCP_SCOPE
 
+# Clients whose callback must be opened in the browser: the Claude desktop app, for
+# instance, only finishes once claude.ai's callback page hands control back to it.
+# The others get a success page that calls their callback in the background.
+NAVIGATE_CALLBACK_HOSTS = {"callback.mistral.ai", "claude.ai"}
+
 
 def mcp_tools() -> list[dict]:
     """The MCP tool list shown on the consent and success pages."""
@@ -228,15 +233,21 @@ class OAuthAuthorizeView(AuthorizationView):
         scope = ""
         if request is not None:
             scope = request.POST.get("scope") or request.GET.get("scope") or ""
-        # The page navigates to `redirect_to` from JavaScript, so a `javascript:` URI
+        parsed = urlparse(redirect_to)
+        if (
+            parsed.scheme not in ("http", "https")
+            or parsed.hostname in NAVIGATE_CALLBACK_HOSTS
+        ):
+            return super().redirect(redirect_to, application)
+        # The page fetches `redirect_to` from JavaScript, so a `javascript:` URI
         # would run on this origin. The base class checks the scheme in its redirect
-        # response, which this override replaces.
+        # response, which this page replaces.
         allowed_schemes = (
             oauth2_settings.ALLOWED_REDIRECT_URI_SCHEMES
             if application is None
             else application.get_allowed_schemes()
         )
-        if urlparse(redirect_to).scheme not in allowed_schemes:
+        if parsed.scheme not in allowed_schemes:
             raise DisallowedRedirect("Redirect URI scheme is not allowed")
         context = {"redirect_uri": redirect_to}
         if MCP_SCOPE in scope.split() and application is not None:

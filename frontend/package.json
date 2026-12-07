@@ -80,7 +80,7 @@
     "filesize": "^10.1.6",
     "flame-chart-js": "^3.3.0",
     "graphql": "^16.9.0",
-    "i18next": "^25.0.0",
+    "i18next": "^26.3.4",
     "isomorphic-unfetch": "^4.0.2",
     "jszip": "^3.10.1",
     "linkify-react": "^4.1.3",
@@ -157,5 +157,5 @@
     "prettier-plugin-tailwindcss": "^0.8.0",
     "tailwindcss": "4.1.17"
   },
-  "version": "5.22.2"
+  "version": "5.24.2"
 }

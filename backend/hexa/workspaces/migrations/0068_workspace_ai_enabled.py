@@ -3,13 +3,13 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("workspace_copier", "0003_workspacecopyrun_same_server"),
+        ("workspaces", "0067_workspace_public_files_enabled"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name="workspacecopyrun",
-            name="verify_ssl",
+            model_name="workspace",
+            name="ai_enabled",
             field=models.BooleanField(default=True),
         ),
     ]

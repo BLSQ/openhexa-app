@@ -551,6 +551,16 @@ class GitWebappServeViewTest(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertIn("/auth-token/", response["Location"])
 
+    @patch("hexa.webapps.views.get_forgejo_client")
+    def test_session_of_deactivated_user_redirects_to_auth(self, mock_get_client):
+        mock_get_client.return_value.get_file.return_value = b"<html></html>"
+        self._create_webapp_session(self.PRIVATE_WEBAPP, self.USER_MEMBER)
+        User.objects.filter(pk=self.USER_MEMBER.pk).update(is_active=False)
+
+        response = self._get(self.PRIVATE_WEBAPP)
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/auth-token/", response["Location"])
+
     def test_graphql_proxy_on_public_subdomain_only_accepts_post(self):
         response = self.client.get(
             "/graphql/", HTTP_HOST=self._subdomain_host(self.PUBLIC_WEBAPP)
@@ -782,6 +792,19 @@ class MiddlewareAuthTokenExchangeTest(TestCase):
             HTTP_HOST=self._subdomain_host(self.PRIVATE_WEBAPP),
         )
         self.assertEqual(response.status_code, 403)
+
+    def test_token_for_deactivated_user_redirects_to_auth(self):
+        token = self._sign_token(self.USER_MEMBER, self.PRIVATE_WEBAPP.subdomain)
+        User.objects.filter(pk=self.USER_MEMBER.pk).update(is_active=False)
+
+        response = self.client.get(
+            "/",
+            {"auth_token": token},
+            HTTP_HOST=self._subdomain_host(self.PRIVATE_WEBAPP),
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/auth-token/", response["Location"])
+        self.assertNotIn("hexa_webapp_session", response.cookies)
 
     def test_token_preserves_query_params(self):
         token = self._sign_token(self.USER_MEMBER, self.PRIVATE_WEBAPP.subdomain)

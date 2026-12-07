@@ -233,7 +233,8 @@ class FilesCopier(ResourceCopier):
             }
         except (GraphQLError, httpx.HTTPError) as exc:
             reporter.warning(
-                f"   could not list target files ({exc}) — copying everything"
+                f"   could not list target files ({reporter.describe(exc)}) — "
+                "copying everything"
             )
             return {}
         if existing:
@@ -277,8 +278,9 @@ class FilesCopier(ResourceCopier):
                 except StopIteration:
                     break
                 except (GraphQLError, httpx.HTTPError) as exc:
-                    files_result.failed.append(("<listing>", str(exc)))
-                    reporter.warning(f"   FAILED to list remaining files: {exc}")
+                    reason = reporter.describe(exc)
+                    files_result.failed.append(("<listing>", reason))
+                    reporter.warning(f"   FAILED to list remaining files: {reason}")
                     break
                 count += 1
                 path = obj["key"]
@@ -319,7 +321,7 @@ class FilesCopier(ResourceCopier):
                     # itself (OSError, e.g. a full TMPDIR). The path and reason
                     # go into failed for the final summary so the user can see
                     # why and re-attempt it manually.
-                    reason = f"{exc.__class__.__name__}: {exc}"
+                    reason = f"{exc.__class__.__name__}: {reporter.describe(exc)}"
                     files_result.failed.append((path, reason))
                     reporter.warning(f"   [{count}] FAILED to copy {path}: {reason}")
 

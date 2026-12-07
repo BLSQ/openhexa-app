@@ -89,14 +89,15 @@ class UserInterface:
 
 class ServicePrincipal:
     """Marker mixin for principals that impersonate workspaces rather than
-    a real user account (PipelineRunUser, PrivateWebappUser, MCPUser).
+    a real user account (PipelineRunUser, PrivateWebappUser, MCPUser, AssistantUser).
 
-    Some of them act for a person (PrivateWebappUser, MCPUser are also Users) and must
+    Some of them act for a person (PrivateWebappUser, MCPUser, AssistantUser are also
+    Users) and must
     never reach more than that person. A filter_for_user branch that replaces
     the person's access with "everything in my workspaces" is therefore for
     non-personal principals only (see is_non_personal_principal); one acting for
     a person starts from the person's result and only narrows it to its
-    workspace_ids. hexa.mcp.tests.test_access_ceiling checks this for every
+    workspace_ids. hexa.core.tests.test_ai_access_ceiling checks this for every
     filter_for_user.
     """
 
@@ -108,6 +109,16 @@ class ServicePrincipal:
     def workspace_ids(self) -> list:
         """The workspaces this principal may reach."""
         raise NotImplementedError
+
+
+class AIPrincipal(ServicePrincipal):
+    """Marker mixin for principals through which an AI acts for a person (MCPUser,
+    AssistantUser).
+
+    Besides being confined to their workspaces, they never reach content owned by a
+    workspace whose admins blocked AI, even when it is shared into one of their
+    workspaces: see BaseQuerySet.exclude_ai_blocked.
+    """
 
 
 def is_non_personal_principal(principal) -> bool:
@@ -583,6 +594,22 @@ class OrganizationSubscription(Base):
             days=settings.SUBSCRIPTION_GRACE_PERIOD_DAYS
         )
         return today <= grace_end_date
+
+    @property
+    def is_expiring_soon(self) -> bool:
+        """
+        Check if the subscription ends within SUBSCRIPTION_EXPIRING_SOON_DAYS
+        and no follow-up subscription has been booked yet.
+        """
+        if self.is_expired:
+            return False
+        days_left = (self.end_date - timezone.now().date()).days
+        if days_left > settings.SUBSCRIPTION_EXPIRING_SOON_DAYS:
+            return False
+        # A renewal or plan change booked by the Console starts after this one ends.
+        return not self.organization.subscriptions.filter(
+            start_date__gt=self.end_date
+        ).exists()
 
     def is_users_limit_reached(self) -> bool:
         """Check if the organization has reached its user limit."""

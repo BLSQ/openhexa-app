@@ -10,7 +10,10 @@ from django.urls import reverse
 
 from hexa.core.utils import get_email_attachments, send_mail
 from hexa.user_management.models import User
-from hexa.user_management.utils import accept_pending_invitations
+from hexa.user_management.utils import (
+    accept_pending_invitations,
+    has_pending_invitation,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -58,8 +61,27 @@ class OpenHexaSocialAccountAdapter(DefaultSocialAccountAdapter):
         try:
             user = User.objects.get(email=email)
             sociallogin.connect(request, user)
+            return
         except User.DoesNotExist:
             pass
+
+        if not self._signup_allowed(sociallogin.account.provider, email):
+            login_url = f"{reverse('core:login')}?sso_error=not_allowed"
+            raise ImmediateHttpResponse(HttpResponseRedirect(login_url))
+
+    @staticmethod
+    def _signup_allowed(provider_id: str, email: str) -> bool:
+        """Whether a first SSO login may create an account.
+
+        Invited users can always sign up, so invitations work on providers with
+        signup turned off.
+        """
+        provider_config = next(
+            (p for p in settings.OIDC_PROVIDERS if p["id"] == provider_id), {}
+        )
+        return provider_config.get("allow_signup", True) or has_pending_invitation(
+            email
+        )
 
     def is_auto_signup_allowed(
         self, request: HttpRequest, sociallogin: SocialLogin

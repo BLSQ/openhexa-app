@@ -51,7 +51,6 @@
 {% block scripts %}
     <script>
         var redirectUri = "{{ redirect_uri|escapejs }}";
-
         fetch(redirectUri, { mode: "no-cors" }).then(function() {
             var container = document.querySelector(".container");
             container.style.display = "";

@@ -14,6 +14,7 @@ import SidebarToggleButton from "./SidebarToggleButton";
 import UserMenu from "workspaces/features/UserMenu";
 import { useRouter } from "next/router";
 import { useTranslation } from "next-i18next";
+import ExternalCollaboratorNotice from "workspaces/features/ExternalCollaboratorNotice";
 import useSidebarOpen from "core/hooks/useSidebarOpen";
 
 type OrganizationSidebarProps = {
@@ -40,7 +41,7 @@ const OrganizationSidebar = ({ organization }: OrganizationSidebarProps) => {
   return (
     <div
       className={clsx(
-        "fixed h-full bg-gray-800 transition-all duration-75",
+        "fixed h-screen-below-banner bg-gray-800 transition-all duration-75",
         isSidebarOpen ? "w-64 2xl:w-72" : "w-16",
       )}
     >
@@ -102,6 +103,7 @@ const OrganizationSidebar = ({ organization }: OrganizationSidebarProps) => {
               )}
             </nav>
           </div>
+          <ExternalCollaboratorNotice compact={!isSidebarOpen} />
           <UserMenu compact={!isSidebarOpen} />
         </div>
         <SidebarToggleButton />
