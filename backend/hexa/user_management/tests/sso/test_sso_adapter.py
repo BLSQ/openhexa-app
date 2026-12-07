@@ -349,6 +349,52 @@ class PreSocialLoginSignupClosedTest(TestCase):
         self.adapter.pre_social_login(self.request, _make_sociallogin("jane@who.int"))
 
 
+@override_settings(
+    OIDC_PROVIDERS=[_GOOGLE_CONFIG], SIGNUP_BLOCKED_EMAIL_DOMAINS={"blocked.com"}
+)
+class PreSocialLoginBlockedDomainTest(TestCase):
+    """The signup domain blocklist also applies to accounts created through SSO."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.WORKSPACE = create_workspace(name="Workspace", slug="workspace")
+
+    def setUp(self):
+        self.adapter = OpenHexaSocialAccountAdapter()
+        self.request = MagicMock()
+
+    def test_rejects_unknown_user_on_blocked_domain(self):
+        with self.assertRaises(ImmediateHttpResponse) as ctx:
+            self.adapter.pre_social_login(
+                self.request, _make_sociallogin("Jane@Blocked.com", "google")
+            )
+        self.assertIn("sso_error=not_allowed", ctx.exception.response.url)
+
+    def test_allows_unknown_user_on_other_domain(self):
+        self.adapter.pre_social_login(
+            self.request, _make_sociallogin("jane@gmail.com", "google")
+        )
+
+    def test_links_existing_user_on_blocked_domain(self):
+        user = User.objects.create_user("jane@blocked.com", "unused-password")
+        sociallogin = _make_sociallogin("jane@blocked.com", "google")
+
+        self.adapter.pre_social_login(self.request, sociallogin)
+
+        sociallogin.connect.assert_called_once_with(self.request, user)
+
+    def test_allows_invited_user_on_blocked_domain(self):
+        WorkspaceInvitation.objects.create(
+            workspace=self.WORKSPACE,
+            email="jane@blocked.com",
+            role=WorkspaceMembershipRole.VIEWER,
+        )
+
+        self.adapter.pre_social_login(
+            self.request, _make_sociallogin("jane@blocked.com", "google")
+        )
+
+
 class IsAutoSignupAllowedTest(TestCase):
     def setUp(self):
         self.adapter = OpenHexaSocialAccountAdapter()

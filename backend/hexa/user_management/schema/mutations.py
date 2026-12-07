@@ -55,6 +55,7 @@ from ..utils import (
     get_organization_invite_url,
     has_configured_two_factor,
     is_known_password_hash,
+    is_signup_blocked,
     send_organization_add_user_email,
     send_organization_invite,
     send_signup_email,
@@ -190,11 +191,6 @@ def resolve_logout(_, info, **kwargs):
         logout(request)
 
     return {"success": True}
-
-
-def is_signup_blocked(email: str) -> bool:
-    """Whether the domain of this email is barred from self-registration."""
-    return email.rpartition("@")[2].lower() in settings.SIGNUP_BLOCKED_EMAIL_DOMAINS
 
 
 @identity_mutations.field("signup")
