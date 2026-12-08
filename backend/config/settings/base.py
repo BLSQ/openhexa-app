@@ -30,6 +30,13 @@ SECRET_KEY = os.environ.get("SECRET_KEY")
 
 # SECURITY WARNING: keep the encryption key used in production secret!
 ENCRYPTION_KEY = os.environ.get("ENCRYPTION_KEY")
+# Retired keys, comma-separated: still accepted for decryption while the
+# reencrypt_secrets command moves existing values to ENCRYPTION_KEY.
+ENCRYPTION_KEY_FALLBACKS = [
+    key.strip()
+    for key in os.environ.get("ENCRYPTION_KEY_FALLBACKS", "").split(",")
+    if key.strip()
+]
 
 # JWT Workspace Token Settings
 OPENHEXA_JWT_PRIVATE_KEY = os.environ.get("OPENHEXA_JWT_PRIVATE_KEY")

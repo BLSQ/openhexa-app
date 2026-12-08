@@ -1,8 +1,20 @@
 import typing
 
-from cryptography.fernet import Fernet
+from cryptography.fernet import Fernet, MultiFernet
 from django.conf import settings
 from django.db import models
+
+
+def get_fernet() -> MultiFernet:
+    """Return the cipher for encrypted fields.
+
+    Encrypts with ENCRYPTION_KEY and decrypts with ENCRYPTION_KEY or any of
+    ENCRYPTION_KEY_FALLBACKS, so existing values stay readable while a key is
+    being rotated (see the reencrypt_secrets command).
+    """
+    keys = [settings.ENCRYPTION_KEY, *settings.ENCRYPTION_KEY_FALLBACKS]
+
+    return MultiFernet([Fernet(key) for key in keys])
 
 
 class EncryptedTextField(models.TextField):
@@ -17,11 +29,7 @@ class EncryptedTextField(models.TextField):
         if value is None:
             return value
 
-        return (
-            Fernet(settings.ENCRYPTION_KEY)
-            .decrypt(value.encode("utf-8"))
-            .decode("utf-8")
-        )
+        return get_fernet().decrypt(value.encode("utf-8")).decode("utf-8")
 
     def get_db_prep_value(
         self,
@@ -33,8 +41,4 @@ class EncryptedTextField(models.TextField):
         if db_prep_value is None:
             return
 
-        return (
-            Fernet(settings.ENCRYPTION_KEY)
-            .encrypt(value.encode("utf-8"))
-            .decode("utf-8")
-        )
+        return get_fernet().encrypt(value.encode("utf-8")).decode("utf-8")
