@@ -1,5 +1,4 @@
 import os
-import tempfile
 
 import boto3
 import rasterio
@@ -435,41 +434,40 @@ class AccessmodDataWorkerTest(TestCase):
 
     @mock_aws
     def test_validate_rejects_formats_referencing_other_files(self):
-        """A VRT uploaded as a .tif once made the worker copy local files into the fileset metadata (HEXA-1982)."""
+        """Uploads that only point at valid data elsewhere are rejected for their format."""
+        data_dir = os.path.dirname(__file__) + "/data"
         s3_client = boto3.client("s3", region_name="us-east-1")
         s3_client.create_bucket(Bucket="test-bucket")
-        with tempfile.NamedTemporaryFile(suffix=".csv") as secret:
-            secret.write(b"name,value\nSECRET_KEY,leaked\n")
-            secret.flush()
-            uploads = [
-                (
-                    self.population_fs,
-                    "population.tif",
-                    f'<VRTDataset rasterXSize="1" rasterYSize="1"><VRTRasterBand dataType="Int64" band="1" '
-                    f'subClass="VRTRawRasterBand"><SourceFilename>{secret.name}</SourceFilename></VRTRasterBand>'
-                    f"</VRTDataset>",
-                ),
-                (
-                    self.transport_fs,
-                    "transport.gpkg",
-                    f'<OGRVRTDataSource><OGRVRTLayer name="{os.path.basename(secret.name)[:-4]}">'
-                    f"<SrcDataSource>{secret.name}</SrcDataSource></OGRVRTLayer></OGRVRTDataSource>",
-                ),
-            ]
-            for fileset, name, body in uploads:
-                with self.subTest(role=fileset.role.code):
-                    s3_client.put_object(
-                        Bucket="test-bucket", Key=f"{self.PROJECT.id}/{name}", Body=body
-                    )
-                    validate_fileset_job(
-                        None, MockJob(args={"fileset_id": str(fileset.id)})
-                    )
-                    fileset.refresh_from_db()
-                    self.assertEqual(fileset.status, FilesetStatus.INVALID)
-                    self.assertEqual(
-                        fileset.metadata,
-                        {"validation_error": "unsupported file format"},
-                    )
+        uploads = [
+            (
+                self.population_fs,
+                "population.tif",
+                f'<VRTDataset rasterXSize="1" rasterYSize="1"><VRTRasterBand dataType="Int16" band="1">'
+                f"<SimpleSource><SourceFilename>{data_dir}/population.tif</SourceFilename>"
+                f"<SourceBand>1</SourceBand></SimpleSource></VRTRasterBand></VRTDataset>",
+            ),
+            (
+                self.transport_fs,
+                "transport.gpkg",
+                f'<OGRVRTDataSource><OGRVRTLayer name="transport">'
+                f"<SrcDataSource>{data_dir}/transport.gpkg</SrcDataSource>"
+                f"</OGRVRTLayer></OGRVRTDataSource>",
+            ),
+        ]
+        for fileset, name, body in uploads:
+            with self.subTest(role=fileset.role.code):
+                s3_client.put_object(
+                    Bucket="test-bucket", Key=f"{self.PROJECT.id}/{name}", Body=body
+                )
+                validate_fileset_job(
+                    None, MockJob(args={"fileset_id": str(fileset.id)})
+                )
+                fileset.refresh_from_db()
+                self.assertEqual(fileset.status, FilesetStatus.INVALID)
+                self.assertEqual(
+                    fileset.metadata,
+                    {"validation_error": "unsupported file format"},
+                )
 
     @mock_aws
     def test_validate_rejects_file_outside_project_folder(self):

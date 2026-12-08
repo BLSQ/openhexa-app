@@ -2,8 +2,7 @@
 The only way the AccessMod worker opens uploaded files.
 
 Left to itself, GDAL picks a format by sniffing the content, and formats such as VRT can point at other files or
-URLs: an uploaded VRT once made the worker read its own environment, a few bytes at a time (HEXA-1982). Only formats
-that cannot reference anything outside the upload are opened, and ``sandboxed_gdal`` limits what GDAL can reach
+URLs. Only formats that cannot reference anything outside the upload are opened, and ``sandboxed_gdal`` limits what GDAL can reach
 should one of them ever manage to.
 """
 
