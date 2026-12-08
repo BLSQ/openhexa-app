@@ -17,7 +17,12 @@ try:
     from rio_cogeo.cogeo import cog_translate
     from rio_cogeo.profiles import cog_profiles
 
-    from .readers import UnsupportedFormat, open_raster, read_vector
+    from .readers import (
+        UnsupportedFormat,
+        open_raster,
+        read_vector,
+        sandboxed_gdal,
+    )
 
     missing_dependencies = False
 except ImportError:
@@ -466,7 +471,9 @@ def validate_fileset_job(queue, job) -> None:
     fileset.status = FilesetStatus.VALIDATING
     fileset.save()
 
-    process_fileset(fileset)
+    # Rasters are read lazily: everything the worker does with the upload must run in the sandbox
+    with sandboxed_gdal():
+        process_fileset(fileset)
 
     # refresh all related analysis, if any
     refresh_all_analysis(fileset)

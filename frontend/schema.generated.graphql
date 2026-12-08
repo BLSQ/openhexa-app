@@ -750,6 +750,8 @@ type CreateAccessmodAccessibilityAnalysisResult {
 }
 
 enum CreateAccessmodFileError {
+  INVALID_URI
+  TOO_MANY_UPLOADS
   URI_DUPLICATE
 }
 

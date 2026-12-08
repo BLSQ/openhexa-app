@@ -627,32 +627,6 @@ class FilesetTest(GraphQLTestCase):
             r["data"]["createAccessmodFileset"],
         )
 
-    @mock.patch("hexa.plugins.connector_accessmod.models.MAX_FILESETS_PER_HOUR", 3)
-    def test_create_fileset_too_many(self):
-        self.client.force_login(self.USER_GREG)
-
-        r = self.run_query(
-            """
-                mutation createAccessmodFileset($input: CreateAccessmodFilesetInput!) {
-                  createAccessmodFileset(input: $input) {
-                    success
-                    errors
-                  }
-                }
-            """,
-            {
-                "input": {
-                    "name": "One too many",
-                    "projectId": str(self.PROJECT_BORING.id),
-                    "roleId": str(self.LAND_COVER_ROLE.id),
-                }
-            },
-        )
-        self.assertEqual(
-            {"success": False, "errors": ["TOO_MANY_FILESETS"]},
-            r["data"]["createAccessmodFileset"],
-        )
-
     def test_update_fileset(self):
         self.client.force_login(self.USER_GREG)
         fileset = Fileset.objects.create(
@@ -836,6 +810,48 @@ class FilesetTest(GraphQLTestCase):
         self.assertEqual(
             {"success": False, "file": None, "errors": ["URI_DUPLICATE"]},
             r["data"]["createAccessmodFile"],
+        )
+
+    @mock.patch("hexa.plugins.connector_accessmod.models.MAX_UPLOADS_PER_HOUR", 2)
+    def test_create_file_too_many_uploads(self):
+        """Deleting the fileset does not give the upload back: the quota would not limit anything otherwise."""
+        self.client.force_login(self.USER_GREG)
+
+        results = []
+        for i in range(3):
+            fileset = Fileset.objects.create(
+                name=f"Upload {i}",
+                role=self.LAND_COVER_ROLE,
+                project=self.PROJECT_BORING,
+                author=self.USER_GREG,
+            )
+            r = self.run_query(
+                """
+                    mutation createAccessmodFile($input: CreateAccessmodFileInput!) {
+                      createAccessmodFile(input: $input) {
+                        success
+                        errors
+                      }
+                    }
+                """,
+                {
+                    "input": {
+                        "uri": f"{settings.ACCESSMOD_BUCKET_NAME}/{self.PROJECT_BORING.id}/upload.tif",
+                        "filesetId": str(fileset.id),
+                        "mimeType": "image/geotiff",
+                    }
+                },
+            )
+            results.append(r["data"]["createAccessmodFile"])
+            fileset.delete()
+
+        self.assertEqual(
+            [
+                {"success": True, "errors": []},
+                {"success": True, "errors": []},
+                {"success": False, "errors": ["TOO_MANY_UPLOADS"]},
+            ],
+            results,
         )
 
     def test_create_file_outside_project_folder(self):

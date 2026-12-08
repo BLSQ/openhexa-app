@@ -32,7 +32,7 @@ from hexa.plugins.connector_accessmod.models import (
     GeographicCoverageAnalysis,
     Project,
     ProjectPermission,
-    TooManyFilesets,
+    TooManyUploads,
     ZonalStatisticsAnalysis,
 )
 from hexa.plugins.connector_accessmod.queue import validate_fileset_queue
@@ -449,8 +449,6 @@ def resolve_create_accessmod_fileset(_, info, **kwargs):
         return {"success": True, "fileset": fileset, "errors": []}
     except IntegrityError:
         return {"success": False, "fileset": None, "errors": ["NAME_DUPLICATE"]}
-    except TooManyFilesets:
-        return {"success": False, "fileset": None, "errors": ["TOO_MANY_FILESETS"]}
     except PermissionDenied:
         return {"success": False, "fileset": None, "errors": ["PERMISSION_DENIED"]}
 
@@ -622,6 +620,8 @@ def resolve_create_accessmod_file(_, info, **kwargs):
         return {"success": False, "file": None, "errors": ["URI_DUPLICATE"]}
     except InvalidFileUri:
         return {"success": False, "file": None, "errors": ["INVALID_URI"]}
+    except TooManyUploads:
+        return {"success": False, "file": None, "errors": ["TOO_MANY_UPLOADS"]}
     except PermissionDenied:
         return {"success": False, "file": None, "errors": ["PERMISSION_DENIED"]}
 

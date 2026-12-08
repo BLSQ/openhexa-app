@@ -13,10 +13,16 @@ class GetObjectKeyTest(TestCase):
         self.project = Project(id=uuid.uuid4())
 
     def test_key_in_project_folder(self):
-        self.assertEqual(
-            get_object_key(f"s3://accessmod/{self.project.id}/dem.tif", self.project),
+        for key in [
             f"{self.project.id}/dem.tif",
-        )
+            f"{self.project.id}/analysis//dem.tif",
+            # Analysis outputs written when ACCESSMOD_BUCKET_NAME ended with a slash
+            f"/{self.project.id}/analysis/dem.tif",
+        ]:
+            with self.subTest(key=key):
+                self.assertEqual(
+                    get_object_key(f"s3://accessmod/{key}", self.project), key
+                )
 
     def test_rejects_uri_outside_project_folder(self):
         other = uuid.uuid4()
@@ -24,7 +30,9 @@ class GetObjectKeyTest(TestCase):
             f"s3://other-bucket/{self.project.id}/dem.tif",
             f"s3://accessmod/{other}/dem.tif",
             f"s3://accessmod/{self.project.id}/../{other}/dem.tif",
-            f"s3://accessmod/{self.project.id}//dem.tif",
+            f"s3://accessmod/{self.project.id}/./dem.tif",
+            f"s3://accessmod/{self.project.id}/",
+            f"s3://accessmod//{other}/dem.tif",
             f"s3://accessmod/{self.project.id}-x/dem.tif",
             f"s3://accessmod/{self.project.id}",
             f"file:///accessmod/{self.project.id}/dem.tif",

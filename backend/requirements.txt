@@ -183,7 +183,9 @@ executing==2.2.1
 filetype==1.2.0
     # via -r requirements.in
 fiona==1.10.1
-    # via openhexa-toolbox
+    # via
+    #   -r requirements.in
+    #   openhexa-toolbox
 genai-prices==0.2.5
     # via
     #   -r requirements.in

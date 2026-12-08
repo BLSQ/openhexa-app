@@ -256,7 +256,6 @@ type CreateAccessmodFilesetResult {
 enum CreateAccessmodFilesetError {
     NAME_DUPLICATE
     PERMISSION_DENIED
-    TOO_MANY_FILESETS
 }
 input UpdateAccessmodFilesetInput {
     id: String!
@@ -294,6 +293,7 @@ type CreateAccessmodFileResult {
 }
 enum CreateAccessmodFileError {
     INVALID_URI
+    TOO_MANY_UPLOADS
     URI_DUPLICATE
 }
 input PrepareAccessmodFileDownloadInput {
