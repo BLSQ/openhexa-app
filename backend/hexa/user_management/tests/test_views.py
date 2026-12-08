@@ -4,11 +4,17 @@ from unittest.mock import patch
 import responses
 from django.conf import settings
 from django.contrib.auth import SESSION_KEY
+from django.core import signing
 from django.urls import reverse
+from django.utils import timezone
 
 from hexa.core.test import TestCase
 from hexa.user_management.models import Organization, User
-from hexa.user_management.utils import LOGIN_LINK_MAX_AGE, get_login_url
+from hexa.user_management.utils import (
+    LOGIN_LINK_MAX_AGE,
+    LOGIN_LINK_SALT,
+    get_login_url,
+)
 
 
 class ViewsTest(TestCase):
@@ -141,6 +147,27 @@ class LoginLinkViewTest(TestCase):
         issued_at = time.time() - LOGIN_LINK_MAX_AGE.total_seconds() - 1
         with patch("django.core.signing.time.time", return_value=issued_at):
             url = get_login_url(self.OWNER, self.ORGANIZATION)
+
+        self._assert_redirects_to_login_then_organization(self.client.get(url))
+
+    def test_link_forged_with_secret_key_leads_to_login(self):
+        """SECRET_KEY leaked in HEXA-1982: on its own it must not be enough to log in as someone."""
+        forged = signing.dumps(
+            {
+                "user": str(self.OWNER.id),
+                "organization": str(self.ORGANIZATION.id),
+                "state": "",
+            },
+            salt=LOGIN_LINK_SALT,
+        )
+
+        self._assert_redirects_to_login_then_organization(
+            self.client.get(reverse("login_link", args=[forged]))
+        )
+
+    def test_link_to_account_already_used_leads_to_login(self):
+        url = get_login_url(self.OWNER, self.ORGANIZATION)
+        User.objects.filter(id=self.OWNER.id).update(last_login=timezone.now())
 
         self._assert_redirects_to_login_then_organization(self.client.get(url))
 

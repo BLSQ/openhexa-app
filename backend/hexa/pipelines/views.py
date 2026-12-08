@@ -7,12 +7,11 @@ import uuid
 from logging import getLogger
 
 from asgiref.sync import sync_to_async
-from django.apps import apps
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
-from django.core.signing import BadSignature, Signer, TimestampSigner
+from django.core.signing import BadSignature, TimestampSigner
 from django.db import connection
 from django.http import (
     Http404,
@@ -37,6 +36,7 @@ from hexa.core.sse import (
 )
 from hexa.core.views_utils import disable_cors
 from hexa.pipelines.models import Environment, PipelineRunLogLevel
+from hexa.plugins.connector_airflow.models import DAG
 
 from .credentials import PipelinesCredentials
 from .models import (
@@ -97,14 +97,13 @@ def credentials(request: HttpRequest) -> HttpResponse:
             {"error": "Authorization header should start with 'bearer'"}, status=401
         )
     try:
-        data = Signer().unsign_object(token)
+        dag = DAG.from_token(token)
     except BadSignature:
         return JsonResponse({"error": "Token signature is invalid"}, status=401)
+    except DAG.DoesNotExist:
+        return JsonResponse({"error": "DAG not found"}, status=404)
 
-    model = apps.get_model(data["app_label"], data["model"])
-    pipeline = get_object_or_404(model, pk=data["id"])
-
-    pipeline_credentials = PipelinesCredentials(pipeline)
+    pipeline_credentials = PipelinesCredentials(dag)
 
     for app_config in get_hexa_app_configs(connector_only=True):
         credentials_functions = app_config.get_pipelines_credentials()

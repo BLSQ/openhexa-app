@@ -7,6 +7,7 @@ from django.conf import settings
 from django.contrib.auth.hashers import identify_hasher
 from django.core import signing
 from django.urls import reverse
+from django.utils.crypto import constant_time_compare, salted_hmac
 from django.utils.translation import gettext, gettext_lazy, override
 from django_otp import devices_for_user, user_has_device
 
@@ -109,14 +110,19 @@ def read_login_link(token: str) -> LoginLink | None:
         return None
     user = User.objects.filter(id=payload["user"], is_active=True).first()
     usable = (
-        not expired and user is not None and _login_link_state(user) == payload["state"]
+        not expired
+        and user is not None
+        # Links are for owners the console just created: logging in once uses them up, and an account that has
+        # already been used can never be opened with one
+        and user.last_login is None
+        and constant_time_compare(_login_link_state(user), payload["state"])
     )
     return LoginLink(user=user, organization_id=payload["organization"], usable=usable)
 
 
 def _login_link_state(user: User) -> str:
-    # Logging in updates last_login, which makes every link issued before it unusable
-    return user.last_login.isoformat() if user.last_login else ""
+    # The password hash never leaves the database, so SECRET_KEY alone is not enough to forge a link
+    return salted_hmac(LOGIN_LINK_SALT, user.password).hexdigest()
 
 
 def send_organization_invite(invitation):

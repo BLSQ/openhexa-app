@@ -3,6 +3,7 @@ from unittest.mock import patch
 
 from django.core import mail
 from django.test import override_settings
+from django.utils import timezone
 from django.utils.http import urlsafe_base64_encode
 from django_otp import user_has_device
 from django_otp.models import Device
@@ -372,6 +373,36 @@ class SchemaTest(GraphQLTestCase):
         self.assertIsNone(
             r["data"]["team"],
         )
+
+    def test_last_login_only_given_to_the_user_themselves(self):
+        Membership.objects.create(team=self.TEAM_EXTERNAL, user=self.USER_JIM)
+        User.objects.filter(id=self.USER_JIM.id).update(last_login=timezone.now())
+        self.client.force_login(self.USER_TAYLOR)
+
+        r = self.run_query(
+            """
+              query team($id: UUID!) {
+                team(id: $id) {
+                  memberships {
+                    items {
+                      user {
+                        email
+                        lastLogin
+                      }
+                    }
+                  }
+                }
+              }
+            """,
+            {"id": str(self.TEAM_EXTERNAL.id)},
+        )
+
+        last_logins = {
+            item["user"]["email"]: item["user"]["lastLogin"]
+            for item in r["data"]["team"]["memberships"]["items"]
+        }
+        self.assertIsNone(last_logins[self.USER_JIM.email])
+        self.assertIsNotNone(last_logins[self.USER_TAYLOR.email])
 
     def test_team_member(self):
         self.client.force_login(self.USER_TAYLOR)
