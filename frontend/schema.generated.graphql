@@ -3520,9 +3520,6 @@ type Mutation {
 
   """Pin or unpin a dataset for a workspace."""
   pinDataset(input: PinDatasetInput!): PinDatasetResult!
-
-  """Retrieves a token for a pipeline."""
-  pipelineToken(input: PipelineTokenInput!): PipelineTokenResult!
   prepareAccessmodFileDownload(input: PrepareAccessmodFileDownloadInput!): PrepareAccessmodFileDownloadResult!
   prepareAccessmodFileUpload(input: PrepareAccessmodFileUploadInput!): PrepareAccessmodFileUploadResult!
   prepareAccessmodFilesetVisualizationDownload(input: PrepareAccessmodFilesetVisualizationDownloadInput!): PrepareAccessmodFilesetVisualizationDownloadResult!
@@ -4300,19 +4297,6 @@ type PipelineTemplateVersion {
 type PipelineTemplateVersionPermissions {
   delete: Boolean!
   update: Boolean!
-}
-
-"""Represents the input for retrieving a pipeline token."""
-input PipelineTokenInput {
-  pipelineCode: String!
-  workspaceSlug: String!
-}
-
-"""Represents the result of retrieving a pipeline token."""
-type PipelineTokenResult {
-  errors: [PipelineError!]!
-  success: Boolean!
-  token: String
 }
 
 """
@@ -6415,7 +6399,7 @@ type User {
   """The language preference of the user."""
   language: String!
 
-  """The date of the user's last login."""
+  """The date of the user's last login, only given to the user themselves."""
   lastLogin: DateTime
 
   """The last name of the user."""
