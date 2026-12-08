@@ -1,4 +1,5 @@
 import uuid
+from unittest import mock
 
 from django.conf import settings
 from django.test import override_settings
@@ -84,13 +85,17 @@ class FilesetTest(GraphQLTestCase):
             project=cls.PROJECT_EXCITING,
             author=cls.USER_GREG,
         )
+        bucket_name = settings.ACCESSMOD_BUCKET_NAME.split("://")[1].rstrip("/")
         cls.SAMPLE_FILE_1 = File.objects.create(
-            fileset=cls.FILESET_COOL, uri="afile.csv", mime_type="text/csv"
+            fileset=cls.FILESET_COOL,
+            uri=f"s3://{bucket_name}/{cls.PROJECT_BORING.id}/afile.csv",
+            mime_type="text/csv",
         )
         cls.SAMPLE_FILE_2 = File.objects.create(
-            fileset=cls.FILESET_COOL, uri="anotherfile.csv", mime_type="text/csv"
+            fileset=cls.FILESET_COOL,
+            uri=f"s3://{bucket_name}/{cls.PROJECT_BORING.id}/anotherfile.csv",
+            mime_type="text/csv",
         )
-        bucket_name = settings.ACCESSMOD_BUCKET_NAME.split("://")[1].rstrip("/")
         cls.BUCKET = Bucket.objects.create(name=bucket_name)
 
     def test_accessmod_fileset_author(self):
@@ -805,6 +810,102 @@ class FilesetTest(GraphQLTestCase):
         self.assertEqual(
             {"success": False, "file": None, "errors": ["URI_DUPLICATE"]},
             r["data"]["createAccessmodFile"],
+        )
+
+    @mock.patch("hexa.plugins.connector_accessmod.models.MAX_UPLOADS_PER_HOUR", 2)
+    def test_create_file_too_many_uploads(self):
+        """Deleting the fileset does not give the upload back: the quota would not limit anything otherwise."""
+        self.client.force_login(self.USER_GREG)
+
+        results = []
+        for i in range(3):
+            fileset = Fileset.objects.create(
+                name=f"Upload {i}",
+                role=self.LAND_COVER_ROLE,
+                project=self.PROJECT_BORING,
+                author=self.USER_GREG,
+            )
+            r = self.run_query(
+                """
+                    mutation createAccessmodFile($input: CreateAccessmodFileInput!) {
+                      createAccessmodFile(input: $input) {
+                        success
+                        errors
+                      }
+                    }
+                """,
+                {
+                    "input": {
+                        "uri": f"{settings.ACCESSMOD_BUCKET_NAME}/{self.PROJECT_BORING.id}/upload.tif",
+                        "filesetId": str(fileset.id),
+                        "mimeType": "image/geotiff",
+                    }
+                },
+            )
+            results.append(r["data"]["createAccessmodFile"])
+            fileset.delete()
+
+        self.assertEqual(
+            [
+                {"success": True, "errors": []},
+                {"success": True, "errors": []},
+                {"success": False, "errors": ["TOO_MANY_UPLOADS"]},
+            ],
+            results,
+        )
+
+    def test_create_file_outside_project_folder(self):
+        self.client.force_login(self.USER_GREG)
+
+        for uri in [
+            f"{settings.ACCESSMOD_BUCKET_NAME}/{self.PROJECT_EXCITING.id}/afile.csv",
+            f"s3://another-bucket/{self.PROJECT_BORING.id}/afile.csv",
+        ]:
+            with self.subTest(uri=uri):
+                r = self.run_query(
+                    """
+                        mutation createAccessmodFile($input: CreateAccessmodFileInput!) {
+                          createAccessmodFile(input: $input) {
+                            success
+                            errors
+                          }
+                        }
+                    """,
+                    {
+                        "input": {
+                            "uri": uri,
+                            "filesetId": str(self.FILESET_COOL.id),
+                            "mimeType": "text/csv",
+                        }
+                    },
+                )
+                self.assertEqual(
+                    {"success": False, "errors": ["INVALID_URI"]},
+                    r["data"]["createAccessmodFile"],
+                )
+
+    def test_prepare_file_download_outside_project_folder(self):
+        self.client.force_login(self.USER_GREG)
+        file = File.objects.create(
+            fileset=self.FILESET_COOL,
+            uri=f"{settings.ACCESSMOD_BUCKET_NAME}/{self.PROJECT_EXCITING.id}/afile.csv",
+            mime_type="text/csv",
+        )
+
+        r = self.run_query(
+            """
+              mutation prepareAccessmodFileDownload($input: PrepareAccessmodFileDownloadInput!) {
+                prepareAccessmodFileDownload(input: $input) {
+                  success
+                  downloadUrl
+                }
+              }
+            """,
+            {"input": {"fileId": str(file.id)}},
+        )
+        self.assertEqual(
+            {"success": False, "downloadUrl": None},
+            r["data"]["prepareAccessmodFileDownload"],
         )
 
     def test_accessmod_fileset_role(self):

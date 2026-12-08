@@ -32,11 +32,17 @@ from hexa.plugins.connector_accessmod.models import (
     GeographicCoverageAnalysis,
     Project,
     ProjectPermission,
+    TooManyUploads,
     ZonalStatisticsAnalysis,
 )
 from hexa.plugins.connector_accessmod.queue import validate_fileset_queue
+from hexa.plugins.connector_accessmod.storage import (
+    InvalidFileUri,
+    get_bucket,
+    get_object_key,
+    get_uri,
+)
 from hexa.plugins.connector_accessmod.utils import send_mail_to_accessmod_superusers
-from hexa.plugins.connector_s3.models import Bucket as S3Bucket
 from hexa.user_management.models import Team, User
 from hexa.user_management.schema.types import me_permissions_object
 
@@ -520,36 +526,15 @@ def resolve_prepare_accessmod_file_upload(_, info, **kwargs):
         id=prepare_input["fileset_id"]
     )
 
-    # This is a temporary solution until we figure out storage requirements
-    if settings.ACCESSMOD_BUCKET_NAME is None:
-        raise ValueError("ACCESSMOD_BUCKET_NAME is not set")
-
-    uri_protocol, bucket_name = settings.ACCESSMOD_BUCKET_NAME.split("://")
-    bucket_name = bucket_name.rstrip("/")
-    if uri_protocol == "s3":
-        Bucket = S3Bucket
-    else:
-        raise ValueError(f"Protocol {uri_protocol} not supported.")
-
-    try:
-        bucket = Bucket.objects.get(name=bucket_name)
-    except Bucket.DoesNotExist:
-        raise ValueError(f"The {settings.ACCESSMOD_BUCKET_NAME} bucket does not exist")
     target_slug = slugify(fileset.name, separator="_")
     target_key = f"{fileset.project.id}/{target_slug}{mimetypes.guess_extension(prepare_input['mime_type'])}"
 
-    if uri_protocol == "s3":
-        upload_url = s3_api.generate_upload_url(
-            bucket=bucket,
-            target_key=target_key,
-        )
-    else:
-        raise ValueError(f"Protocol {uri_protocol} not supported.")
-
     return {
         "success": True,
-        "upload_url": upload_url,
-        "file_uri": f"{uri_protocol}://{bucket.name}/{target_key}",
+        "upload_url": s3_api.generate_upload_url(
+            bucket=get_bucket(), target_key=target_key
+        ),
+        "file_uri": get_uri(target_key),
     }
 
 
@@ -560,35 +545,16 @@ def resolve_prepare_accessmod_file_download(_, info, **kwargs):
     principal = request.user
     prepare_input = kwargs["input"]
     file = File.objects.filter_for_user(principal).get(id=prepare_input["file_id"])
-
-    # This is a temporary solution until we figure out storage requirements
-    if settings.ACCESSMOD_BUCKET_NAME is None:
-        raise ValueError("ACCESSMOD_BUCKET_NAME is not set")
-
-    uri_protocol, bucket_name = settings.ACCESSMOD_BUCKET_NAME.split("://")
-    bucket_name = bucket_name.rstrip("/")
-    if uri_protocol == "s3":
-        Bucket = S3Bucket
-    else:
-        raise ValueError(f"Protocol {uri_protocol} not supported.")
-
     try:
-        bucket = Bucket.objects.get(name=bucket_name)
-    except Bucket.DoesNotExist:
-        raise ValueError(f"The {settings.ACCESSMOD_BUCKET_NAME} bucket does not exist")
-
-    if uri_protocol == "s3":
-        download_url = s3_api.generate_download_url(
-            bucket=bucket,
-            # Ugly workaround, TBD when we know more about storage
-            target_key=file.uri.replace(f"s3://{bucket.name}/", ""),
-        )
-    else:
-        raise ValueError(f"Protocol {uri_protocol} not supported.")
+        target_key = get_object_key(file.uri, file.fileset.project)
+    except InvalidFileUri:
+        return {"success": False}
 
     return {
         "success": True,
-        "download_url": download_url,
+        "download_url": s3_api.generate_download_url(
+            bucket=get_bucket(), target_key=target_key
+        ),
     }
 
 
@@ -607,31 +573,12 @@ def resolve_prepare_accessmod_fileset_visualization_download(_, info, **kwargs):
 
     if not fileset.visualization_uri:
         return {"success": False}
-    uri = fileset.visualization_uri
-
-    # TODO This is a temporary solution until we figure out storage requirements
-    if settings.ACCESSMOD_BUCKET_NAME is None:
-        raise ValueError("ACCESSMOD_BUCKET_NAME is not set")
-
-    uri_protocol, bucket_name = settings.ACCESSMOD_BUCKET_NAME.split("://")
-    bucket_name = bucket_name.rstrip("/")
-    if uri_protocol == "s3":
-        Bucket = S3Bucket
-    try:
-        bucket = Bucket.objects.get(name=bucket_name)
-    except Bucket.DoesNotExist:
-        raise ValueError(f"The {settings.ACCESSMOD_BUCKET_NAME} bucket does not exist")
 
     try:
-        if uri_protocol == "s3":
-            download_url = s3_api.generate_download_url(
-                bucket=bucket,
-                # Ugly workaround, TBD when we know more about storage
-                target_key=uri.replace(f"s3://{bucket.name}/", ""),
-            )
-        else:
-            raise ValueError(f"Protocol {uri_protocol} not supported.")
-
+        download_url = s3_api.generate_download_url(
+            bucket=get_bucket(),
+            target_key=get_object_key(fileset.visualization_uri, fileset.project),
+        )
     except Exception as err:
         logger.exception(err)
         return {"success": False}
@@ -671,6 +618,10 @@ def resolve_create_accessmod_file(_, info, **kwargs):
         return {"success": True, "file": file, "errors": []}
     except IntegrityError:
         return {"success": False, "file": None, "errors": ["URI_DUPLICATE"]}
+    except InvalidFileUri:
+        return {"success": False, "file": None, "errors": ["INVALID_URI"]}
+    except TooManyUploads:
+        return {"success": False, "file": None, "errors": ["TOO_MANY_UPLOADS"]}
     except PermissionDenied:
         return {"success": False, "file": None, "errors": ["PERMISSION_DENIED"]}
 

@@ -785,6 +785,8 @@ export type CreateAccessmodAccessibilityAnalysisResult = {
 };
 
 export enum CreateAccessmodFileError {
+  InvalidUri = 'INVALID_URI',
+  TooManyUploads = 'TOO_MANY_UPLOADS',
   UriDuplicate = 'URI_DUPLICATE'
 }
 
