@@ -9,8 +9,8 @@ def get_fernet() -> MultiFernet:
     """Return the cipher for encrypted fields.
 
     Encrypts with ENCRYPTION_KEY and decrypts with ENCRYPTION_KEY or any of
-    ENCRYPTION_KEY_FALLBACKS, so a key can be rotated without downtime (see the
-    reencrypt_secrets command).
+    ENCRYPTION_KEY_FALLBACKS, so existing values stay readable while a key is
+    being rotated (see the reencrypt_secrets command).
     """
     keys = [settings.ENCRYPTION_KEY, *settings.ENCRYPTION_KEY_FALLBACKS]
 
