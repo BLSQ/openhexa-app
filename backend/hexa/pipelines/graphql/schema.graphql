@@ -666,23 +666,6 @@ type StopPipelineResult {
 }
 
 """
-Represents the input for retrieving a pipeline token.
-"""
-input PipelineTokenInput {
-  workspaceSlug: String!  # The slug of the workspace where the pipeline is located.
-  pipelineCode: String!  # The code of the pipeline.
-}
-
-"""
-Represents the result of retrieving a pipeline token.
-"""
-type PipelineTokenResult {
-  success: Boolean!  # Indicates if the pipeline token was retrieved successfully.
-  errors: [PipelineError!]!  # The list of errors that occurred during the retrieval of the pipeline token.
-  token: String  # The pipeline token.
-}
-
-"""
 Represents the input for uploading a pipeline.
 """
 input UploadPipelineInput {
@@ -920,11 +903,6 @@ extend type Mutation {
   Stops a pipeline.
   """
   stopPipeline(input: StopPipelineInput!): StopPipelineResult! @loginRequired
-
-  """
-  Retrieves a token for a pipeline.
-  """
-  pipelineToken(input: PipelineTokenInput!): PipelineTokenResult!
 
   """
   Uploads a pipeline.

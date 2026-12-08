@@ -43,7 +43,7 @@ type User {
     dateJoined: DateTime!
 
     """
-    The date of the user's last login.
+    The date of the user's last login, only given to the user themselves.
     """
     lastLogin: DateTime
 

@@ -1,5 +1,7 @@
+import uuid
 from unittest.mock import patch
 
+from django.core.signing import Signer
 from django.urls import reverse
 
 from hexa.core.test import TestCase
@@ -55,7 +57,7 @@ class CredentialsTestCase(BaseCredentialsTestCase):
                 def credentials_function(pipeline_credentials):
                     pipeline_credentials.env[
                         "TEST_PIPELINE_ID"
-                    ] = pipeline_credentials.pipeline.id
+                    ] = pipeline_credentials.dag.id
 
                 return [credentials_function]
 
@@ -85,3 +87,36 @@ class CredentialsTestCase(BaseCredentialsTestCase):
         self.assertEqual(response.status_code, 401)
         response_data = response.json()
         self.assertIn("error", response_data)
+
+    def test_credentials_rejects_other_signed_values(self):
+        """Any object signed with SECRET_KEY used to be accepted, and its user got credentials for everything they could see."""
+        for token in [
+            Signer().sign_object(
+                {
+                    "id": str(self.USER_JANE.id),
+                    "app_label": "user_management",
+                    "model": "user",
+                }
+            ),
+            # DAG tokens issued before they had their own salt
+            Signer().sign_object(
+                {
+                    "id": str(self.PIPELINE.id),
+                    "app_label": "connector_airflow",
+                    "model": "dag",
+                }
+            ),
+        ]:
+            with self.subTest(token=token):
+                response = self.client.post(
+                    reverse("pipelines:credentials"),
+                    HTTP_AUTHORIZATION=f"Bearer {token}",
+                )
+                self.assertEqual(response.status_code, 401)
+
+    def test_credentials_unknown_dag(self):
+        token = Signer(salt=DAG.TOKEN_SALT).sign(str(uuid.uuid4()))
+        response = self.client.post(
+            reverse("pipelines:credentials"), HTTP_AUTHORIZATION=f"Bearer {token}"
+        )
+        self.assertEqual(response.status_code, 404)

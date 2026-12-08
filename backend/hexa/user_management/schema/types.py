@@ -201,6 +201,12 @@ def resolve_avatar(obj: User, *_):
     return {"initials": obj.initials, "color": hash_color(obj.email)}
 
 
+@user_object.field("lastLogin")
+def resolve_last_login(obj: User, info, **kwargs):
+    request: HttpRequest = info.context["request"]
+    return obj.last_login if request.user == obj else None
+
+
 organization_object = ObjectType("Organization")
 
 

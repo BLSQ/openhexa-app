@@ -3404,8 +3404,6 @@ export type Mutation = {
   logout: LogoutResult;
   /** Pin or unpin a dataset for a workspace. */
   pinDataset: PinDatasetResult;
-  /** Retrieves a token for a pipeline. */
-  pipelineToken: PipelineTokenResult;
   prepareAccessmodFileDownload: PrepareAccessmodFileDownloadResult;
   prepareAccessmodFileUpload: PrepareAccessmodFileUploadResult;
   prepareAccessmodFilesetVisualizationDownload: PrepareAccessmodFilesetVisualizationDownloadResult;
@@ -3888,11 +3886,6 @@ export type MutationLoginArgs = {
 
 export type MutationPinDatasetArgs = {
   input: PinDatasetInput;
-};
-
-
-export type MutationPipelineTokenArgs = {
-  input: PipelineTokenInput;
 };
 
 
@@ -4901,20 +4894,6 @@ export type PipelineTemplateVersionPermissions = {
   __typename?: 'PipelineTemplateVersionPermissions';
   delete: Scalars['Boolean']['output'];
   update: Scalars['Boolean']['output'];
-};
-
-/** Represents the input for retrieving a pipeline token. */
-export type PipelineTokenInput = {
-  pipelineCode: Scalars['String']['input'];
-  workspaceSlug: Scalars['String']['input'];
-};
-
-/** Represents the result of retrieving a pipeline token. */
-export type PipelineTokenResult = {
-  __typename?: 'PipelineTokenResult';
-  errors: Array<PipelineError>;
-  success: Scalars['Boolean']['output'];
-  token?: Maybe<Scalars['String']['output']>;
 };
 
 /**
@@ -7158,7 +7137,7 @@ export type User = {
   id: Scalars['UUID']['output'];
   /** The language preference of the user. */
   language: Scalars['String']['output'];
-  /** The date of the user's last login. */
+  /** The date of the user's last login, only given to the user themselves. */
   lastLogin?: Maybe<Scalars['DateTime']['output']>;
   /** The last name of the user. */
   lastName?: Maybe<Scalars['String']['output']>;
