@@ -1,4 +1,5 @@
 import os
+import tempfile
 
 import boto3
 import rasterio
@@ -28,7 +29,7 @@ class MockJob:
         self.args = args
 
 
-@override_settings(**get_s3_mocked_env())
+@override_settings(**get_s3_mocked_env(), ACCESSMOD_BUCKET_NAME="s3://test-bucket")
 class AccessmodDataWorkerTest(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -86,7 +87,7 @@ class AccessmodDataWorkerTest(TestCase):
         )
         cls.dem_file = File.objects.create(
             mime_type="image/geotiff",
-            uri="s3://test-bucket/analysis/dem.tif",
+            uri=f"s3://test-bucket/{cls.PROJECT.id}/dem.tif",
             fileset=cls.dem_fs,
         )
         cls.facilities_fs = Fileset.objects.create(
@@ -98,7 +99,7 @@ class AccessmodDataWorkerTest(TestCase):
         )
         cls.facilities_file = File.objects.create(
             mime_type="application/geopackage+sqlite3",
-            uri="s3://test-bucket/analysis/clinics.gpkg",
+            uri=f"s3://test-bucket/{cls.PROJECT.id}/clinics.gpkg",
             fileset=cls.facilities_fs,
         )
         cls.water_fs = Fileset.objects.create(
@@ -110,7 +111,7 @@ class AccessmodDataWorkerTest(TestCase):
         )
         cls.water_file = File.objects.create(
             mime_type="application/geopackage+sqlite3",
-            uri="s3://test-bucket/analysis/water.gpkg",
+            uri=f"s3://test-bucket/{cls.PROJECT.id}/water.gpkg",
             fileset=cls.water_fs,
         )
         cls.transport_fs = Fileset.objects.create(
@@ -122,7 +123,7 @@ class AccessmodDataWorkerTest(TestCase):
         )
         cls.transport_file = File.objects.create(
             mime_type="application/geopackage+sqlite3",
-            uri="s3://test-bucket/analysis/transport.gpkg",
+            uri=f"s3://test-bucket/{cls.PROJECT.id}/transport.gpkg",
             fileset=cls.transport_fs,
         )
         cls.landcover_fs = Fileset.objects.create(
@@ -134,7 +135,7 @@ class AccessmodDataWorkerTest(TestCase):
         )
         cls.landcover_file = File.objects.create(
             mime_type="image/geotiff",
-            uri="s3://test-bucket/analysis/landcover.tif",
+            uri=f"s3://test-bucket/{cls.PROJECT.id}/landcover.tif",
             fileset=cls.landcover_fs,
         )
         cls.stack_fs = Fileset.objects.create(
@@ -146,7 +147,7 @@ class AccessmodDataWorkerTest(TestCase):
         )
         cls.stack_file = File.objects.create(
             mime_type="image/geotiff",
-            uri="s3://test-bucket/analysis/stack.tif",
+            uri=f"s3://test-bucket/{cls.PROJECT.id}/stack.tif",
             fileset=cls.stack_fs,
         )
         cls.travel_times_fs = Fileset.objects.create(
@@ -158,7 +159,7 @@ class AccessmodDataWorkerTest(TestCase):
         )
         cls.travel_times_file = File.objects.create(
             mime_type="image/geotiff",
-            uri="s3://test-bucket/analysis/travel_times.tif",
+            uri=f"s3://test-bucket/{cls.PROJECT.id}/travel_times.tif",
             fileset=cls.travel_times_fs,
         )
         cls.population_fs = Fileset.objects.create(
@@ -170,7 +171,7 @@ class AccessmodDataWorkerTest(TestCase):
         )
         cls.population_file = File.objects.create(
             mime_type="image/geotiff",
-            uri="s3://test-bucket/analysis/population.tif",
+            uri=f"s3://test-bucket/{cls.PROJECT.id}/population.tif",
             fileset=cls.population_fs,
         )
 
@@ -192,7 +193,7 @@ class AccessmodDataWorkerTest(TestCase):
         s3_client = boto3.client("s3", region_name="us-east-1")
         s3_client.create_bucket(Bucket="test-bucket")
         s3_client.put_object(
-            Bucket="test-bucket", Key="analysis/dem.tif", Body=dem_data
+            Bucket="test-bucket", Key=f"{self.PROJECT.id}/dem.tif", Body=dem_data
         )
 
         validate_fileset_job(None, MockJob(args={"fileset_id": str(self.dem_fs.id)}))
@@ -210,7 +211,8 @@ class AccessmodDataWorkerTest(TestCase):
             },
         )
         self.assertEqual(
-            self.dem_fs.visualization_uri, "s3://test-bucket/analysis/dem.cog.tif"
+            self.dem_fs.visualization_uri,
+            f"s3://test-bucket/{self.PROJECT.id}/dem.cog.tif",
         )
         self.assertEqual(self.dem_fs.status, FilesetStatus.VALID)
 
@@ -221,7 +223,7 @@ class AccessmodDataWorkerTest(TestCase):
         s3_client = boto3.client("s3", region_name="us-east-1")
         s3_client.create_bucket(Bucket="test-bucket")
         s3_client.put_object(
-            Bucket="test-bucket", Key="analysis/dem.tif", Body=dem_data
+            Bucket="test-bucket", Key=f"{self.PROJECT.id}/dem.tif", Body=dem_data
         )
 
         validate_fileset_job(None, MockJob(args={"fileset_id": str(self.dem_fs.id)}))
@@ -239,7 +241,9 @@ class AccessmodDataWorkerTest(TestCase):
         s3_client = boto3.client("s3", region_name="us-east-1")
         s3_client.create_bucket(Bucket="test-bucket")
         s3_client.put_object(
-            Bucket="test-bucket", Key="analysis/clinics.gpkg", Body=facilities_data
+            Bucket="test-bucket",
+            Key=f"{self.PROJECT.id}/clinics.gpkg",
+            Body=facilities_data,
         )
 
         validate_fileset_job(
@@ -249,7 +253,7 @@ class AccessmodDataWorkerTest(TestCase):
         self.assertEqual(self.facilities_fs.metadata, {"length": 3})
         self.assertEqual(
             self.facilities_fs.visualization_uri,
-            "s3://test-bucket/analysis/clinics_viz.geojson",
+            f"s3://test-bucket/{self.PROJECT.id}/clinics_viz.geojson",
         )
         self.assertEqual(self.facilities_fs.status, FilesetStatus.VALID)
 
@@ -260,14 +264,14 @@ class AccessmodDataWorkerTest(TestCase):
         s3_client = boto3.client("s3", region_name="us-east-1")
         s3_client.create_bucket(Bucket="test-bucket")
         s3_client.put_object(
-            Bucket="test-bucket", Key="analysis/water.gpkg", Body=water_data
+            Bucket="test-bucket", Key=f"{self.PROJECT.id}/water.gpkg", Body=water_data
         )
 
         validate_fileset_job(None, MockJob(args={"fileset_id": str(self.water_fs.id)}))
         self.water_fs.refresh_from_db()
         self.assertEqual(
             self.water_fs.visualization_uri,
-            "s3://test-bucket/analysis/water_viz.geojson",
+            f"s3://test-bucket/{self.PROJECT.id}/water_viz.geojson",
         )
         self.assertEqual(self.water_fs.metadata, {"length": 3})
         self.assertEqual(self.water_fs.status, FilesetStatus.VALID)
@@ -279,7 +283,9 @@ class AccessmodDataWorkerTest(TestCase):
         s3_client = boto3.client("s3", region_name="us-east-1")
         s3_client.create_bucket(Bucket="test-bucket")
         s3_client.put_object(
-            Bucket="test-bucket", Key="analysis/transport.gpkg", Body=transport_data
+            Bucket="test-bucket",
+            Key=f"{self.PROJECT.id}/transport.gpkg",
+            Body=transport_data,
         )
 
         validate_fileset_job(
@@ -301,7 +307,7 @@ class AccessmodDataWorkerTest(TestCase):
         )
         self.assertEqual(
             self.transport_fs.visualization_uri,
-            "s3://test-bucket/analysis/transport_viz.geojson",
+            f"s3://test-bucket/{self.PROJECT.id}/transport_viz.geojson",
         )
         self.assertEqual(self.transport_fs.status, FilesetStatus.VALID)
 
@@ -312,7 +318,9 @@ class AccessmodDataWorkerTest(TestCase):
         s3_client = boto3.client("s3", region_name="us-east-1")
         s3_client.create_bucket(Bucket="test-bucket")
         s3_client.put_object(
-            Bucket="test-bucket", Key="analysis/landcover.tif", Body=landcover_data
+            Bucket="test-bucket",
+            Key=f"{self.PROJECT.id}/landcover.tif",
+            Body=landcover_data,
         )
 
         validate_fileset_job(
@@ -328,7 +336,7 @@ class AccessmodDataWorkerTest(TestCase):
         )
         self.assertEqual(
             self.landcover_fs.visualization_uri,
-            "s3://test-bucket/analysis/landcover.cog.tif",
+            f"s3://test-bucket/{self.PROJECT.id}/landcover.cog.tif",
         )
         self.assertEqual(self.landcover_fs.status, FilesetStatus.VALID)
 
@@ -339,7 +347,7 @@ class AccessmodDataWorkerTest(TestCase):
         s3_client = boto3.client("s3", region_name="us-east-1")
         s3_client.create_bucket(Bucket="test-bucket")
         s3_client.put_object(
-            Bucket="test-bucket", Key="analysis/stack.tif", Body=stack_data
+            Bucket="test-bucket", Key=f"{self.PROJECT.id}/stack.tif", Body=stack_data
         )
 
         validate_fileset_job(None, MockJob(args={"fileset_id": str(self.stack_fs.id)}))
@@ -353,7 +361,7 @@ class AccessmodDataWorkerTest(TestCase):
         )
         self.assertEqual(
             self.stack_fs.visualization_uri,
-            "s3://test-bucket/analysis/stack.cog.tif",
+            f"s3://test-bucket/{self.PROJECT.id}/stack.cog.tif",
         )
         self.assertEqual(self.stack_fs.status, FilesetStatus.VALID)
 
@@ -365,7 +373,7 @@ class AccessmodDataWorkerTest(TestCase):
         s3_client.create_bucket(Bucket="test-bucket")
         s3_client.put_object(
             Bucket="test-bucket",
-            Key="analysis/travel_times.tif",
+            Key=f"{self.PROJECT.id}/travel_times.tif",
             Body=travel_times_data,
         )
 
@@ -387,7 +395,7 @@ class AccessmodDataWorkerTest(TestCase):
         )
         self.assertEqual(
             self.travel_times_fs.visualization_uri,
-            "s3://test-bucket/analysis/travel_times.cog.tif",
+            f"s3://test-bucket/{self.PROJECT.id}/travel_times.cog.tif",
         )
         self.assertEqual(self.travel_times_fs.status, FilesetStatus.VALID)
 
@@ -399,7 +407,7 @@ class AccessmodDataWorkerTest(TestCase):
         s3_client.create_bucket(Bucket="test-bucket")
         s3_client.put_object(
             Bucket="test-bucket",
-            Key="analysis/population.tif",
+            Key=f"{self.PROJECT.id}/population.tif",
             Body=population_data,
         )
 
@@ -421,12 +429,60 @@ class AccessmodDataWorkerTest(TestCase):
         )
         self.assertEqual(
             self.population_fs.visualization_uri,
-            "s3://test-bucket/analysis/population.cog.tif",
+            f"s3://test-bucket/{self.PROJECT.id}/population.cog.tif",
         )
         self.assertEqual(self.population_fs.status, FilesetStatus.VALID)
 
+    @mock_aws
+    def test_validate_rejects_formats_referencing_other_files(self):
+        """A VRT uploaded as a .tif once made the worker copy local files into the fileset metadata (HEXA-1982)."""
+        s3_client = boto3.client("s3", region_name="us-east-1")
+        s3_client.create_bucket(Bucket="test-bucket")
+        with tempfile.NamedTemporaryFile(suffix=".csv") as secret:
+            secret.write(b"name,value\nSECRET_KEY,leaked\n")
+            secret.flush()
+            uploads = [
+                (
+                    self.population_fs,
+                    "population.tif",
+                    f'<VRTDataset rasterXSize="1" rasterYSize="1"><VRTRasterBand dataType="Int64" band="1" '
+                    f'subClass="VRTRawRasterBand"><SourceFilename>{secret.name}</SourceFilename></VRTRasterBand>'
+                    f"</VRTDataset>",
+                ),
+                (
+                    self.transport_fs,
+                    "transport.gpkg",
+                    f'<OGRVRTDataSource><OGRVRTLayer name="{os.path.basename(secret.name)[:-4]}">'
+                    f"<SrcDataSource>{secret.name}</SrcDataSource></OGRVRTLayer></OGRVRTDataSource>",
+                ),
+            ]
+            for fileset, name, body in uploads:
+                with self.subTest(role=fileset.role.code):
+                    s3_client.put_object(
+                        Bucket="test-bucket", Key=f"{self.PROJECT.id}/{name}", Body=body
+                    )
+                    validate_fileset_job(
+                        None, MockJob(args={"fileset_id": str(fileset.id)})
+                    )
+                    fileset.refresh_from_db()
+                    self.assertEqual(fileset.status, FilesetStatus.INVALID)
+                    self.assertEqual(
+                        fileset.metadata,
+                        {"validation_error": "unsupported file format"},
+                    )
 
-@override_settings(**get_s3_mocked_env())
+    @mock_aws
+    def test_validate_rejects_file_outside_project_folder(self):
+        self.dem_file.uri = "s3://other-bucket/analysis/dem.tif"
+        self.dem_file.save()
+
+        validate_fileset_job(None, MockJob(args={"fileset_id": str(self.dem_fs.id)}))
+        self.dem_fs.refresh_from_db()
+        self.assertEqual(self.dem_fs.status, FilesetStatus.INVALID)
+        self.assertEqual(self.dem_fs.metadata, {"validation_error": "wrong uri"})
+
+
+@override_settings(**get_s3_mocked_env(), ACCESSMOD_BUCKET_NAME="s3://test-bucket")
 class AccessmodAnalysisUpdateTest(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -486,7 +542,7 @@ class AccessmodAnalysisUpdateTest(TestCase):
         )
         cls.landcover_file = File.objects.create(
             mime_type="image/geotiff",
-            uri="s3://test-bucket/analysis/landcover.tif",
+            uri=f"s3://test-bucket/{cls.PROJECT.id}/landcover.tif",
             fileset=cls.landcover_fs,
         )
 
@@ -512,7 +568,9 @@ class AccessmodAnalysisUpdateTest(TestCase):
         s3_client = boto3.client("s3", region_name="us-east-1")
         s3_client.create_bucket(Bucket="test-bucket")
         s3_client.put_object(
-            Bucket="test-bucket", Key="analysis/landcover.tif", Body=landcover_data
+            Bucket="test-bucket",
+            Key=f"{self.PROJECT.id}/landcover.tif",
+            Body=landcover_data,
         )
         validate_fileset_job(
             None, MockJob(args={"fileset_id": str(self.landcover_fs.id)})

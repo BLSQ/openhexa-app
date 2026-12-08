@@ -785,6 +785,7 @@ export type CreateAccessmodAccessibilityAnalysisResult = {
 };
 
 export enum CreateAccessmodFileError {
+  InvalidUri = 'INVALID_URI',
   UriDuplicate = 'URI_DUPLICATE'
 }
 
@@ -803,7 +804,8 @@ export type CreateAccessmodFileResult = {
 
 export enum CreateAccessmodFilesetError {
   NameDuplicate = 'NAME_DUPLICATE',
-  PermissionDenied = 'PERMISSION_DENIED'
+  PermissionDenied = 'PERMISSION_DENIED',
+  TooManyFilesets = 'TOO_MANY_FILESETS'
 }
 
 export type CreateAccessmodFilesetInput = {

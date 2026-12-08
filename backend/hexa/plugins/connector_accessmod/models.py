@@ -5,6 +5,7 @@ import enum
 import json
 import typing
 import uuid
+from datetime import timedelta
 
 from django.conf import settings
 from django.contrib.auth.forms import PasswordResetForm
@@ -13,6 +14,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import models, transaction
 from django.db.models import EmailField, Q
 from django.http import HttpRequest
+from django.utils import timezone
 from django.utils.crypto import get_random_string
 from django.utils.translation import gettext_lazy as _
 from django_countries.fields import Country, CountryField
@@ -23,6 +25,7 @@ from hexa.catalog.models import Entry
 from hexa.core import mimetypes
 from hexa.core.models import Base
 from hexa.core.models.base import BaseQuerySet
+from hexa.plugins.connector_accessmod.storage import get_object_key
 from hexa.plugins.connector_airflow import models as airflow_models
 from hexa.plugins.connector_s3.models import Bucket as S3Bucket
 from hexa.user_management.models import (
@@ -289,6 +292,14 @@ class FilesetQuerySet(BaseQuerySet):
         return self.filter(project__in=Project.objects.filter_for_user(user)).distinct()
 
 
+# Each upload is validated in a new fileset: this caps how fast a user can make the worker open files
+MAX_FILESETS_PER_HOUR = 100
+
+
+class TooManyFilesets(Exception):
+    pass
+
+
 class FilesetManager(models.Manager):
     def create_if_has_perm(
         self,
@@ -300,6 +311,13 @@ class FilesetManager(models.Manager):
     ):
         if not principal.has_perm("connector_accessmod.create_fileset", project):
             raise PermissionDenied
+        if (
+            self.filter(
+                author=principal, created_at__gte=timezone.now() - timedelta(hours=1)
+            ).count()
+            >= MAX_FILESETS_PER_HOUR
+        ):
+            raise TooManyFilesets
 
         mode = (
             FilesetMode.AUTOMATIC_ACQUISITION
@@ -446,6 +464,8 @@ class FileManager(models.Manager):
     ):
         if not principal.has_perm("connector_accessmod.create_file", fileset):
             raise PermissionDenied
+        # The worker downloads this URI and writes next to it: it must stay in the project's folder
+        get_object_key(uri, fileset.project)
 
         return self.create(fileset=fileset, uri=uri, mime_type=mime_type)
 

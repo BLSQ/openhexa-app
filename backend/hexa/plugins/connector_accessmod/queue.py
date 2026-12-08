@@ -1,5 +1,6 @@
 import math
 import os
+import posixpath
 from logging import getLogger
 
 # Try to load datasciences dependencies
@@ -16,6 +17,8 @@ try:
     from rio_cogeo.cogeo import cog_translate
     from rio_cogeo.profiles import cog_profiles
 
+    from .readers import UnsupportedFormat, open_raster, read_vector
+
     missing_dependencies = False
 except ImportError:
     missing_dependencies = True
@@ -24,7 +27,6 @@ from django.db import models
 from dpq.queue import AtMostOnceQueue
 
 import hexa.plugins.connector_s3.api as s3_api
-from hexa.plugins.connector_s3.models import Bucket as S3Bucket
 
 from .models import (
     Analysis,
@@ -35,46 +37,12 @@ from .models import (
     FilesetStatus,
     ValidateFilesetJob,
 )
+from .storage import InvalidFileUri, get_bucket, get_object_key, get_uri
 
 logger = getLogger(__name__)
 
 
-def get_bucket_name(uri: str) -> str:
-    # extract bucketname, assume a s3://path/file URI
-    bucket_name, *key_parts = uri.split("://")[1].split("/")
-    return bucket_name
-
-
-def get_object_key(uri: str) -> str:
-    # extract object key, assume a s3://path/file URI
-    bucket_name, *key_parts = uri.split("://")[1].split("/")
-    return "/".join(key_parts)
-
-
-def get_base_dir(uri: str) -> str:
-    # extract what could be the base dirname of a filename
-    if "/" in uri:
-        uri = "/".join(uri.split("/")[:-1])
-    return uri.rstrip("/")
-
-
-def get_main_filename(uri: str) -> str:
-    # extract what could be the main part of a filename
-    # split by '/' and keep the last part
-    # split by '.' and drop what could be the extension
-    if "/" in uri:
-        filename = uri.split("/")[-1]
-    else:
-        filename = uri
-    if "." in filename:
-        filename = ".".join(filename.split(".")[:-1])
-    return filename
-
-
-def validate_geopkg(fileset: Fileset, filename: str):
-    # open the content
-    gdf = gpd.read_file(filename)
-
+def validate_geopkg(fileset: Fileset, gdf: gpd.GeoDataFrame):
     # validate CRS
     if gdf.crs.to_epsg() != fileset.project.crs:
         fileset.set_invalid("wrong CRS")
@@ -106,10 +74,7 @@ def validate_geopkg(fileset: Fileset, filename: str):
     return gdf
 
 
-def validate_raster(fileset: Fileset, filename: str):
-    # open content
-    raster = rasterio.open(filename)
-
+def validate_raster(fileset: Fileset, raster):
     # validate CRS -> must be the same
     # NOTE: we should validate that CRS is in (m) in project
     if fileset.role.code != FilesetRoleCode.POPULATION:
@@ -271,14 +236,13 @@ def validate_stack(fileset: Fileset, stack):
     fileset.save()
 
 
-def generate_geojson(fileset: Fileset, filename: str, **options):
+def generate_geojson(fileset: Fileset, gdf: gpd.GeoDataFrame, **options):
     # Generate a GeoJSON copy from a fileset. change CRS if needed
     # used by frontend
 
     # maybe we need to copy the file? somehow it seems to lock the GPKG
     # target crs is epsg:4326 in dataviz
     viz_crs = pyproj.CRS.from_epsg(4326)
-    gdf = gpd.read_file(filename)
 
     # set default crs
     if not gdf.crs:
@@ -294,31 +258,11 @@ def generate_geojson(fileset: Fileset, filename: str, **options):
     # usually input are in gpkg
     json_filename = f"/tmp/current_work_file_{os.getpid()}.geojson"
     gdf.to_file(json_filename, driver="GeoJSON")
-
-    # upload to target!
-    src_filename = fileset.file_set.first().uri
-    dst_path = (
-        get_object_key(get_base_dir(src_filename))
-        + "/"
-        + get_main_filename(src_filename)
-        + "_viz.geojson"
-    )
-
-    uri_protocol = src_filename.split("://")[0]
-    if uri_protocol == "s3":
-        Bucket = S3Bucket
-        upload_file = s3_api.upload_file
-
-    bucket = Bucket.objects.get(name=get_bucket_name(src_filename))
-    upload_file(bucket=bucket, object_key=dst_path, src_path=json_filename)
-    fileset.refresh_from_db()
-    fileset.visualization_uri = f"{uri_protocol}://{bucket.name}/{dst_path}"
-    fileset.save()
+    upload_visualization(fileset, json_filename, "_viz.geojson")
 
 
-def generate_cog_raster(fileset: Fileset, filename: str, **options):
-    # 1) Open file & reproject to epsg 4326 in memory
-    src = rasterio.open(filename)
+def generate_cog_raster(fileset: Fileset, src, **options):
+    # 1) Reproject to epsg 4326 in memory
     src_crs = src.crs
     crs = rasterio.crs.CRS({"init": "epsg:4326"})
     transform, width, height = calculate_default_transform(
@@ -368,24 +312,16 @@ def generate_cog_raster(fileset: Fileset, filename: str, **options):
             **options,
         )
 
-    # 3) Lookup where to save the new COG file
-    # Not doing any check, they where already done in validate_data_and_download()
-    src_filename = fileset.file_set.first().uri
-    dst_path = (
-        get_object_key(get_base_dir(src_filename))
-        + "/"
-        + get_main_filename(src_filename)
-        + ".cog.tif"
-    )
-    uri_protocol = src_filename.split("://")[0]
-    if uri_protocol == "s3":
-        Bucket = S3Bucket
-        upload_file = s3_api.upload_file
+    upload_visualization(fileset, cog_filename, ".cog.tif")
 
-    bucket = Bucket.objects.get(name=get_bucket_name(src_filename))
-    upload_file(bucket=bucket, object_key=dst_path, src_path=cog_filename)
+
+def upload_visualization(fileset: Fileset, src_path: str, suffix: str):
+    """Upload ``src_path`` next to the fileset's file, named after it with ``suffix``, as the fileset's visualization."""
+    key = get_object_key(fileset.primary_uri, fileset.project)
+    dst_key = posixpath.splitext(key)[0] + suffix
+    s3_api.upload_file(bucket=get_bucket(), object_key=dst_key, src_path=src_path)
     fileset.refresh_from_db()
-    fileset.visualization_uri = f"{uri_protocol}://{bucket.name}/{dst_path}"
+    fileset.visualization_uri = get_uri(dst_key)
     fileset.save()
 
 
@@ -396,27 +332,17 @@ def validate_data_and_download(fileset: Fileset) -> str:
         # shapefile, multiple file content -> invalid (FIXME)
         fileset.set_invalid("wrong number of file")
         return None
-    file = fileset.file_set.first()
-
-    uri_protocol = file.uri.split("://")[0]
-    if uri_protocol == "s3":
-        Bucket = S3Bucket
-        download_file = s3_api.download_file
-    else:
-        fileset.set_invalid("wrong uri")
-        return None
-
     try:
-        bucket = Bucket.objects.get(name=get_bucket_name(file.uri))
-    except Bucket.DoesNotExist:
-        fileset.set_invalid("bucket not found")
+        object_key = get_object_key(fileset.primary_uri, fileset.project)
+    except InvalidFileUri:
+        fileset.set_invalid("wrong uri")
         return None
 
     # reuse one file per process so /tmp does not fill up; the pid keeps
     # concurrent workers (e.g. parallel test processes) from clobbering each other
     local_name = f"/tmp/current_work_file_{os.getpid()}"
 
-    download_file(bucket=bucket, object_key=get_object_key(file.uri), target=local_name)
+    s3_api.download_file(bucket=get_bucket(), object_key=object_key, target=local_name)
 
     # is there data inside?
     if os.stat(local_name).st_size == 0:
@@ -438,16 +364,20 @@ def process_fileset(fileset: Fileset):
         return
 
     # raster, vector validation
-    if fileset.role.format == FilesetFormat.VECTOR:
-        content = validate_geopkg(fileset, filename)
+    try:
+        if fileset.role.format == FilesetFormat.VECTOR:
+            content = validate_geopkg(fileset, read_vector(filename))
 
-    elif fileset.role.format == FilesetFormat.RASTER:
-        content = validate_raster(fileset, filename)
+        elif fileset.role.format == FilesetFormat.RASTER:
+            content = validate_raster(fileset, open_raster(filename))
 
-    else:
-        # tabular or other, so no validation rule for now -> return
-        fileset.status = FilesetStatus.VALID
-        fileset.save()
+        else:
+            # tabular or other, so no validation rule for now -> return
+            fileset.status = FilesetStatus.VALID
+            fileset.save()
+            return
+    except UnsupportedFormat:
+        fileset.set_invalid("unsupported file format")
         return
 
     if content is None:
@@ -488,10 +418,10 @@ def process_fileset(fileset: Fileset):
 
     # generate viz stuff
     if fileset.role.format == FilesetFormat.VECTOR:
-        generate_geojson(fileset, filename)
+        generate_geojson(fileset, content)
 
     if fileset.role.format == FilesetFormat.RASTER:
-        generate_cog_raster(fileset, filename)
+        generate_cog_raster(fileset, content)
 
 
 def get_all_fileset_fields():
