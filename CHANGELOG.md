@@ -1,5 +1,21 @@
 # Changelog
 
+## [5.25.0](https://github.com/BLSQ/openhexa-app/compare/5.24.2...5.25.0) (2026-12-08)
+
+
+### Features
+
+* **accessmod:** extra security and limits for accessmod readers (HEXA-1982) ([#2344](https://github.com/BLSQ/openhexa-app/issues/2344)) ([4f0c9da](https://github.com/BLSQ/openhexa-app/commit/4f0c9da24a817b245838e0e3ead70d14848041e8))
+* add filters and search to several Django admin pages ([#2247](https://github.com/BLSQ/openhexa-app/issues/2247)) ([84ad1c7](https://github.com/BLSQ/openhexa-app/commit/84ad1c7f275f46a1f2b2e9fa4ed9e2825a326801))
+* **dataset:** public link to datasets (HEXA-1791) ([#2282](https://github.com/BLSQ/openhexa-app/issues/2282)) ([cbac8bc](https://github.com/BLSQ/openhexa-app/commit/cbac8bccd86a12acde44adfa05c68eae7e22367a))
+* duplicate workspaces (HEXA-1705) ([#2252](https://github.com/BLSQ/openhexa-app/issues/2252)) ([dd9d9c3](https://github.com/BLSQ/openhexa-app/commit/dd9d9c31a7381d19da7137b3bf2a3a6412497d3d))
+* rotate workspace database passwords and support ENCRYPTION_KEY rotation (HEXA-1983) ([#2343](https://github.com/BLSQ/openhexa-app/issues/2343)) ([b3e5425](https://github.com/BLSQ/openhexa-app/commit/b3e54252108f20a84289ed7fc9ff1e167762f1f8))
+
+
+### Bug Fixes
+
+* **templates:** check workspace access on objects reached through a template ([#2342](https://github.com/BLSQ/openhexa-app/issues/2342)) ([e8e1c5f](https://github.com/BLSQ/openhexa-app/commit/e8e1c5f438de9d8fb26c1f94678fa59cf2d677d3))
+
 ## [5.24.2](https://github.com/BLSQ/openhexa-app/compare/5.24.1...5.24.2) (2026-12-03)
 
 
