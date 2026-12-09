@@ -3,6 +3,7 @@ from django.views.decorators.http import require_POST
 
 from hexa.app import get_hexa_app_configs
 from hexa.notebooks.credentials import NotebooksCredentials
+from hexa.security_events.decorators import audit_credentials
 
 
 @require_POST
@@ -56,6 +57,7 @@ def default_credentials(request: HttpRequest) -> HttpResponse:
 
 
 @require_POST
+@audit_credentials()
 def credentials(request: HttpRequest) -> HttpResponse:
     """This view is deprecated but is still used by Airflow when running Notebooks using Papermill.
     See https://github.com/BLSQ/openhexa-dags/blob/6fc0f54f95c4f3a6b89b3fff37c91cbeb7c6be1c/dags/papermill.py#L83

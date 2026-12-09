@@ -14,6 +14,7 @@ from django.test.utils import CaptureQueriesContext
 
 from hexa.core.test import GraphQLTestCase
 from hexa.databases.utils import TableNotFound
+from hexa.security_events.models import SecurityEvent, SecurityEventType
 from hexa.user_management.models import (
     AiSettings,
     Feature,
@@ -1577,6 +1578,18 @@ class WorkspaceTest(GraphQLTestCase):
         }
     }
     """
+
+    def test_generate_workspace_token_is_recorded(self):
+        self.client.force_login(self.USER_JULIA)
+        self.run_query(
+            self.GENERATE_TOKEN_MUTATION, {"input": {"slug": self.WORKSPACE_2.slug}}
+        )
+
+        event = SecurityEvent.objects.get(type=SecurityEventType.WORKSPACE_TOKEN_ISSUED)
+        self.assertEqual(
+            (event.actor_id, event.workspace_id, event.details["token_type"]),
+            (self.USER_JULIA.id, self.WORKSPACE_2.id, "membership"),
+        )
 
     def test_generate_workspace_token_org_admin_without_membership(self):
         self.assertFalse(

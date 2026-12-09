@@ -8,6 +8,7 @@ from django_otp import DEVICE_ID_SESSION_KEY
 from hexa.core.test import TestCase
 from hexa.databases.api import get_db_server_credentials
 from hexa.pipelines.models import Pipeline, PipelineRunState, PipelineRunTrigger
+from hexa.security_events.models import SecurityEvent, SecurityEventType
 from hexa.user_management.models import (
     Organization,
     OrganizationMembership,
@@ -211,6 +212,43 @@ class ViewsTest(TestCase):
                 "HTTP_Authorization": f"Bearer {Signer().sign_object(run.access_token)}"
             },
         )
+
+    def test_credentials_fetched_by_a_session_are_recorded(self):
+        self.client.force_login(self.USER_JULIA)
+        self.client.post(
+            reverse("workspaces:credentials"),
+            data={"workspace": self.WORKSPACE.slug},
+        )
+
+        event = SecurityEvent.objects.get(type=SecurityEventType.CREDENTIALS_FETCHED)
+        self.assertEqual(
+            (event.actor_id, event.details["workspace_slug"]),
+            (self.USER_JULIA.id, self.WORKSPACE.slug),
+        )
+
+    def test_credentials_fetched_by_a_running_pipeline_are_not_recorded(self):
+        run = self.PIPELINE.run(
+            self.USER_JULIA, self.PIPELINE.last_version, PipelineRunTrigger.MANUAL, {}
+        )
+        run.state = PipelineRunState.RUNNING
+        run.save()
+
+        self.assertEqual(self.request_pipeline_credentials(run).status_code, 200)
+        self.assertFalse(
+            SecurityEvent.objects.filter(type__startswith="CREDENTIALS_").exists()
+        )
+
+    def test_credentials_refused_to_a_finished_pipeline_are_recorded(self):
+        run = self.PIPELINE.run(
+            self.USER_JULIA, self.PIPELINE.last_version, PipelineRunTrigger.MANUAL, {}
+        )
+        run.state = PipelineRunState.SUCCESS
+        run.save()
+
+        self.request_pipeline_credentials(run)
+
+        event = SecurityEvent.objects.get(type=SecurityEventType.CREDENTIALS_REFUSED)
+        self.assertEqual(event.details["status"], 404)
 
     def test_pipeline_credentials_only_for_running_runs(self):
         """A run token must stop granting workspace secrets once the run is over."""

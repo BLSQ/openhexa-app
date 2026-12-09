@@ -5,6 +5,8 @@ from logging import getLogger
 from ariadne.types import Extension, Resolver
 from graphql import GraphQLResolveInfo
 
+from hexa.security_events.api import record
+from hexa.security_events.models import SecurityEventType
 from hexa.workspaces.models import TokenScopeVerdict, WorkspaceTokenUsage
 
 from .attribution import INDIRECT_OWNERS, resolve_indirect_owners, tracking_plan
@@ -97,7 +99,7 @@ class WorkspaceScopeAudit(Extension):
             self.token.workspace, self.models_by_workspace, self.dataset_ids
         )
 
-        WorkspaceTokenUsage.objects.create(
+        usage = WorkspaceTokenUsage.objects.create(
             token_fingerprint=self.token.fingerprint,
             token_type=self.token.TYPE,
             user=self.token.user,
@@ -110,14 +112,11 @@ class WorkspaceScopeAudit(Extension):
         )
 
         if verdict == TokenScopeVerdict.OUT_OF_SCOPE:
-            # Kept below Sentry's ERROR threshold on purpose: this is expected traffic,
-            # but it's good to keep it documented
-            logger.warning(
-                "workspace token used outside its workspace",
-                extra={
-                    "token_fingerprint": self.token.fingerprint,
-                    "workspace": self.token.workspace.slug,
-                    "root_fields": list(self.root_fields),
-                    "foreign_workspaces": foreign_workspaces,
-                },
+            record(
+                SecurityEventType.TOKEN_OUT_OF_SCOPE,
+                workspace=self.token.workspace,
+                target=usage,
+                token_fingerprint=self.token.fingerprint,
+                root_fields=list(self.root_fields),
+                foreign_workspaces=foreign_workspaces,
             )

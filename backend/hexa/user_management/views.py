@@ -11,6 +11,8 @@ from django.shortcuts import redirect
 from sentry_sdk import capture_exception
 
 from hexa.analytics.api import track
+from hexa.security_events.api import record
+from hexa.security_events.models import SecurityEventType
 
 from .utils import read_login_link
 
@@ -46,12 +48,23 @@ def login_link(request: HttpRequest, token: str) -> HttpResponse:
     link = read_login_link(token)
     if link is None:
         logger.warning("Invalid login link")
+        record(SecurityEventType.LOGIN_LINK_REFUSED, reason="invalid")
         return redirect(f"{settings.NEW_FRONTEND_DOMAIN}/login")
     organization_path = f"/organizations/{link.organization_id}"
     if link.usable:
         login(request, link.user, backend="django.contrib.auth.backends.ModelBackend")
         track(request, "users.user_logged_in", user=link.user)
+        record(
+            SecurityEventType.LOGIN_LINK_USED,
+            organization_id=link.organization_id,
+        )
     elif request.user != link.user:
+        record(
+            SecurityEventType.LOGIN_LINK_REFUSED,
+            reason="expired_or_used",
+            link_user=link.user.email,
+            organization_id=link.organization_id,
+        )
         query = urlencode({"next": organization_path})
         return redirect(f"{settings.NEW_FRONTEND_DOMAIN}/login?{query}")
     return redirect(f"{settings.NEW_FRONTEND_DOMAIN}{organization_path}")

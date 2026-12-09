@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from hexa.core.test import TestCase
+from hexa.security_events.models import SecurityEvent, SecurityEventType
 from hexa.user_management.models import Organization, User
 from hexa.user_management.utils import (
     LOGIN_LINK_MAX_AGE,
@@ -101,6 +102,42 @@ class LoginLinkViewTest(TestCase):
             fetch_redirect_response=False,
         )
         self.assertEqual(self.client.session[SESSION_KEY], str(self.OWNER.id))
+
+    def test_login_link_use_is_recorded(self):
+        self.client.get(get_login_url(self.OWNER, self.ORGANIZATION))
+
+        event = SecurityEvent.objects.get()
+        self.assertEqual(
+            (event.type, event.actor_id, event.details["organization_id"]),
+            (
+                SecurityEventType.LOGIN_LINK_USED,
+                self.OWNER.id,
+                str(self.ORGANIZATION.id),
+            ),
+        )
+
+    def test_reused_login_link_is_recorded_as_refused(self):
+        url = get_login_url(self.OWNER, self.ORGANIZATION)
+        self.client.get(url)
+        self.client.logout()
+        self.client.get(url)
+
+        event = SecurityEvent.objects.get(type=SecurityEventType.LOGIN_LINK_REFUSED)
+        self.assertEqual(
+            (event.details["reason"], event.details["link_user"]),
+            ("expired_or_used", self.OWNER.email),
+        )
+
+    def test_tampered_login_link_is_recorded_as_refused(self):
+        url = get_login_url(self.OWNER, self.ORGANIZATION)
+        with self.assertLogs("hexa.user_management.views", level="WARNING"):
+            self.client.get(url.rstrip("/") + "x/")
+
+        event = SecurityEvent.objects.get()
+        self.assertEqual(
+            (event.type, event.details["reason"]),
+            (SecurityEventType.LOGIN_LINK_REFUSED, "invalid"),
+        )
 
     def _assert_redirects_to_login_then_organization(self, response):
         self.assertRedirects(
