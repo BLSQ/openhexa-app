@@ -62,7 +62,7 @@ def login_link(request: HttpRequest, token: str) -> HttpResponse:
         record(
             SecurityEventType.LOGIN_LINK_REFUSED,
             reason="expired_or_used",
-            link_user=link.user.email,
+            link_user=link.user.email if link.user else None,
             organization_id=link.organization_id,
         )
         query = urlencode({"next": organization_path})

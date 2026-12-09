@@ -7,6 +7,7 @@ stored in the database, for investigations, and written to the logs.
 """
 
 from contextvars import ContextVar
+from ipaddress import ip_address
 from logging import getLogger
 
 from django.db import models, transaction
@@ -47,7 +48,7 @@ def record(
                 workspace_slug=workspace.slug if workspace else "",
                 target_type=target._meta.label if target else "",
                 target_id=str(target.pk) if target else "",
-                ip=request.META.get("REMOTE_ADDR") if request else None,
+                ip=_ip(request),
                 user_agent=request.headers.get("User-Agent", "") if request else "",
                 details=details,
             )
@@ -79,3 +80,17 @@ def _actor(user) -> tuple:
         return None, ""
     person = user.real_user if isinstance(user, ServicePrincipal) else user
     return (person.pk if isinstance(person, User) else None), user.get_username()
+
+
+def _ip(request: HttpRequest | None) -> str | None:
+    """The client IP, or None when it is not a valid address.
+
+    REMOTE_ADDR comes from the client-controlled X-Forwarded-For header: anything the
+    `inet` column rejects would make the insert fail and the event be lost.
+    """
+    if request is None:
+        return None
+    try:
+        return str(ip_address(request.META.get("REMOTE_ADDR", "").strip()))
+    except ValueError:
+        return None
