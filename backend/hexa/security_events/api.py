@@ -9,7 +9,7 @@ stored in the database, for investigations, and written to the logs.
 from contextvars import ContextVar
 from logging import getLogger
 
-from django.db import models
+from django.db import models, transaction
 from django.http import HttpRequest
 
 from hexa.user_management.models import ServicePrincipal, User
@@ -37,18 +37,20 @@ def record(
     try:
         request = current_request.get()
         actor_id, actor = _actor(getattr(request, "user", None))
-        event = SecurityEvent.objects.create(
-            type=event_type,
-            actor_id=actor_id,
-            actor=actor,
-            workspace_id=workspace.id if workspace else None,
-            workspace_slug=workspace.slug if workspace else "",
-            target_type=target._meta.label if target else "",
-            target_id=str(target.pk) if target else "",
-            ip=request.META.get("REMOTE_ADDR") if request else None,
-            user_agent=request.headers.get("User-Agent", "") if request else "",
-            details=details,
-        )
+        # A savepoint, so a failed insert does not abort the caller's transaction.
+        with transaction.atomic():
+            event = SecurityEvent.objects.create(
+                type=event_type,
+                actor_id=actor_id,
+                actor=actor,
+                workspace_id=workspace.id if workspace else None,
+                workspace_slug=workspace.slug if workspace else "",
+                target_type=target._meta.label if target else "",
+                target_id=str(target.pk) if target else "",
+                ip=request.META.get("REMOTE_ADDR") if request else None,
+                user_agent=request.headers.get("User-Agent", "") if request else "",
+                details=details,
+            )
         logger.info(
             "security event %s",
             event_type,

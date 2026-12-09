@@ -75,3 +75,57 @@ class MembershipEventsTest(TestCase):
             [(e.workspace_id, e.details["action"]) for e in self.membership_events()],
             [(workspace_id, "added"), (workspace_id, "removed")],
         )
+
+
+class PrivilegeEventsTest(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.USER = User.objects.create_user("jane@bluesquarehub.com", "password")
+
+    def privilege_events(self):
+        return list(
+            SecurityEvent.objects.filter(
+                type=SecurityEventType.PRIVILEGES_CHANGED
+            ).order_by("created_at")
+        )
+
+    def test_privilege_changes_are_recorded(self):
+        self.USER.is_superuser = True
+        self.USER.save()
+        self.USER.first_name = "Jane"
+        self.USER.save()
+        self.USER.is_superuser = False
+        self.USER.is_staff = True
+        self.USER.save()
+
+        self.assertEqual(
+            [(e.target_id, e.details["changes"]) for e in self.privilege_events()],
+            [
+                (str(self.USER.id), {"is_superuser": [False, True]}),
+                (
+                    str(self.USER.id),
+                    {"is_superuser": [True, False], "is_staff": [False, True]},
+                ),
+            ],
+        )
+
+    def test_creating_a_superuser_is_recorded(self):
+        user = User.objects.create_superuser("root@bluesquarehub.com", "password")
+
+        self.assertEqual(
+            [e.details for e in self.privilege_events()],
+            [
+                {
+                    "user": user.email,
+                    "changes": {
+                        "is_superuser": [False, True],
+                        "is_staff": [False, True],
+                    },
+                }
+            ],
+        )
+
+    def test_a_save_limited_to_other_fields_is_not_checked(self):
+        with self.assertNumQueries(1):
+            self.USER.save(update_fields=["last_login"])
+        self.assertEqual(self.privilege_events(), [])
