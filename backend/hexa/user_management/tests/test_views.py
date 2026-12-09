@@ -128,6 +128,22 @@ class LoginLinkViewTest(TestCase):
             ("expired_or_used", self.OWNER.email),
         )
 
+    def test_link_to_inactive_account_leads_to_login(self):
+        url = get_login_url(self.OWNER, self.ORGANIZATION)
+        User.objects.filter(id=self.OWNER.id).update(is_active=False)
+
+        self._assert_redirects_to_login_then_organization(self.client.get(url))
+        event = SecurityEvent.objects.get(type=SecurityEventType.LOGIN_LINK_REFUSED)
+        self.assertIsNone(event.details["link_user"])
+
+    def test_login_link_refusal_is_recorded_despite_an_invalid_forwarded_ip(self):
+        url = get_login_url(self.OWNER, self.ORGANIZATION)
+        with self.assertLogs("hexa.user_management.views", level="WARNING"):
+            self.client.get(url.rstrip("/") + "x/", HTTP_X_FORWARDED_FOR="nope")
+
+        event = SecurityEvent.objects.get(type=SecurityEventType.LOGIN_LINK_REFUSED)
+        self.assertIsNone(event.ip)
+
     def test_tampered_login_link_is_recorded_as_refused(self):
         url = get_login_url(self.OWNER, self.ORGANIZATION)
         with self.assertLogs("hexa.user_management.views", level="WARNING"):
