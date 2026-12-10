@@ -80,7 +80,11 @@ class ManagedBackend(ProviderBackend):
     # Right now based on our Vertex available models.
     DEFAULT_MODEL_IDS: dict[str, ModelId] = {
         AiSettings.Model.HAIKU.value: ModelId("anthropic", "claude-haiku-4-5"),
-        AiSettings.Model.OPUS.value: ModelId("anthropic", "claude-opus-4-6"),
+        # Vertex serves Opus 5.5 to us from the "eu" multi-region only: the
+        # europe-west1 endpoint has no quota for it.
+        AiSettings.Model.OPUS.value: ModelId(
+            "anthropic", "claude-opus-5-5", region="eu"
+        ),
     }
 
     # genai_prices prices managed models by the Vertex backend they really run
@@ -129,7 +133,7 @@ class BringYourOwnKeyBackend(ProviderBackend):
     MODEL_IDS: dict[str, dict[str, ModelId]] = {
         AiSettings.Provider.ANTHROPIC.value: {
             AiSettings.Model.HAIKU.value: ModelId("anthropic", "claude-haiku-4-5"),
-            AiSettings.Model.OPUS.value: ModelId("anthropic", "claude-opus-4-6"),
+            AiSettings.Model.OPUS.value: ModelId("anthropic", "claude-opus-5-5"),
             AiSettings.Model.SONNET.value: ModelId("anthropic", "claude-sonnet-4-6"),
         },
     }
