@@ -21,6 +21,8 @@ from hexa.workspaces.authentication import (
     WorkspaceToken,
 )
 from hexa.workspaces.models import (
+    Connection,
+    ConnectionType,
     WorkspaceMembership,
     WorkspaceMembershipRole,
     build_notebooks_server_hash,
@@ -330,6 +332,41 @@ class ViewsTest(TestCase):
             response_data["notebooks_server_hash"],
             str(run.id),
         )
+
+    def test_credentials_include_connections(self):
+        Connection.objects.create_if_has_perm(
+            self.USER_JULIA,
+            self.WORKSPACE,
+            name="My DHIS2",
+            connection_type=ConnectionType.DHIS2,
+            fields=[
+                {"code": "url", "value": "https://dhis2", "secret": False},
+                {"code": "password", "value": "s3cret", "secret": True},
+            ],
+        )
+        Connection.objects.create_if_has_perm(
+            self.USER_JULIA,
+            self.WORKSPACE,
+            name="Workspace database",
+            connection_type=ConnectionType.CUSTOM,
+            fields=[{"code": "password", "value": "hijacked", "secret": True}],
+        )
+        run = self.PIPELINE.run(
+            self.USER_JULIA, self.PIPELINE.last_version, PipelineRunTrigger.MANUAL, {}
+        )
+        run.state = PipelineRunState.RUNNING
+        run.save()
+
+        env = self.client.post(
+            reverse("workspaces:credentials"),
+            data={"workspace": self.WORKSPACE.slug},
+            HTTP_AUTHORIZATION=f"Bearer {Signer().sign_object(run.access_token)}",
+        ).json()["env"]
+
+        self.assertEqual("DHIS2", env["MY_DHIS2"])
+        self.assertEqual("https://dhis2", env["MY_DHIS2_URL"])
+        self.assertEqual("s3cret", env["MY_DHIS2_PASSWORD"])
+        self.assertEqual(self.WORKSPACE.db_password, env["WORKSPACE_DATABASE_PASSWORD"])
 
     def create_org_admin_workspace(self):
         org = Organization.objects.create(name="Test Org")

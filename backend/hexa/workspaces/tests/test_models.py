@@ -10,6 +10,7 @@ from hexa.core.test import TestCase
 from hexa.files import storage
 from hexa.pipelines.authentication import PipelineRunUser
 from hexa.pipelines.models import Pipeline, PipelineRun
+from hexa.security_events.models import SecurityEvent, SecurityEventType
 from hexa.user_management.models import (
     Feature,
     FeatureFlag,
@@ -21,6 +22,7 @@ from hexa.user_management.models import (
 from hexa.workspaces.models import (
     Connection,
     ConnectionType,
+    SecretValueRequired,
     Workspace,
     WorkspaceInvitation,
     WorkspaceInvitationStatus,
@@ -781,6 +783,113 @@ class ConnectionTest(TestCase):
             connection_type=ConnectionType.CUSTOM,
         )
         connection.update_if_has_perm(self.USER_SERENA, name="Connection 2")
+
+    def create_connection(self, connection_type=ConnectionType.CUSTOM, fields=()):
+        return Connection.objects.create_if_has_perm(
+            self.USER_SERENA,
+            self.WORKSPACE,
+            name="Connection",
+            slug="my-conn",
+            connection_type=connection_type,
+            fields=[
+                {"code": code, "value": value, "secret": code == "password"}
+                for code, value in fields
+            ],
+        )
+
+    def test_set_fields_keeps_secret_without_value(self):
+        connection = self.create_connection(
+            fields=[("url", "http://a"), ("password", "s3cret")]
+        )
+
+        changed = connection.set_fields(
+            self.USER_SERENA,
+            [
+                {"code": "url", "value": "http://b", "secret": False},
+                {"code": "password", "value": None, "secret": True},
+            ],
+        )
+
+        self.assertEqual(["url"], changed)
+        self.assertEqual("s3cret", connection.fields.get(code="password").value)
+
+    def test_set_fields_secret_to_plain_requires_value(self):
+        connection = self.create_connection(fields=[("password", "s3cret")])
+
+        with self.assertRaises(SecretValueRequired):
+            connection.set_fields(
+                self.USER_SERENA,
+                [{"code": "password", "value": None, "secret": False}],
+            )
+        self.assertTrue(connection.fields.get(code="password").secret)
+
+    def test_env_variables(self):
+        connection = self.create_connection(
+            ConnectionType.POSTGRESQL,
+            [
+                ("host", "db"),
+                ("port", "5432"),
+                ("username", "me"),
+                ("password", "p@ss/word"),
+                ("db_name", "data"),
+            ],
+        )
+
+        self.assertEqual(
+            {
+                "MY_CONN": "POSTGRESQL",
+                "MY_CONN_HOST": "db",
+                "MY_CONN_PORT": "5432",
+                "MY_CONN_USERNAME": "me",
+                "MY_CONN_PASSWORD": "p@ss/word",
+                "MY_CONN_DB_NAME": "data",
+                "MY_CONN_DATABASE": "data",
+                "MY_CONN_URL": "postgresql://me:p%40ss%2Fword@db:5432/data",
+            },
+            connection.env_variables,
+        )
+
+    def test_env_variables_with_missing_fields(self):
+        connection = self.create_connection(ConnectionType.DHIS2)
+
+        self.assertEqual(
+            {"MY_CONN": "DHIS2", "MY_CONN_API_URL": ""}, connection.env_variables
+        )
+
+    def test_changes_are_recorded_without_values(self):
+        connection = self.create_connection(
+            fields=[("url", "http://a"), ("password", "s3cret")]
+        )
+        connection.update_if_has_perm(
+            self.USER_SERENA,
+            name="Renamed",
+            fields=[{"code": "url", "value": "http://b", "secret": False}],
+        )
+        connection.delete_if_has_perm(self.USER_SERENA)
+
+        events = SecurityEvent.objects.filter(
+            type=SecurityEventType.CONNECTION_CHANGED
+        ).order_by("created_at")
+        self.assertEqual(
+            [
+                {"action": "created", "fields": ["password", "url"]},
+                {
+                    "action": "updated",
+                    "attributes": ["name"],
+                    "fields": ["password", "url"],
+                },
+                {"action": "deleted"},
+            ],
+            [
+                {
+                    k: v
+                    for k, v in e.details.items()
+                    if k not in ("slug", "connection_type")
+                }
+                for e in events
+            ],
+        )
+        self.assertNotIn("s3cret", str([e.details for e in events]))
 
 
 class ConnectionFilterForUserTest(TestCase):

@@ -93,10 +93,11 @@ def credentials(request: HttpRequest, workspace_slug: str = None) -> HttpRespons
             status=401,
         )
 
-    # Populate the environment variables with the connections of the workspace
-    env = {
-        "WORKSPACE_BUCKET_NAME": workspace.bucket_name,
-    }
+    # Connections first, so one named after a system variable below cannot override it.
+    env = {}
+    for connection in workspace.connections.prefetch_related("fields"):
+        env.update(connection.env_variables)
+    env["WORKSPACE_BUCKET_NAME"] = workspace.bucket_name
 
     # Database credentials
     db_credentials = get_db_server_credentials()
