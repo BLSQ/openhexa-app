@@ -10,12 +10,14 @@ import { useTranslation } from "next-i18next";
 import Image from "next/image";
 import { useRouter } from "next/router";
 import { useEffect, useMemo, useState } from "react";
-import { useCreateConnectionMutation } from "workspaces/graphql/mutations.generated";
+import {
+  useCreateConnectionMutation,
+  useTestConnectionMutation,
+} from "workspaces/graphql/mutations.generated";
 import Connections, {
   ConnectionForm,
-  convertFieldsToInput,
+  formToFieldsInput,
 } from "workspaces/helpers/connections";
-import { FieldForm } from "workspaces/helpers/connections/utils";
 import TestConnectionButton from "workspaces/features/TestConnectionButton/TestConnectionButton";
 import Help from "workspaces/layouts/WorkspaceLayout/Help";
 import { CreateConnectionDialog_WorkspaceFragment } from "./CreateConnectionDialog.generated";
@@ -48,7 +50,13 @@ const ConnectionTypePanel = ({
               className="border-1 flex h-24 w-32 flex-col items-center justify-center gap-1.5 overflow-hidden rounded-md border border-gray-100 p-2 text-center shadow-md hover:border-gray-200 hover:bg-gray-100"
             >
               {connectionType.iconSrc && (
-                <Image src={connectionType.iconSrc} className="h-8 w-8" alt="" width={32} height={32} />
+                <Image
+                  src={connectionType.iconSrc}
+                  className="h-8 w-8"
+                  alt=""
+                  width={32}
+                  height={32}
+                />
               )}
               <div className="text-sm">{connectionType.label}</div>
             </button>
@@ -73,6 +81,7 @@ export default function CreateConnectionDialog({
 }: CreateConnectionDialogProps) {
   const { t } = useTranslation();
   const [createConnection] = useCreateConnectionMutation();
+  const [testConnection] = useTestConnectionMutation();
   const [connectionType, setConnectionType] = useState<ConnectionType | null>(
     null,
   );
@@ -109,14 +118,7 @@ export default function CreateConnectionDialog({
             name,
             type: connectionType,
             description,
-            fields:
-              connectionType !== ConnectionType.Custom
-                ? convertFieldsToInput(connection, rest)
-                : (rest.fields?.map((field: FieldForm) => ({
-                    code: field.code,
-                    value: field.value,
-                    secret: Boolean(field.secret),
-                  })) ?? []),
+            fields: formToFieldsInput(connectionType, rest),
           },
         },
       });
@@ -257,8 +259,21 @@ export default function CreateConnectionDialog({
           <Dialog.Actions>
             {connectionType && connectionType !== ConnectionType.Custom && (
               <TestConnectionButton
-                connectionType={connectionType}
-                form={form}
+                onTest={async () => {
+                  const { data } = await testConnection({
+                    variables: {
+                      input: {
+                        workspaceSlug: workspace.slug,
+                        type: connectionType,
+                        fields: formToFieldsInput(
+                          connectionType,
+                          form.formData,
+                        ),
+                      },
+                    },
+                  });
+                  return data?.testConnection;
+                }}
               />
             )}
             <div className="flex-1" />

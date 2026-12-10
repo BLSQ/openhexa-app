@@ -24,75 +24,83 @@ function CustomForm(props: { form: FormInstance<ConnectionForm> }) {
     <div className="col-span-2 space-y-3">
       <Title level={5}>{t("Fields")}</Title>
       <div className="max-h-56 space-y-3 overflow-y-auto px-px py-px">
-        {fields.map((field, index) => (
-          <div
-            key={index}
-            className="flex w-full items-center justify-end gap-2"
-          >
-            <Field
-              className="flex-1"
-              onChange={(event) =>
-                updateField(index, {
-                  ...field,
-                  code: event.target.value,
-                })
-              }
-              fullWidth
-              value={field.code}
-              name={`code-${index}`}
-              pattern="^[a-zA-Z0-9-_]*$"
-              help={t(
-                "Only letters, numbers, dashes and underscores are allowed. 'code' and 'description' are protected words and cannot be used.",
-              )}
-              placeholder="my-custom-field-1"
-              label={t("Field name")}
-              required
-            />
-            <Field
-              name={`value-${index}`}
-              label={t("Field value")}
-              onChange={(event) =>
-                updateField(index, {
-                  ...field,
-                  value: event.target.value,
-                })
-              }
-              fullWidth
-              value={field.value ?? ""}
-              placeholder={t("Value of the field")}
-              required
-              className="flex-1"
-            />
-            <div className="mt-3 flex gap-2">
-              <Checkbox
-                id={`secret-${index}`}
-                className="mt-1"
-                name={`secret_${index}`}
+        {fields.map((field, index) => {
+          const keepsStoredSecret =
+            field.secret && field.code === field.storedSecretCode;
+          return (
+            <div
+              key={index}
+              className="flex w-full items-center justify-end gap-2"
+            >
+              <Field
+                className="flex-1"
                 onChange={(event) =>
                   updateField(index, {
                     ...field,
-                    secret: event.target.checked,
+                    code: event.target.value,
                   })
                 }
-                checked={field.secret ?? false}
-                label={t("Secret")}
+                fullWidth
+                value={field.code}
+                name={`code-${index}`}
+                pattern="^[a-zA-Z0-9-_]*$"
+                help={t(
+                  "Only letters, numbers, dashes and underscores are allowed. 'code' and 'description' are protected words and cannot be used.",
+                )}
+                placeholder="my-custom-field-1"
+                label={t("Field name")}
+                required
               />
-              <button
-                type="button"
-                onClick={() =>
-                  form.setFieldValue(
-                    "fields",
-                    form.formData.fields.filter(
-                      (_: any, i: number) => i !== index,
-                    ),
-                  )
+              <Field
+                name={`value-${index}`}
+                label={t("Field value")}
+                onChange={(event) =>
+                  updateField(index, {
+                    ...field,
+                    value: event.target.value,
+                  })
                 }
-              >
-                <XMarkIcon className="h-4 w-4" />
-              </button>
+                fullWidth
+                value={field.value ?? ""}
+                placeholder={
+                  keepsStoredSecret
+                    ? t("Leave empty to keep the current value")
+                    : t("Value of the field")
+                }
+                required={!keepsStoredSecret}
+                className="flex-1"
+              />
+              <div className="mt-3 flex gap-2">
+                <Checkbox
+                  id={`secret-${index}`}
+                  className="mt-1"
+                  name={`secret_${index}`}
+                  onChange={(event) =>
+                    updateField(index, {
+                      ...field,
+                      secret: event.target.checked,
+                    })
+                  }
+                  checked={field.secret ?? false}
+                  label={t("Secret")}
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    form.setFieldValue(
+                      "fields",
+                      form.formData.fields.filter(
+                        (_: any, i: number) => i !== index,
+                      ),
+                    )
+                  }
+                >
+                  <XMarkIcon className="h-4 w-4" />
+                </button>
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       <Button

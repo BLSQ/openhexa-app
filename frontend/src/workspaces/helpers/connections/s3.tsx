@@ -1,12 +1,11 @@
-import { FormInstance } from "core/hooks/useForm";
-import { ConnectionForm } from "./utils";
+import { ConnectionFormProps } from "./utils";
+import SecretField from "./SecretField";
 import { useTranslation } from "next-i18next";
 import Field from "core/components/forms/Field/Field";
 import Title from "core/components/Title";
-import s3Icon from "public/images/s3.svg"
+import s3Icon from "public/images/s3.svg";
 
-function S3BucketForm(props: { form: FormInstance<ConnectionForm> }) {
-  const { form } = props;
+function S3BucketForm({ form, editing }: ConnectionFormProps) {
   const { t } = useTranslation();
 
   return (
@@ -38,15 +37,14 @@ function S3BucketForm(props: { form: FormInstance<ConnectionForm> }) {
         fullWidth
       />
 
-      <Field
-        onChange={form.handleInputChange}
-        value={form.formData.access_key_secret}
+      <SecretField
+        form={form}
+        editing={editing}
         name="access_key_secret"
         label={t("Secret access key")}
         help={t(
           'The "secret access key" of the AWS user with access to the bucket. This can be found in the AWS console.',
         )}
-        fullWidth
       />
     </>
   );

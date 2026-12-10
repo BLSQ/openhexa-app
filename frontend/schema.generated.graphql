@@ -3572,6 +3572,7 @@ type Mutation {
   """Stops a pipeline."""
   stopPipeline(input: StopPipelineInput!): StopPipelineResult!
   testConnection(input: TestConnectionInput!): TestConnectionResult!
+  testSavedConnection(input: TestSavedConnectionInput!): TestConnectionResult!
   updateAccessmodAccessibilityAnalysis(input: UpdateAccessmodAccessibilityAnalysisInput): UpdateAccessmodAccessibilityAnalysisResult!
   updateAccessmodFileset(input: UpdateAccessmodFilesetInput!): UpdateAccessmodFilesetResult!
   updateAccessmodProject(input: UpdateAccessmodProjectInput!): UpdateAccessmodProjectResult!
@@ -5435,6 +5436,12 @@ type TestConnectionResult {
   success: Boolean!
 }
 
+"""Represents the input for testing a saved connection."""
+input TestSavedConnectionInput {
+  """The ID of the connection to test."""
+  id: UUID!
+}
+
 scalar TimeThresholds
 
 scalar URL
@@ -5549,6 +5556,7 @@ enum UpdateConnectionError {
   INVALID_SLUG
   NOT_FOUND
   PERMISSION_DENIED
+  SECRET_VALUE_REQUIRED
 }
 
 """Represents the input for updating a connection."""

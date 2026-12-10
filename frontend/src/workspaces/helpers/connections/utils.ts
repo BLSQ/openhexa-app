@@ -11,6 +11,8 @@ export type FieldForm = {
   secret?: boolean;
   code: string;
   value?: string | null;
+  // Set on a custom field loaded with a stored secret, whose value the API never returns.
+  storedSecretCode?: string;
 } & {
   [key: string]: any;
 };
@@ -22,12 +24,17 @@ export type ConnectionForm = {
   [key: string]: any;
 };
 
+export type ConnectionFormProps = {
+  form: FormInstance<ConnectionForm>;
+  editing?: boolean;
+};
+
 export type ConnectionDefinition = {
   label: string;
   color: string;
   iconSrc?: string;
   fields: FieldForm[];
-  Form: React.FC<{ form: FormInstance<ConnectionForm> }>;
+  Form: React.FC<ConnectionFormProps>;
 };
 
 export const updateFormField = (
@@ -52,6 +59,15 @@ export function convertFieldsToInput(
     secret: Boolean(f.secret),
     value: fields[f.code],
   }));
+}
+
+/** Empty secrets become `null`, which the API reads as "keep the stored value". */
+export function keepEmptySecrets<
+  T extends { secret: boolean; value?: string | null },
+>(fields: T[]): T[] {
+  return fields.map((field) =>
+    field.secret && !field.value ? { ...field, value: null } : field,
+  );
 }
 
 export async function deleteConnection(connectionId: string) {

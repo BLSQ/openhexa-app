@@ -1,13 +1,11 @@
-import { FormInstance } from "core/hooks/useForm";
 import gcsIcon from "public/images/gcs.svg";
-import { ConnectionForm } from "./utils";
+import { ConnectionFormProps } from "./utils";
+import SecretField from "./SecretField";
 import { useTranslation } from "next-i18next";
 import Field from "core/components/forms/Field/Field";
 import Title from "core/components/Title";
-import Textarea from "core/components/forms/Textarea/Textarea";
 
-function GCSBucketForm(props: { form: FormInstance<ConnectionForm> }) {
-  const { form } = props;
+function GCSBucketForm({ form, editing }: ConnectionFormProps) {
   const { t } = useTranslation();
 
   return (
@@ -27,22 +25,16 @@ function GCSBucketForm(props: { form: FormInstance<ConnectionForm> }) {
           {t("The credentials are required and have to be in JSON format")}
         </p>
       </div>
-      <Field
+      <SecretField
+        form={form}
+        editing={editing}
         required
+        multiline
         className="col-span-2"
         name="service_account_key"
         label={t("Service Account Key")}
         help={t("The service account key in JSON format")}
-        fullWidth
-      >
-        <Textarea
-          name="service_account_key"
-          required
-          onChange={form.handleInputChange}
-        >
-          {form.formData.service_account_key}
-        </Textarea>
-      </Field>
+      />
     </>
   );
 }
