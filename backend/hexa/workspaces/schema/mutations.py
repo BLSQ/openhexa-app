@@ -24,6 +24,7 @@ from ..jwt_utils import (
 from ..models import (
     AlreadyExists,
     Connection,
+    SecretValueRequired,
     Workspace,
     WorkspaceInvitation,
     WorkspaceInvitationStatus,
@@ -442,12 +443,15 @@ def resolve_update_workspace_connection(_, info, **kwargs):
             id=connection_id
         )
 
-        connection.update_if_has_perm(request.user, **mutation_input)
+        with transaction.atomic():
+            connection.update_if_has_perm(request.user, **mutation_input)
         return {"success": True, "errors": [], "connection": connection}
+    except SecretValueRequired:
+        return {"success": False, "errors": ["SECRET_VALUE_REQUIRED"]}
     except ValidationError:
         return {"success": False, "errors": ["INVALID_SLUG"]}
     except Connection.DoesNotExist:
-        return {"success": False, "errors": ["WORKSPACE_CONNECTION_NOT_FOUND"]}
+        return {"success": False, "errors": ["NOT_FOUND"]}
     except PermissionDenied:
         return {"success": False, "errors": ["PERMISSION_DENIED"]}
 
@@ -488,6 +492,24 @@ def resolve_test_connection(_, info, **kwargs):
     connection_type = mutation_input["type"]
 
     success, error = test_connection(connection_type, fields)
+    return {"success": success, "errors": error}
+
+
+@workspace_mutations.field("testSavedConnection")
+def resolve_test_saved_connection(_, info, **kwargs):
+    request: HttpRequest = info.context["request"]
+    try:
+        connection = Connection.objects.filter_for_user(request.user).get(
+            id=kwargs["input"]["id"]
+        )
+    except Connection.DoesNotExist:
+        return {"success": False, "errors": "NOT_FOUND"}
+
+    if not request.user.has_perm("workspaces.update_connection", connection):
+        return {"success": False, "errors": "PERMISSION_DENIED"}
+
+    fields = {f.code: f.value for f in connection.fields.all()}
+    success, error = test_connection(connection.connection_type, fields)
     return {"success": success, "errors": error}
 
 

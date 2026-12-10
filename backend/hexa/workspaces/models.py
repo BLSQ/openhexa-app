@@ -4,11 +4,13 @@ import secrets
 import string
 import typing
 import uuid
+from collections import defaultdict
+from urllib.parse import quote
 
 import stringcase
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.validators import RegexValidator, validate_slug
 from django.db import models
 from django.db.models import Count, Max, Q, Sum
@@ -50,6 +52,10 @@ class AlreadyExists(Exception):
 
 class WorkspacesLimitReached(Exception):
     pass
+
+
+class SecretValueRequired(ValidationError):
+    """A secret field cannot become plain without a new value: the stored one would show."""
 
 
 def make_random_password(
@@ -662,8 +668,10 @@ class ConnectionManager(models.Manager):
         )
         connection.full_clean()
         connection.save()
-        if fields is not None:
-            connection.set_fields(principal, fields)
+        changed_fields = (
+            connection.set_fields(principal, fields) if fields is not None else []
+        )
+        connection.record_change("created", fields=changed_fields)
 
         return connection
 
@@ -710,27 +718,43 @@ class Connection(models.Model):
             )
         ]
 
-    def set_fields(self, user: User, fields: list[dict]):
-        fields_map = {str(f.code): f for f in self.fields.all()}
+    def set_fields(self, user: User, fields: list[dict]) -> list[str]:
+        """Make the connection's fields match `fields` and return the codes that changed.
+
+        A `None` value or secret flag keeps the stored one, so clients that cannot read a
+        secret can still save the other fields. Fields that are not given are deleted.
+        """
+        existing = {f.code: f for f in self.fields.all()}
+        changed = []
         for field in fields:
-            if field["code"] not in fields_map:
-                # Unknown field -> Create it
-                current_field = ConnectionField(connection=self, user=user, **field)
+            current = existing.pop(field["code"], None)
+            if current is None:
+                current = ConnectionField(connection=self, user=user, **field)
             else:
-                # Update existing field
-                current_field = fields_map[field["code"]]
-                for key in ["value", "secret"]:
-                    if field[key] is not None:
-                        setattr(current_field, key, field[key])
-                del fields_map[field["code"]]
-            current_field.full_clean()
-            current_field.save()
+                if (
+                    current.secret
+                    and field["secret"] is False
+                    and field["value"] is None
+                ):
+                    raise SecretValueRequired(field["code"])
+                updates = {
+                    key: field[key]
+                    for key in ("value", "secret")
+                    if field[key] is not None and field[key] != getattr(current, key)
+                }
+                if not updates:
+                    continue
+                for key, value in updates.items():
+                    setattr(current, key, value)
+            current.full_clean()
+            current.save()
+            changed.append(field["code"])
 
-        # Delete all the fields that were not given by the user
-        for field_to_delete in fields_map.values():
-            field_to_delete.delete()
+        for field in existing.values():
+            field.delete()
+            changed.append(field.code)
 
-        return
+        return sorted(changed)
 
     def update_if_has_perm(self, principal: User, fields=None, **kwargs):
         if not principal.has_perm("workspaces.update_connection", self):
@@ -739,51 +763,59 @@ class Connection(models.Model):
         for key in kwargs:
             setattr(self, key, kwargs[key])
 
-        if fields is not None:
-            self.set_fields(principal, fields)
+        changed_fields = (
+            self.set_fields(principal, fields) if fields is not None else []
+        )
 
         self.full_clean()
-        return self.save()
+        self.save()
+        self.record_change("updated", attributes=sorted(kwargs), fields=changed_fields)
 
     def delete_if_has_perm(self, principal: User):
         if not principal.has_perm("workspaces.delete_connection", self):
             raise PermissionDenied
 
+        self.record_change("deleted")
         return self.delete()
 
-    @property
-    def env_variables(self):
-        env = {f.env_key: f.value for f in self.fields.all()}
+    def record_change(self, action: str, **details) -> None:
+        """Record a security event; `details` names what changed, never values."""
+        record(
+            SecurityEventType.CONNECTION_CHANGED,
+            workspace=self.workspace,
+            target=self,
+            action=action,
+            slug=self.slug,
+            connection_type=self.connection_type,
+            **details,
+        )
 
-        if self.connection_type == ConnectionType.IASO:
-            fields = {f.code: f.value for f in self.fields.all()}
-            env.update(
-                {
-                    # Add "_API_URL" for backward-compatibility (we now use "_URL" but it used to be _API_URL")
-                    stringcase.constcase(f"{self.slug}_api_url".lower()): fields["url"]
-                }
-            )
-        if self.connection_type == ConnectionType.POSTGRESQL:
-            fields = {f.code: f.value for f in self.fields.all()}
-            env.update(
-                {
-                    # Add compound database URL for SQLALchemy and the like
-                    stringcase.constcase(
-                        f"{self.slug}_url".lower()
-                    ): f"postgresql://{fields['username']}:{fields['password']}@{fields['host']}:{fields['port']}/{fields['db_name']}",
-                    # Add "_DATABASE" for backward-compatibility (we now use "_DB_NAME" but it used to be _DATABASE")
-                    stringcase.constcase(f"{self.slug}_database".lower()): fields[
-                        "db_name"
-                    ],
-                }
-            )
-        elif self.connection_type == ConnectionType.DHIS2:
-            fields = {f.code: f.value for f in self.fields.all()}
-            env.update(
-                {
-                    # Add "_API_URL" for backward-compatibility (we now use "_URL" but it used to be _API_URL")
-                    stringcase.constcase(f"{self.slug}_api_url".lower()): fields["url"]
-                }
+    @property
+    def env_variables(self) -> dict[str, str]:
+        """The environment variables the SDKs build this connection from.
+
+        `<SLUG>` holds the connection type and `<SLUG>_<CODE>` each field value.
+        """
+        prefix = stringcase.constcase(self.slug.lower())
+        values = {f.code: f.value for f in self.fields.all()}
+        env = {prefix: self.connection_type}
+        env.update(
+            {
+                f"{prefix}_{stringcase.constcase(code.lower())}": v
+                for code, v in values.items()
+            }
+        )
+
+        # Aliases for pipelines written against older variable names ("_API_URL",
+        # "_DATABASE") and a URL for SQLAlchemy and the like.
+        if self.connection_type in (ConnectionType.DHIS2, ConnectionType.IASO):
+            env[f"{prefix}_API_URL"] = values.get("url", "")
+        elif self.connection_type == ConnectionType.POSTGRESQL:
+            v = defaultdict(str, values)
+            env[f"{prefix}_DATABASE"] = v["db_name"]
+            env[f"{prefix}_URL"] = (
+                f"postgresql://{quote(v['username'], safe='')}:{quote(v['password'], safe='')}"
+                f"@{v['host']}:{v['port']}/{v['db_name']}"
             )
         return env
 
@@ -803,10 +835,6 @@ class ConnectionField(models.Model):
     )
     value = EncryptedTextField(blank=True)
     secret = models.BooleanField(default=False)
-
-    @property
-    def env_key(self):
-        return stringcase.constcase(f"{self.connection.slug}_{self.code}".lower())
 
     class Meta:
         unique_together = [["connection", "code"]]

@@ -1,7 +1,11 @@
 from unittest.mock import ANY, MagicMock, patch
 
+from django.core.signing import Signer
+
 from hexa.core.test import GraphQLTestCase
+from hexa.pipelines.models import Pipeline, PipelineRunState, PipelineRunTrigger
 from hexa.user_management.models import User
+from hexa.workspaces.authentication import WorkspaceToken
 from hexa.workspaces.models import (
     Connection,
     ConnectionType,
@@ -9,6 +13,17 @@ from hexa.workspaces.models import (
     WorkspaceMembershipRole,
 )
 from hexa.workspaces.tests.testutils import create_workspace
+
+CONNECTION_FIELDS_QUERY = """
+    query connection($id: UUID!) {
+        connection(id: $id) {
+            fields {
+                code
+                value
+            }
+        }
+    }
+"""
 
 
 class ConnectionTest(GraphQLTestCase):
@@ -249,7 +264,7 @@ class ConnectionTest(GraphQLTestCase):
                         {
                             "code": "password",
                             "secret": True,
-                            "value": "pA$$",
+                            "value": None,
                         },
                     ],
                 },
@@ -380,9 +395,7 @@ class ConnectionTest(GraphQLTestCase):
                 "connection": {
                     "name": "DB (updated)",
                     "description": "Connection's description",
-                    "fields": [
-                        {"code": "url", "secret": True, "value": "http://otherhost"}
-                    ],
+                    "fields": [{"code": "url", "secret": True, "value": None}],
                 },
             },
             r["data"]["updateConnection"],
@@ -608,13 +621,102 @@ class ConnectionTest(GraphQLTestCase):
                         },
                         {
                             "code": "password",
-                            "value": "pA$$",
+                            "value": None,
                             "secret": True,
                         },
                     ]
                 },
             },
             r["data"],
+        )
+
+    def set_secret_fields(self):
+        self.WORKSPACE_CONNECTION.set_fields(
+            self.USER_SABRINA,
+            [
+                {"code": "url", "value": "http://localhost", "secret": False},
+                {"code": "password", "value": "pA$$", "secret": True},
+            ],
+        )
+
+    def query_fields(self, headers={}):
+        r = self.run_query(
+            CONNECTION_FIELDS_QUERY,
+            {"id": str(self.WORKSPACE_CONNECTION.id)},
+            headers=headers,
+        )
+        return {f["code"]: f["value"] for f in r["data"]["connection"]["fields"]}
+
+    def test_secret_value_hidden_from_workspace_token(self):
+        self.set_secret_fields()
+        token = WorkspaceToken.issue(
+            user=self.USER_SABRINA,
+            workspace=self.WORKSPACE,
+            membership=self.WORKSPACE_MEMBERSHIP_SABRINA,
+        )
+
+        fields = self.query_fields({"HTTP_AUTHORIZATION": f"Bearer {token.sign()}"})
+
+        self.assertEqual({"url": "http://localhost", "password": None}, fields)
+
+    def test_secret_value_given_to_pipeline_run_of_the_workspace(self):
+        self.set_secret_fields()
+        pipeline = Pipeline.objects.create(workspace=self.WORKSPACE, code="p")
+        pipeline.upload_new_version(
+            self.USER_SABRINA, zipfile=b"", parameters=[], name="v1"
+        )
+        run = pipeline.run(
+            self.USER_SABRINA, pipeline.last_version, PipelineRunTrigger.MANUAL, {}
+        )
+        run.state = PipelineRunState.RUNNING
+        run.save()
+        token = Signer().sign_object(str(run.access_token))
+
+        fields = self.query_fields({"HTTP_AUTHORIZATION": f"Bearer {token}"})
+
+        self.assertEqual({"url": "http://localhost", "password": "pA$$"}, fields)
+
+    def test_update_connection_secret_to_plain_requires_value(self):
+        self.client.force_login(self.USER_SABRINA)
+        self.set_secret_fields()
+
+        r = self.run_query(
+            """
+            mutation updateConnection($input: UpdateConnectionInput!) {
+                updateConnection(input: $input) { success errors }
+            }
+            """,
+            {
+                "input": {
+                    "id": str(self.WORKSPACE_CONNECTION.id),
+                    "name": "Renamed",
+                    "fields": [
+                        {"code": "url", "value": "http://localhost", "secret": False},
+                        {"code": "password", "value": None, "secret": False},
+                    ],
+                }
+            },
+        )
+
+        self.assertEqual(
+            {"success": False, "errors": ["SECRET_VALUE_REQUIRED"]},
+            r["data"]["updateConnection"],
+        )
+        self.WORKSPACE_CONNECTION.refresh_from_db()
+        self.assertEqual("DB", self.WORKSPACE_CONNECTION.name)
+
+    def test_update_connection_not_found(self):
+        self.client.force_login(self.USER_SABRINA)
+        r = self.run_query(
+            """
+            mutation updateConnection($input: UpdateConnectionInput!) {
+                updateConnection(input: $input) { success errors }
+            }
+            """,
+            {"input": {"id": str(self.WORKSPACE_CONNECTION_2.id), "name": "x"}},
+        )
+        self.assertEqual(
+            {"success": False, "errors": ["NOT_FOUND"]}, r["data"]["updateConnection"]
         )
 
     def test_get_connection_by_slug_not_found(self):
@@ -1115,3 +1217,75 @@ class TestConnectionTest(GraphQLTestCase):
         )
         self.assertEqual(False, r["data"]["testConnection"]["success"])
         self.assertIn("403 Forbidden", r["data"]["testConnection"]["errors"])
+
+
+TEST_SAVED_CONNECTION_MUTATION = """
+    mutation testSavedConnection($input: TestSavedConnectionInput!) {
+        testSavedConnection(input: $input) {
+            success
+            errors
+        }
+    }
+"""
+
+
+class TestSavedConnectionTest(GraphQLTestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.USER_EDITOR = User.objects.create_user("editor@bluesquarehub.com", "pwd")
+        cls.USER_VIEWER = User.objects.create_user("viewer@bluesquarehub.com", "pwd")
+        cls.USER_OUTSIDER = User.objects.create_user("out@bluesquarehub.com", "pwd")
+        admin = User.objects.create_user(
+            "admin@bluesquarehub.com", "pwd", is_superuser=True
+        )
+        cls.WORKSPACE = create_workspace(
+            admin, name="Test Workspace", description="", countries=[]
+        )
+        WorkspaceMembership.objects.create(
+            workspace=cls.WORKSPACE,
+            user=cls.USER_EDITOR,
+            role=WorkspaceMembershipRole.EDITOR,
+        )
+        WorkspaceMembership.objects.create(
+            workspace=cls.WORKSPACE,
+            user=cls.USER_VIEWER,
+            role=WorkspaceMembershipRole.VIEWER,
+        )
+        cls.CONNECTION = Connection.objects.create_if_has_perm(
+            cls.USER_EDITOR,
+            cls.WORKSPACE,
+            name="DHIS2",
+            connection_type=ConnectionType.DHIS2,
+            fields=[
+                {"code": "url", "value": "https://play.dhis2.org", "secret": False},
+                {"code": "username", "value": "admin", "secret": False},
+                {"code": "password", "value": "district", "secret": True},
+            ],
+        )
+
+    def run_test_saved(self, user=None):
+        self.client.force_login(user or self.USER_EDITOR)
+        return self.run_query(
+            TEST_SAVED_CONNECTION_MUTATION, {"input": {"id": str(self.CONNECTION.id)}}
+        )["data"]["testSavedConnection"]
+
+    @patch("hexa.workspaces.connection_utils.DHIS2")
+    def test_uses_stored_secrets(self, mock_dhis2_class):
+        mock_dhis2_class.return_value.me.return_value = {"username": "admin"}
+
+        self.assertEqual({"success": True, "errors": None}, self.run_test_saved())
+        mock_dhis2_class.assert_called_once_with(
+            url="https://play.dhis2.org", username="admin", password="district"
+        )
+
+    def test_permission_denied_viewer(self):
+        self.assertEqual(
+            {"success": False, "errors": "PERMISSION_DENIED"},
+            self.run_test_saved(self.USER_VIEWER),
+        )
+
+    def test_not_found_outsider(self):
+        self.assertEqual(
+            {"success": False, "errors": "NOT_FOUND"},
+            self.run_test_saved(self.USER_OUTSIDER),
+        )

@@ -371,17 +371,18 @@ def resolve_workspace_connection_fields(obj, info, **kwargs):
 
 @connection_field_object.field("value")
 def resolve_connection_field_value(obj: ConnectionField, info, **kwargs):
-    request: HttpRequest = info.context["request"]
-    if obj.secret is False:
-        return obj.value
-    # FIXME this is a temporary solution to allow pipelines to see the secrets
-    if (
-        isinstance(request.user, PipelineRunUser)
-        and request.user.pipeline_run.pipeline.workspace == obj.connection.workspace
+    """Secrets are write-only: runs and notebooks get them as environment variables.
+
+    Pipeline runs of the connection's workspace are the exception, because the Python SDK
+    before 2.9 reads connections from this API only. Drop it once no image ships one.
+    """
+    user = info.context["request"].user
+    if not obj.secret or (
+        isinstance(user, PipelineRunUser)
+        and user.pipeline_run.pipeline.workspace_id == obj.connection.workspace_id
     ):
         return obj.value
-    if request.user.has_perm("workspaces.update_connection", obj.connection):
-        return obj.value
+    return None
 
 
 @dhis2_connection.field("queryMetadata")
