@@ -42,6 +42,7 @@ class WorkspaceCopyRun(Base):
     all_dataset_versions = models.BooleanField(default=False)
     include_connection_secrets = models.BooleanField(default=True)
     same_server = models.BooleanField(default=False)
+    verify_ssl = models.BooleanField(default=True)
     # Country codes for a new target workspace; null copies the source's.
     target_countries = models.JSONField(null=True, blank=True)
 
