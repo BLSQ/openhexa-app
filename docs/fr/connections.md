@@ -43,3 +43,12 @@ Les connexions personnalisées sont utiles pour stocker des identifiants pour de
 
 Comme les connexions intégrées, les connexions personnalisées ont un nom et une description optionnelle. Vous pouvez ajouter autant de champs que vous le souhaitez à votre connexion personnalisée et les marquer comme secrets s'ils contiennent des informations sensibles (comme des mots de passe ou des jetons API).
 
+## Champs secrets
+
+Les valeurs secrètes peuvent être écrites mais jamais relues, ni dans l'interface web ni via l'API :
+
+- Lorsque vous modifiez une connexion, les champs secrets sont vides. Laissez-les vides pour conserver la valeur actuelle, ou saisissez une nouvelle valeur pour la remplacer.
+- Pour rendre un champ secret à nouveau visible, vous devez saisir une nouvelle valeur.
+- Utilisez **Tester la connexion** sur la page de la connexion pour vérifier les valeurs enregistrées, secrets compris. Enregistrez d'abord vos modifications.
+
+Les notebooks et les pipelines reçoivent toutes les connexions de l'espace de travail, secrets compris, sous forme de variables d'environnement au démarrage. Un serveur de notebooks ne voit une connexion créée ou modifiée après son démarrage qu'une fois redémarré.
