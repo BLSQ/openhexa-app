@@ -1,10 +1,9 @@
-import { FormInstance } from "core/hooks/useForm";
 import { useTranslation } from "next-i18next";
-import { ConnectionForm } from "./utils";
+import { ConnectionFormProps } from "./utils";
+import SecretField from "./SecretField";
 import Field from "core/components/forms/Field";
 
-function PostgreSQLForm(props: { form: FormInstance<ConnectionForm> }) {
-  const { form } = props;
+function PostgreSQLForm({ form, editing }: ConnectionFormProps) {
   const { t } = useTranslation();
 
   return (
@@ -50,14 +49,13 @@ function PostgreSQLForm(props: { form: FormInstance<ConnectionForm> }) {
         fullWidth
       />
 
-      <Field
-        onChange={form.handleInputChange}
-        value={form.formData.password}
+      <SecretField
+        form={form}
+        editing={editing}
         name="password"
         help={t("Password to connect to the PostgreSQL server")}
         label={t("Password")}
         required
-        fullWidth
       />
     </>
   );

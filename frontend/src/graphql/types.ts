@@ -3439,6 +3439,7 @@ export type Mutation = {
   /** Stops a pipeline. */
   stopPipeline: StopPipelineResult;
   testConnection: TestConnectionResult;
+  testSavedConnection: TestConnectionResult;
   updateAccessmodAccessibilityAnalysis: UpdateAccessmodAccessibilityAnalysisResult;
   updateAccessmodFileset: UpdateAccessmodFilesetResult;
   updateAccessmodProject: UpdateAccessmodProjectResult;
@@ -4008,6 +4009,11 @@ export type MutationStopPipelineArgs = {
 
 export type MutationTestConnectionArgs = {
   input: TestConnectionInput;
+};
+
+
+export type MutationTestSavedConnectionArgs = {
+  input: TestSavedConnectionInput;
 };
 
 
@@ -6311,6 +6317,12 @@ export type TestConnectionResult = {
   success: Scalars['Boolean']['output'];
 };
 
+/** Represents the input for testing a saved connection. */
+export type TestSavedConnectionInput = {
+  /** The ID of the connection to test. */
+  id: Scalars['UUID']['input'];
+};
+
 export enum UpdateAccessmodAccessibilityAnalysisError {
   NameDuplicate = 'NAME_DUPLICATE',
   NotFound = 'NOT_FOUND'
@@ -6423,7 +6435,8 @@ export type UpdateAccessmodZonalStatisticsResult = {
 export enum UpdateConnectionError {
   InvalidSlug = 'INVALID_SLUG',
   NotFound = 'NOT_FOUND',
-  PermissionDenied = 'PERMISSION_DENIED'
+  PermissionDenied = 'PERMISSION_DENIED',
+  SecretValueRequired = 'SECRET_VALUE_REQUIRED'
 }
 
 /** Represents the input for updating a connection. */

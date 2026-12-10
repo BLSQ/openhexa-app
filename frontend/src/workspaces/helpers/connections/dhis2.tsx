@@ -1,11 +1,10 @@
-import { FormInstance } from "core/hooks/useForm";
 import dhis2Icon from "public/images/dhis2.svg";
-import { ConnectionForm } from "./utils";
+import { ConnectionFormProps } from "./utils";
+import SecretField from "./SecretField";
 import { useTranslation } from "next-i18next";
 import Field from "core/components/forms/Field/Field";
 
-function DHIS2Form(props: { form: FormInstance<ConnectionForm> }) {
-  const { form } = props;
+function DHIS2Form({ form, editing }: ConnectionFormProps) {
   const { t } = useTranslation();
 
   return (
@@ -36,14 +35,13 @@ function DHIS2Form(props: { form: FormInstance<ConnectionForm> }) {
         fullWidth
       />
 
-      <Field
-        onChange={form.handleInputChange}
-        value={form.formData.password}
+      <SecretField
+        form={form}
+        editing={editing}
         name="password"
         label={t("Password")}
         placeholder="district"
         required
-        fullWidth
       />
     </>
   );

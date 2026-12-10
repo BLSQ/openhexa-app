@@ -1,9 +1,9 @@
 import { ConnectionType } from "graphql/types";
-export { convertFieldsToInput } from "./utils";
+export { convertFieldsToInput, keepEmptySecrets } from "./utils";
 export type { ConnectionForm, FieldForm } from "./utils";
 
 import postgresql from "./postgresql";
-import { ConnectionDefinition } from "./utils";
+import { ConnectionDefinition, convertFieldsToInput, FieldForm } from "./utils";
 import custom from "./custom";
 import s3 from "./s3";
 import gcs from "./gcs";
@@ -20,3 +20,16 @@ const Connections: { [key in ConnectionType]: ConnectionDefinition } = {
 };
 
 export default Connections;
+
+export function formToFieldsInput(
+  type: ConnectionType,
+  values: { [key: string]: any },
+) {
+  return type === ConnectionType.Custom
+    ? (values.fields ?? []).map((field: FieldForm) => ({
+        code: field.code,
+        value: field.value,
+        secret: Boolean(field.secret),
+      }))
+    : convertFieldsToInput(Connections[type], values);
+}

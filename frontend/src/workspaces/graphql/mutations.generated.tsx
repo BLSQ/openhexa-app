@@ -181,6 +181,13 @@ export type TestConnectionMutationVariables = Types.Exact<{
 
 export type TestConnectionMutation = { __typename?: 'Mutation', testConnection: { __typename?: 'TestConnectionResult', success: boolean, errors?: string | null } };
 
+export type TestSavedConnectionMutationVariables = Types.Exact<{
+  input: Types.TestSavedConnectionInput;
+}>;
+
+
+export type TestSavedConnectionMutation = { __typename?: 'Mutation', testSavedConnection: { __typename?: 'TestConnectionResult', success: boolean, errors?: string | null } };
+
 export type DuplicateWorkspaceMutationVariables = Types.Exact<{
   input: Types.DuplicateWorkspaceInput;
 }>;
@@ -1117,6 +1124,40 @@ export function useTestConnectionMutation(baseOptions?: Apollo.MutationHookOptio
 export type TestConnectionMutationHookResult = ReturnType<typeof useTestConnectionMutation>;
 export type TestConnectionMutationResult = Apollo.MutationResult<TestConnectionMutation>;
 export type TestConnectionMutationOptions = Apollo.BaseMutationOptions<TestConnectionMutation, TestConnectionMutationVariables>;
+export const TestSavedConnectionDocument = gql`
+    mutation testSavedConnection($input: TestSavedConnectionInput!) {
+  testSavedConnection(input: $input) {
+    success
+    errors
+  }
+}
+    `;
+export type TestSavedConnectionMutationFn = Apollo.MutationFunction<TestSavedConnectionMutation, TestSavedConnectionMutationVariables>;
+
+/**
+ * __useTestSavedConnectionMutation__
+ *
+ * To run a mutation, you first call `useTestSavedConnectionMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useTestSavedConnectionMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [testSavedConnectionMutation, { data, loading, error }] = useTestSavedConnectionMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useTestSavedConnectionMutation(baseOptions?: Apollo.MutationHookOptions<TestSavedConnectionMutation, TestSavedConnectionMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useMutation<TestSavedConnectionMutation, TestSavedConnectionMutationVariables>(TestSavedConnectionDocument, options);
+      }
+export type TestSavedConnectionMutationHookResult = ReturnType<typeof useTestSavedConnectionMutation>;
+export type TestSavedConnectionMutationResult = Apollo.MutationResult<TestSavedConnectionMutation>;
+export type TestSavedConnectionMutationOptions = Apollo.BaseMutationOptions<TestSavedConnectionMutation, TestSavedConnectionMutationVariables>;
 export const DuplicateWorkspaceDocument = gql`
     mutation DuplicateWorkspace($input: DuplicateWorkspaceInput!) {
   duplicateWorkspace(input: $input) {

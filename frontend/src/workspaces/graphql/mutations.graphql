@@ -254,6 +254,13 @@ mutation testConnection($input: TestConnectionInput!) {
   }
 }
 
+mutation testSavedConnection($input: TestSavedConnectionInput!) {
+  testSavedConnection(input: $input) {
+    success
+    errors
+  }
+}
+
 mutation DuplicateWorkspace($input: DuplicateWorkspaceInput!) {
   duplicateWorkspace(input: $input) {
     success
