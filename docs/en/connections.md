@@ -42,3 +42,13 @@ A unique identifier is added to the connection based on the connection's name.
 Custom connections are useful for storing credentials for systems that OpenHEXA doesn't support natively.
 
 Like built-in connections, custom connections have a name and an optional description. You can add any number of fields to your custom connection and flag them as secret if they contain sensitive information (like passwords or API tokens).
+
+## Secret fields
+
+Secret values can be written but never read back, neither in the web interface nor through the API:
+
+- When you edit a connection, secret fields start empty. Leave them empty to keep the current value, or type a new one to replace it.
+- To make a secret field plain again, you must enter a new value.
+- Use **Test connection** on the connection page to check the saved values, secrets included. Save your changes first.
+
+Notebooks and pipelines receive every connection of the workspace, secrets included, as environment variables when they start. A notebook server only sees a connection created or changed after it started once it is restarted.

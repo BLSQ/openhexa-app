@@ -172,6 +172,8 @@ iaso_conn = workspace.get_connection("identifier")
 response = requests.get(f"{custom_conn.server_url}/{custom_conn.api_version}")
 ```
 
+Inside OpenHEXA, notebooks and pipelines read connections from environment variables. The API never returns secret values, so code running elsewhere (for example a pipeline run locally with a workspace token) must define the connection itself, under `connections` in `workspace.yaml` or as environment variables (`MY_DHIS2=DHIS2`, `MY_DHIS2_URL=...`, `MY_DHIS2_PASSWORD=...`).
+
 ## Working with datasets
 
 Here is an example of how to use the OpenHEXA SDK to work with a dataset:
