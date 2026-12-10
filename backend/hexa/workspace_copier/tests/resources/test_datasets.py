@@ -12,6 +12,7 @@ from hexa.workspace_copier.resources.datasets import (
     _list_source_datasets,
     _relative_uri,
     _select_versions,
+    _transfer_file,
 )
 from hexa.workspace_copier.results import CopyResult, DatasetsResult
 from hexa.workspace_copier.transport import GraphQLError
@@ -392,3 +393,68 @@ class DatasetsCopierOptionsTest(SimpleTestCase):
         )
 
         self.assertIs(mock_select.call_args.args[3], True)
+
+
+UPLOAD_URL = "https://account.blob.core.windows.net/hexa-datasets/td-1/tv-1/data.csv?sig=signature"
+UPLOAD_HEADERS = {"x-ms-blob-type": "BlockBlob", "Content-Type": "text/csv"}
+
+
+class TransferFileTest(SimpleTestCase):
+    def setUp(self):
+        self.target = Endpoint(MagicMock(), "tgt")
+        self.http_client = MagicMock()
+        download = MagicMock(is_success=True)
+        download.iter_bytes.return_value = [b"0123456789"]
+        self.http_client.stream.return_value.__enter__.return_value = download
+
+    def _transfer(self):
+        return _transfer_file(
+            self.target,
+            {"contentType": "text/csv"},
+            "data.csv",
+            "tv-1",
+            "https://download",
+            self.http_client,
+        )
+
+    @patch("hexa.workspace_copier.resources.datasets._register_uploaded_file")
+    @patch("hexa.workspace_copier.resources.datasets.upload_to_storage")
+    @patch("hexa.workspace_copier.resources.datasets._prepare_upload")
+    def test_the_downloaded_bytes_are_uploaded_then_registered(
+        self, mock_prepare, mock_upload, mock_register
+    ):
+        mock_prepare.return_value = (UPLOAD_URL, UPLOAD_HEADERS)
+        uploaded = []
+        mock_upload.side_effect = lambda url, headers, buffer, http, **kwargs: (
+            uploaded.append((url, headers, buffer.read(), kwargs["label"]))
+        )
+
+        self.assertEqual(self._transfer(), 10)
+
+        self.assertEqual(
+            uploaded, [(UPLOAD_URL, UPLOAD_HEADERS, b"0123456789", "data.csv")]
+        )
+        mock_register.assert_called_once_with(
+            self.target.client, "tv-1", "data.csv", "text/csv"
+        )
+
+    @patch("hexa.workspace_copier.resources.datasets._register_uploaded_file")
+    @patch("hexa.workspace_copier.resources.datasets.upload_to_storage")
+    @patch("hexa.workspace_copier.resources.datasets._prepare_upload")
+    def test_an_expired_upload_url_is_refreshed_for_the_same_file(
+        self, mock_prepare, mock_upload, mock_register
+    ):
+        refreshed_url = UPLOAD_URL.replace("signature", "refreshed")
+        mock_prepare.side_effect = [
+            (UPLOAD_URL, UPLOAD_HEADERS),
+            (refreshed_url, UPLOAD_HEADERS),
+        ]
+
+        self._transfer()
+
+        refresh_url = mock_upload.call_args.kwargs["refresh_url"]
+        self.assertEqual(refresh_url(), refreshed_url)
+        self.assertEqual(
+            mock_prepare.call_args.args,
+            (self.target.client, "tv-1", "data.csv", "text/csv"),
+        )
