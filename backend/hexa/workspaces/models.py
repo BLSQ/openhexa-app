@@ -1,4 +1,5 @@
 import hashlib
+import json
 import re
 import secrets
 import string
@@ -676,6 +677,65 @@ class ConnectionManager(models.Manager):
         return connection
 
 
+# Variables a connection must not set in notebook servers and pipeline runs, which other
+# members also use: the platform's own, and those that change how programs start, run or
+# reach the network. Platform variables are listed by name, since "hexa-*" is a common
+# connection slug. Add any new variable set in notebook or pipeline pods here.
+RESERVED_ENV_NAMES = frozenset(
+    {
+        "PATH",
+        "HOME",
+        "USER",
+        "SHELL",
+        "ENV",
+        "LANG",
+        "TERM",
+        "PWD",
+        "TMPDIR",
+        "HTTP_PROXY",
+        "HTTPS_PROXY",
+        "ALL_PROXY",
+        "NO_PROXY",
+        "HEXA_API_URL",
+        "HEXA_DEBUG",
+        "HEXA_DISABLE_USER_AGENT_PATCH",
+        "HEXA_ENVIRONMENT",
+        "HEXA_LOG_LEVEL",
+        "HEXA_NOTEBOOK_PATH",
+        "HEXA_PIPELINE_CODE",
+        "HEXA_PIPELINE_NAME",
+        "HEXA_PIPELINE_TYPE",
+        "HEXA_PROFILE",
+        "HEXA_RUN_ID",
+        "HEXA_SERVER_URL",
+        "HEXA_TOKEN",
+        "HEXA_VERIFY_SSL",
+        "HEXA_WORKSPACE",
+    }
+)
+RESERVED_ENV_PREFIXES = (
+    "HEXA_CONNECTION_",
+    "HEXA_AI_",
+    "WORKSPACE_",
+    "AWS_",
+    "GOOGLE_",
+    "LD_",
+    "JUPYTER",
+    "CONDA",
+    "PIP_",
+    "NB_",
+    "R_",
+    "BASH_",
+    "GIT_",
+    "SSL_",
+    "REQUESTS_",
+    "CURL_",
+)
+# Python's own variables (PYTHONPATH, PYTHONSTARTUP...) have no underscore after the
+# prefix, unlike a connection slug such as "python-api".
+PYTHON_ENV_NAME = re.compile(r"PYTHON[A-Z]+")
+
+
 class ConnectionType(models.TextChoices):
     S3 = "S3", _("S3 Bucket")
     GCS = "GCS", _("GCS Bucket")
@@ -794,10 +854,33 @@ class Connection(models.Model):
     def env_variables(self) -> dict[str, str]:
         """The environment variables the SDKs build this connection from.
 
-        `<SLUG>` holds the connection type and `<SLUG>_<CODE>` each field value.
+        `HEXA_CONNECTION_<SLUG>` holds the connection as JSON, shaped like the API's
+        `connectionBySlug`, so field codes keep their case. Built-in types also get the
+        legacy `<SLUG>` and `<SLUG>_<CODE>` variables, read by SDKs released before the JSON
+        one. Custom connections don't: those SDKs lowercase field codes and take every
+        variable sharing the prefix, so they keep reading custom connections from the API.
         """
         prefix = stringcase.constcase(self.slug.lower())
-        values = {f.code: f.value for f in self.fields.all()}
+        fields = list(self.fields.all())
+        env = (
+            {}
+            if self.connection_type == ConnectionType.CUSTOM
+            else self._legacy_env_variables(prefix, {f.code: f.value for f in fields})
+        )
+        env[f"HEXA_CONNECTION_{prefix}"] = json.dumps(
+            {
+                "type": self.connection_type,
+                "fields": [
+                    {"code": f.code, "value": f.value, "secret": f.secret}
+                    for f in fields
+                ],
+            }
+        )
+        return env
+
+    def _legacy_env_variables(
+        self, prefix: str, values: dict[str, str]
+    ) -> dict[str, str]:
         env = {prefix: self.connection_type}
         env.update(
             {
@@ -817,6 +900,16 @@ class Connection(models.Model):
                 f"postgresql://{quote(v['username'], safe='')}:{quote(v['password'], safe='')}"
                 f"@{v['host']}:{v['port']}/{v['db_name']}"
             )
+
+        # All or nothing: an SDK finding only some of the variables would build the
+        # connection with empty fields instead of falling back to the API.
+        if any(
+            name in RESERVED_ENV_NAMES
+            or name.startswith(RESERVED_ENV_PREFIXES)
+            or PYTHON_ENV_NAME.fullmatch(name)
+            for name in env
+        ):
+            return {}
         return env
 
 

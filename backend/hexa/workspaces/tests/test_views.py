@@ -366,6 +366,8 @@ class ViewsTest(TestCase):
         self.assertEqual("DHIS2", env["MY_DHIS2"])
         self.assertEqual("https://dhis2", env["MY_DHIS2_URL"])
         self.assertEqual("s3cret", env["MY_DHIS2_PASSWORD"])
+        self.assertIn("HEXA_CONNECTION_MY_DHIS2", env)
+        self.assertIn("HEXA_CONNECTION_WORKSPACE_DATABASE", env)
         self.assertEqual(self.WORKSPACE.db_password, env["WORKSPACE_DATABASE_PASSWORD"])
 
     def create_org_admin_workspace(self):
