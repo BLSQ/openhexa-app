@@ -18,6 +18,8 @@ from django_otp.plugins.otp_email.models import EmailDevice
 
 from hexa.analytics.api import track
 from hexa.core.string import generate_short_name, remove_whitespace
+from hexa.security_events.api import record
+from hexa.security_events.models import SecurityEventType
 from hexa.user_management.models import (
     AiSettings,
     AlreadyExists,
@@ -321,6 +323,7 @@ def resolve_set_password(_, info, input, **kwargs):
 
         user.set_password(password1)
         user.save()
+        record(SecurityEventType.PASSWORD_RESET, target=user, user=user.email)
         return {"success": True}
     else:
         return {"success": False, "error": "INVALID_TOKEN"}
@@ -441,6 +444,11 @@ def resolve_verify_token(_, info, **kwargs):
     elif user_device.verify_token(token):
         user_device.confirmed = True
         user_device.save()
+        record(
+            SecurityEventType.TWO_FACTOR_ENABLED,
+            target=request.user,
+            device=type(user_device).__name__,
+        )
         django_otp.login(request, user_device)
         return {"success": True, "errors": []}
 
@@ -478,6 +486,7 @@ def resolve_disable_two_factor(_, info, **kwargs):
 
     for device in devices:
         device.delete()
+    record(SecurityEventType.TWO_FACTOR_DISABLED, target=request.user)
 
     return {"success": True}
 

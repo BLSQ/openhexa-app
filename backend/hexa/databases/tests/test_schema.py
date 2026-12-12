@@ -7,6 +7,7 @@ from hexa.core.test import GraphQLTestCase
 from hexa.databases.tests.helpers import provision_workspace_database
 from hexa.databases.utils import TableRowsPage
 from hexa.plugins.connector_postgresql.models import Database
+from hexa.security_events.models import SecurityEvent, SecurityEventType
 from hexa.user_management.models import User
 from hexa.workspaces.models import (
     WorkspaceMembership,
@@ -401,4 +402,11 @@ class DatabaseTest(GraphQLTestCase):
                 "errors": [],
             },
             r["data"]["generateNewDatabasePassword"],
+        )
+        event = SecurityEvent.objects.get(
+            type=SecurityEventType.DATABASE_PASSWORD_ROTATED
+        )
+        self.assertEqual(
+            (event.actor_id, event.workspace_id, event.details["role"]),
+            (self.USER_JULIA.id, self.WORKSPACE.id, "rw"),
         )

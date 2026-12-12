@@ -37,6 +37,7 @@ from hexa.core.sse import (
 from hexa.core.views_utils import disable_cors
 from hexa.pipelines.models import Environment, PipelineRunLogLevel
 from hexa.plugins.connector_airflow.models import DAG
+from hexa.security_events.decorators import audit_credentials
 
 from .credentials import PipelinesCredentials
 from .models import (
@@ -89,6 +90,7 @@ def environment_sync(
 
 @require_POST
 @csrf_exempt  # TODO: we should remove this
+@audit_credentials()
 def credentials(request: HttpRequest) -> HttpResponse:
     """This API endpoint is called by the pipelines component to get credentials for Airflow DAGs."""
     auth_type, token = request.headers.get("Authorization", " ").split(" ")

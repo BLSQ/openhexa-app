@@ -7,6 +7,8 @@ from oauth2_provider.models import AccessToken, Application, Grant, RefreshToken
 
 from hexa.mcp.models import MCPConnection
 from hexa.mcp.protocol import get_tools_catalogue
+from hexa.security_events.api import record
+from hexa.security_events.models import SecurityEventType
 from hexa.user_management.models import Organization, User
 from hexa.workspaces.models import Workspace
 
@@ -107,6 +109,20 @@ def uncovered_workspaces(
     ]
 
 
+def record_grant(connection: MCPConnection, action: str) -> None:
+    record(
+        SecurityEventType.MCP_CONNECTION_CHANGED,
+        target=connection,
+        action=action,
+        application=connection.application.name,
+        workspaces=sorted(connection.workspaces.values_list("slug", flat=True)),
+        organizations=sorted(
+            str(pk) for pk in connection.organizations.values_list("id", flat=True)
+        ),
+        tools=connection.tools,
+    )
+
+
 @mcp_mutations.field("authorizeMCPConnection")
 def resolve_authorize_mcp_connection(_, info, **kwargs):
     request: HttpRequest = info.context["request"]
@@ -128,11 +144,9 @@ def resolve_authorize_mcp_connection(_, info, **kwargs):
     )
     if created:
         connection.supersede_earlier_registrations()
-    return {
-        "success": True,
-        "errors": [],
-        "mcp_connection": apply_grant(connection, input, scope),
-    }
+    connection = apply_grant(connection, input, scope)
+    record_grant(connection, "authorized")
+    return {"success": True, "errors": [], "mcp_connection": connection}
 
 
 @mcp_mutations.field("updateMCPConnection")
@@ -148,11 +162,9 @@ def resolve_update_mcp_connection(_, info, **kwargs):
     if error:
         return {"success": False, "errors": [error], "mcp_connection": None}
 
-    return {
-        "success": True,
-        "errors": [],
-        "mcp_connection": apply_grant(connection, input, scope),
-    }
+    connection = apply_grant(connection, input, scope)
+    record_grant(connection, "updated")
+    return {"success": True, "errors": [], "mcp_connection": connection}
 
 
 @mcp_mutations.field("revokeMCPConnection")
@@ -170,6 +182,7 @@ def resolve_revoke_mcp_connection(_, info, **kwargs):
         RefreshToken.objects.filter(**token_filter).delete()
         AccessToken.objects.filter(**token_filter).delete()
         Grant.objects.filter(**token_filter).delete()
+        record_grant(connection, "revoked")
         connection.delete()
 
     return {"success": True, "errors": []}

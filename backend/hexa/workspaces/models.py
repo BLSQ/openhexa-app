@@ -30,6 +30,8 @@ from hexa.databases.api import (
 )
 from hexa.datasets.models import Dataset
 from hexa.files import storage
+from hexa.security_events.api import record
+from hexa.security_events.models import SecurityEventType
 from hexa.user_management.models import (
     Organization,
     OrganizationInvitation,
@@ -428,6 +430,7 @@ class Workspace(Base):
 
         setattr(self, "db_password", new_password)
         self.save()
+        record(SecurityEventType.DATABASE_PASSWORD_ROTATED, workspace=self, role="rw")
 
     def generate_new_database_ro_password(self, *, principal: User):
         if not principal.has_perm("workspaces.update_workspace", self):
@@ -438,6 +441,7 @@ class Workspace(Base):
 
         self.db_ro_password = new_password
         self.save()
+        record(SecurityEventType.DATABASE_PASSWORD_ROTATED, workspace=self, role="ro")
 
 
 class WorkspaceMembershipQuerySet(BaseQuerySet):
