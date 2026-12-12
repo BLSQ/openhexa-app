@@ -54,6 +54,6 @@ enum RemoveWebappFromShortcutsError {
 }
 
 extend type Mutation {
-  addWebappToShortcuts(input: AddWebappToShortcutsInput!): AddWebappToShortcutsResult! @loginRequired
-  removeWebappFromShortcuts(input: RemoveWebappFromShortcutsInput!): RemoveWebappFromShortcutsResult! @loginRequired
+  addWebappToShortcuts(input: AddWebappToShortcutsInput!): AddWebappToShortcutsResult!
+  removeWebappFromShortcuts(input: RemoveWebappFromShortcutsInput!): RemoveWebappFromShortcutsResult!
 }

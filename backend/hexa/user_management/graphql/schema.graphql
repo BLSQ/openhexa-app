@@ -271,7 +271,7 @@ extend type Query {
     """
     Search users.
     """
-    users(query: String!, workspaceSlug: String, organizationId: UUID): [User!]! @loginRequired
+    users(query: String!, workspaceSlug: String, organizationId: UUID): [User!]!
 }
 
 """
@@ -541,12 +541,12 @@ extend type Mutation {
     """
     Updates the profile of the currently authenticated user.
     """
-    updateUser(input: UpdateUserInput!): UpdateUserResult! @loginRequired
+    updateUser(input: UpdateUserInput!): UpdateUserResult!
 
     """
     Updates the AI settings of the currently authenticated user.
     """
-    updateOrganizationAiSettings(input: UpdateOrganizationAiSettingsInput!): UpdateOrganizationAiSettingsResult! @loginRequired
+    updateOrganizationAiSettings(input: UpdateOrganizationAiSettingsInput!): UpdateOrganizationAiSettingsResult!
 
     """
     Verifies a device for two-factor authentication.
@@ -566,12 +566,12 @@ extend type Mutation {
     """
     Enables two-factor authentication for the currently authenticated user.
     """
-    enableTwoFactor(input: EnableTwoFactorInput): EnableTwoFactorResult! @loginRequired
+    enableTwoFactor(input: EnableTwoFactorInput): EnableTwoFactorResult!
 
     """
     Disables two-factor authentication for the currently authenticated user.
     """
-    disableTwoFactor(input: DisableTwoFactorInput): DisableTwoFactorResult! @loginRequired
+    disableTwoFactor(input: DisableTwoFactorInput): DisableTwoFactorResult!
 }
 
 """
@@ -802,11 +802,11 @@ extend type Query {
 }
 extend type Mutation {
     # Creates a new team.
-    createTeam(input: CreateTeamInput!): CreateTeamResult! @loginRequired
+    createTeam(input: CreateTeamInput!): CreateTeamResult!
     # Updates an existing team.
-    updateTeam(input: UpdateTeamInput!): UpdateTeamResult! @loginRequired
+    updateTeam(input: UpdateTeamInput!): UpdateTeamResult!
     # Deletes an existing team.
-    deleteTeam(input: DeleteTeamInput!): DeleteTeamResult! @loginRequired
+    deleteTeam(input: DeleteTeamInput!): DeleteTeamResult!
 }
 
 """
@@ -1081,11 +1081,11 @@ enum DeleteMembershipError {
 
 extend type Mutation {
     # Creates a new membership in a team.
-    createMembership(input: CreateMembershipInput!): CreateMembershipResult! @loginRequired
+    createMembership(input: CreateMembershipInput!): CreateMembershipResult!
     # Updates an existing membership in a team.
-    updateMembership(input: UpdateMembershipInput!): UpdateMembershipResult! @loginRequired
+    updateMembership(input: UpdateMembershipInput!): UpdateMembershipResult!
     # Deletes an existing membership in a team.
-    deleteMembership(input: DeleteMembershipInput!): DeleteMembershipResult! @loginRequired
+    deleteMembership(input: DeleteMembershipInput!): DeleteMembershipResult!
 }
 
 """
@@ -1497,8 +1497,8 @@ extend type Query {
     Retrieves a list of organizations.
     If directMembershipOnly is true, only returns organizations where the user is a direct member (not via workspace access).
     """
-    organizations(directMembershipOnly: Boolean): [Organization!]! @loginRequired
-    organization(id: UUID!): Organization @loginRequired
+    organizations(directMembershipOnly: Boolean): [Organization!]!
+    organization(id: UUID!): Organization
 }
 
 """
@@ -2512,21 +2512,21 @@ enum UpdateOrganizationSubscriptionError {
 }
 
 extend type Mutation {
-    inviteOrganizationMember(input: InviteOrganizationMemberInput!): InviteOrganizationMemberResult! @loginRequired
-    updateOrganizationMember(input: UpdateOrganizationMemberInput!): UpdateOrganizationMemberResult! @loginRequired
-    updateExternalCollaborator(input: UpdateExternalCollaboratorInput!): UpdateExternalCollaboratorResult! @loginRequired
-    deleteOrganizationMember(input: DeleteOrganizationMemberInput!): DeleteOrganizationMemberResult! @loginRequired
-    deleteExternalCollaborator(input: DeleteExternalCollaboratorInput!): DeleteExternalCollaboratorResult! @loginRequired
-    convertExternalCollaboratorToMember(input: ConvertExternalCollaboratorToMemberInput!): ConvertExternalCollaboratorToMemberResult! @loginRequired
+    inviteOrganizationMember(input: InviteOrganizationMemberInput!): InviteOrganizationMemberResult!
+    updateOrganizationMember(input: UpdateOrganizationMemberInput!): UpdateOrganizationMemberResult!
+    updateExternalCollaborator(input: UpdateExternalCollaboratorInput!): UpdateExternalCollaboratorResult!
+    deleteOrganizationMember(input: DeleteOrganizationMemberInput!): DeleteOrganizationMemberResult!
+    deleteExternalCollaborator(input: DeleteExternalCollaboratorInput!): DeleteExternalCollaboratorResult!
+    convertExternalCollaboratorToMember(input: ConvertExternalCollaboratorToMemberInput!): ConvertExternalCollaboratorToMemberResult!
     deleteOrganizationInvitation(input: DeleteOrganizationInvitationInput!): DeleteOrganizationInvitationResult!
-        @loginRequired
+
     resendOrganizationInvitation(input: ResendOrganizationInvitationInput!): ResendOrganizationInvitationResult!
-        @loginRequired
-    updateOrganization(input: UpdateOrganizationInput!): UpdateOrganizationResult! @loginRequired
-    deleteOrganization(input: DeleteOrganizationInput!): DeleteOrganizationResult! @loginRequired
-    createOrganization(input: CreateOrganizationInput!): CreateOrganizationResult! @loginRequired
-    createSelfHostedOrganization(input: CreateSelfHostedOrganizationInput!): CreateOrganizationResult! @loginRequired
-    updateOrganizationSubscription(input: UpdateOrganizationSubscriptionInput!): UpdateOrganizationSubscriptionResult! @loginRequired
+
+    updateOrganization(input: UpdateOrganizationInput!): UpdateOrganizationResult!
+    deleteOrganization(input: DeleteOrganizationInput!): DeleteOrganizationResult!
+    createOrganization(input: CreateOrganizationInput!): CreateOrganizationResult!
+    createSelfHostedOrganization(input: CreateSelfHostedOrganizationInput!): CreateOrganizationResult!
+    updateOrganizationSubscription(input: UpdateOrganizationSubscriptionInput!): UpdateOrganizationSubscriptionResult!
     signup(input: SignupInput!): SignupResult! @public
 }
 

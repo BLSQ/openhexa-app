@@ -417,9 +417,9 @@ type DeleteSavedQueryResult {
 
 extend type Mutation {
   "Creates a new saved query in a workspace."
-  createSavedQuery(input: CreateSavedQueryInput!): CreateSavedQueryResult! @loginRequired
+  createSavedQuery(input: CreateSavedQueryInput!): CreateSavedQueryResult!
   "Updates an existing saved query."
-  updateSavedQuery(input: UpdateSavedQueryInput!): UpdateSavedQueryResult! @loginRequired
+  updateSavedQuery(input: UpdateSavedQueryInput!): UpdateSavedQueryResult!
   "Deletes a saved query."
-  deleteSavedQuery(input: DeleteSavedQueryInput!): DeleteSavedQueryResult! @loginRequired
+  deleteSavedQuery(input: DeleteSavedQueryInput!): DeleteSavedQueryResult!
 }

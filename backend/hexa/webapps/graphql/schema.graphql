@@ -377,16 +377,16 @@ type WebappsPage {
 
 extend type Query {
   webapp(workspaceSlug: String!, slug: String!): Webapp @public
-  webapps(workspaceSlug: String, favorite: Boolean, page: Int, perPage: Int): WebappsPage! @loginRequired
-  supersetInstances(workspaceSlug: String!): [SupersetInstance!]! @loginRequired
-  readWebappFile(workspaceSlug: String!, webappSlug: String!, path: String!, startLine: Int, endLine: Int): ReadWebappFileResult! @loginRequired
+  webapps(workspaceSlug: String, favorite: Boolean, page: Int, perPage: Int): WebappsPage!
+  supersetInstances(workspaceSlug: String!): [SupersetInstance!]!
+  readWebappFile(workspaceSlug: String!, webappSlug: String!, path: String!, startLine: Int, endLine: Int): ReadWebappFileResult!
 }
 
 extend type Mutation {
-  createWebapp(input: CreateWebappInput!): CreateWebappResult! @loginRequired
-  updateWebapp(input: UpdateWebappInput!): UpdateWebappResult! @loginRequired
-  editWebappFile(input: EditWebappFileInput!): EditWebappFileResult! @loginRequired
-  deleteWebapp(input: DeleteWebappInput!): DeleteWebappResult! @loginRequired
-  addToFavorites(input: AddToFavoritesInput!): AddToFavoritesResult! @loginRequired
-  removeFromFavorites(input: RemoveFromFavoritesInput!): RemoveFromFavoritesResult! @loginRequired
+  createWebapp(input: CreateWebappInput!): CreateWebappResult!
+  updateWebapp(input: UpdateWebappInput!): UpdateWebappResult!
+  editWebappFile(input: EditWebappFileInput!): EditWebappFileResult!
+  deleteWebapp(input: DeleteWebappInput!): DeleteWebappResult!
+  addToFavorites(input: AddToFavoritesInput!): AddToFavoritesResult!
+  removeFromFavorites(input: RemoveFromFavoritesInput!): RemoveFromFavoritesResult!
 }

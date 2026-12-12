@@ -559,28 +559,28 @@ extend type Organization {
 
 extend type Mutation {
   "Create a new dataset."
-  createDataset(input: CreateDatasetInput!): CreateDatasetResult! @loginRequired
+  createDataset(input: CreateDatasetInput!): CreateDatasetResult!
   "Update a dataset."
-  updateDataset(input: UpdateDatasetInput!): UpdateDatasetResult! @loginRequired
+  updateDataset(input: UpdateDatasetInput!): UpdateDatasetResult!
   "Delete a dataset."
-  deleteDataset(input: DeleteDatasetInput!): DeleteDatasetResult! @loginRequired
+  deleteDataset(input: DeleteDatasetInput!): DeleteDatasetResult!
   "Create a new dataset version."
-  createDatasetVersion(input: CreateDatasetVersionInput!): CreateDatasetVersionResult! @loginRequired
+  createDatasetVersion(input: CreateDatasetVersionInput!): CreateDatasetVersionResult!
   "Update a dataset version."
-  updateDatasetVersion(input: UpdateDatasetVersionInput!): UpdateDatasetVersionResult! @loginRequired
+  updateDatasetVersion(input: UpdateDatasetVersionInput!): UpdateDatasetVersionResult!
   "Delete a dataset version."
-  deleteDatasetVersion(input: DeleteDatasetVersionInput!): DeleteDatasetVersionResult! @loginRequired
+  deleteDatasetVersion(input: DeleteDatasetVersionInput!): DeleteDatasetVersionResult!
   "Create dataset version file upload url."
-  generateDatasetUploadUrl(input: GenerateDatasetUploadUrlInput!): GenerateDatasetUploadUrlResult! @loginRequired
+  generateDatasetUploadUrl(input: GenerateDatasetUploadUrlInput!): GenerateDatasetUploadUrlResult!
   "Create a new file in a dataset version."
-  createDatasetVersionFile(input: CreateDatasetVersionFileInput!): CreateDatasetVersionFileResult! @loginRequired
+  createDatasetVersionFile(input: CreateDatasetVersionFileInput!): CreateDatasetVersionFileResult!
   "Prepare to download a file in a dataset version. Files of public datasets can be downloaded by anyone, anonymous included."
   prepareVersionFileDownload(input: PrepareVersionFileDownloadInput!): PrepareVersionFileDownloadResult! @public
   "Link a dataset with a workspace."
-  linkDataset(input: LinkDatasetInput!): LinkDatasetResult! @loginRequired
+  linkDataset(input: LinkDatasetInput!): LinkDatasetResult!
   "Delete a dataset link."
-  deleteDatasetLink(input: DeleteDatasetLinkInput!): DeleteDatasetLinkResult! @loginRequired
+  deleteDatasetLink(input: DeleteDatasetLinkInput!): DeleteDatasetLinkResult!
   "Pin or unpin a dataset for a workspace."
-  pinDataset(input: PinDatasetInput!): PinDatasetResult! @loginRequired
+  pinDataset(input: PinDatasetInput!): PinDatasetResult!
 }
 
