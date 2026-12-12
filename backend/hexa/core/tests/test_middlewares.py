@@ -47,3 +47,15 @@ class SSEAwareGZipMiddlewareTest(TestCase):
         ).process_response(request, HttpResponse("<html>" + "x" * 500))
 
         self.assertEqual("gzip", response["Content-Encoding"])
+
+    def test_head_response_keeps_content_length(self):
+        request = RequestFactory().head("/files/dl/token/", HTTP_ACCEPT_ENCODING="gzip")
+        response = HttpResponse("x" * 500)
+        response["Content-Length"] = 500
+
+        response = SSEAwareGZipMiddleware(lambda r: response).process_response(
+            request, response
+        )
+
+        self.assertNotIn("Content-Encoding", response)
+        self.assertEqual("500", response["Content-Length"])

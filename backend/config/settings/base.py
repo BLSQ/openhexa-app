@@ -240,8 +240,9 @@ if "CORS_ALLOWED_ORIGIN_REGEXES" in os.environ:
 CORS_PATTERNS = [
     r"^/graphql/(\w+/)?",
     r"^/analytics/track/",
-    # Public files set a wildcard origin themselves, incompatible with credentialed CORS
-    r"^/files/(?![-a-z0-9]+/public/)[\w/]+/?$",
+    # Public files and download links set a wildcard origin themselves, incompatible
+    # with credentialed CORS
+    r"^/files/(?![-a-z0-9]+/public/|dl/)[\w/]+/?$",
     r"^/mcp/",
     r"^/oauth/",
     r"^/\.well-known/",
@@ -253,6 +254,8 @@ CORS_ALLOW_CREDENTIALS = True
 
 CORS_ALLOW_HEADERS = list(default_headers) + [
     "sentry-trace",
+    # Web app pages read filesystem download links in slices
+    "range",
 ]
 
 # CSRF

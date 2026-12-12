@@ -45,7 +45,7 @@ https://<your-openhexa-instance>/files/<workspace_slug>/public/<path_inside_publ
 
 For example, `public/maps/regions.pmtiles` is served at `/files/<workspace_slug>/public/maps/regions.pmtiles`.
 
-- The URL redirects to a short-lived download link of the storage backend. On cloud storage (Google Cloud Storage, S3, Azure), range requests are supported. The local filesystem backend always returns the whole file.
+- The URL redirects to a short-lived download link of the storage backend. Range requests are supported on every storage backend, so map libraries and tools such as DuckDB can read only the parts of a file they need.
 - Files are always sent as downloads: opening a link in a browser tab downloads the file instead of displaying it. Reading them from code (`fetch()`, `<img>`, map libraries) is not affected.
 - Any website can fetch these files (CORS is open to all origins). On Azure, cross-origin access also requires CORS to be configured on the storage account, as OpenHEXA does not set it up.
 - Folder contents are never listed, and files outside the `public` folder, or whose name starts with a ".", are never served.
