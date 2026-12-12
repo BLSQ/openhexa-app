@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.26.0](https://github.com/BLSQ/openhexa-app/compare/5.25.0...5.26.0) (2026-12-12)
+
+
+### Features
+
+* **airflow dag:** dag token salt + remove pipelineToken mutation ([#2345](https://github.com/BLSQ/openhexa-app/issues/2345)) ([d3f9367](https://github.com/BLSQ/openhexa-app/commit/d3f93677940568c9f0655dc1168e608312d09ebc))
+
 ## [5.25.0](https://github.com/BLSQ/openhexa-app/compare/5.24.2...5.25.0) (2026-12-08)
 
 
