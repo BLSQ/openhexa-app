@@ -611,7 +611,7 @@ extend type Query {
     accessmodAccessRequests(page: Int, perPage: Int): AccessmodAccessRequestPage!
 }
 extend type Mutation {
-    requestAccessmodAccess(input: RequestAccessmodAccessInput!): RequestAccessmodAccessInputResult!
+    requestAccessmodAccess(input: RequestAccessmodAccessInput!): RequestAccessmodAccessInputResult! @public
     approveAccessmodAccessRequest(input: ApproveAccessmodAccessRequestInput!): ApproveAccessmodAccessRequestResult! @loginRequired
     denyAccessmodAccessRequest(input: DenyAccessmodAccessRequestInput!): DenyAccessmodAccessRequestResult! @loginRequired
 }

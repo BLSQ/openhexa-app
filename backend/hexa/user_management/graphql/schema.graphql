@@ -267,7 +267,7 @@ extend type Query {
     """
     Retrieves the currently authenticated user.
     """
-    me: Me!
+    me: Me! @public
     """
     Search users.
     """
@@ -516,27 +516,27 @@ extend type Mutation {
     """
     Registers a new user.
     """
-    register(input: RegisterInput!): RegisterResult!
+    register(input: RegisterInput!): RegisterResult! @public
 
     """
     Authenticates a user and generates an access token.
     """
-    login(input: LoginInput!): LoginResult!
+    login(input: LoginInput!): LoginResult! @public
 
     """
     Logs out the currently authenticated user.
     """
-    logout: LogoutResult!
+    logout: LogoutResult! @public
 
     """
     Sends a password reset email to the user.
     """
-    resetPassword(input: ResetPasswordInput!): ResetPasswordResult!
+    resetPassword(input: ResetPasswordInput!): ResetPasswordResult! @public
 
     """
     Sets a new password for the user.
     """
-    setPassword(input: SetPasswordInput!): SetPasswordResult!
+    setPassword(input: SetPasswordInput!): SetPasswordResult! @public
 
     """
     Updates the profile of the currently authenticated user.
@@ -1501,7 +1501,14 @@ extend type Query {
     organization(id: UUID!): Organization @loginRequired
 }
 
+"""
+The fields of Query and Mutation require a logged-in user who has completed two-factor
+authentication, unless one of these directives says otherwise.
+"""
 directive @loginRequired(withoutTwoFactor: Boolean, allowPublicWebapp: Boolean) on FIELD_DEFINITION
+
+"Opens a field of Query or Mutation to anonymous callers. A session waiting for its second factor is anonymous to it."
+directive @public on FIELD_DEFINITION
 
 extend type Me {
     hasTwoFactorEnabled: Boolean!
@@ -2520,7 +2527,7 @@ extend type Mutation {
     createOrganization(input: CreateOrganizationInput!): CreateOrganizationResult! @loginRequired
     createSelfHostedOrganization(input: CreateSelfHostedOrganizationInput!): CreateOrganizationResult! @loginRequired
     updateOrganizationSubscription(input: UpdateOrganizationSubscriptionInput!): UpdateOrganizationSubscriptionResult! @loginRequired
-    signup(input: SignupInput!): SignupResult!
+    signup(input: SignupInput!): SignupResult! @public
 }
 
 """

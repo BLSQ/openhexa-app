@@ -42,6 +42,7 @@ from hexa.user_management.schema import (
     identity_directives,
     identity_type_defs,
 )
+from hexa.user_management.schema.directives import guard_root_fields
 from hexa.webapps.schema import (
     webapps_bindables,
     webapps_type_defs,
@@ -147,3 +148,4 @@ schema = make_executable_schema(
     convert_names_case=True,
     directives=identity_directives,
 )
+guard_root_fields(schema)

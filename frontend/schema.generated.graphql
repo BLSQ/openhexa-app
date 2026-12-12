@@ -1,4 +1,13 @@
+"""
+The fields of Query and Mutation require a logged-in user who has completed two-factor
+authentication, unless one of these directives says otherwise.
+"""
 directive @loginRequired(allowPublicWebapp: Boolean, withoutTwoFactor: Boolean) on FIELD_DEFINITION
+
+"""
+Opens a field of Query or Mutation to anonymous callers. A session waiting for its second factor is anonymous to it.
+"""
+directive @public on FIELD_DEFINITION
 
 type AccessmodAccessRequest {
   acceptedTos: Boolean!

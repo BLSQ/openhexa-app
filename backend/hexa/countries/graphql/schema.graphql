@@ -37,7 +37,7 @@ type WHOBoundary {
 }
 
 extend type Query {
-    country(code: String, alpha3: String): Country
-    boundaries(country_code: String!, level: String!): [WHOBoundary!]!
-    countries: [Country!]!
+    country(code: String, alpha3: String): Country @public
+    boundaries(country_code: String!, level: String!): [WHOBoundary!]! @public
+    countries: [Country!]! @public
 }

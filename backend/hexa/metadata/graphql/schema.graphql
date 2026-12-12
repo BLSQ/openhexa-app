@@ -70,7 +70,7 @@ type DeleteMetadataAttributeResult {
 
 
 extend type Query {
-  metadataAttributes(targetId: OpaqueID!): [MetadataAttribute]!
+  metadataAttributes(targetId: OpaqueID!): [MetadataAttribute]! @public
 }
 
 extend type Mutation {

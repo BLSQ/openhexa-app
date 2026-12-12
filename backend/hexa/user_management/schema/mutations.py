@@ -56,6 +56,7 @@ from ..utils import (
     has_configured_two_factor,
     is_known_password_hash,
     is_signup_blocked,
+    restore_two_factor_pending_user,
     send_organization_add_user_email,
     send_organization_invite,
     send_signup_email,
@@ -187,6 +188,7 @@ def resolve_login(_, info, **kwargs):
 def resolve_logout(_, info, **kwargs):
     request: HttpRequest = info.context["request"]
 
+    restore_two_factor_pending_user(request)
     if request.user.is_authenticated:
         logout(request)
 

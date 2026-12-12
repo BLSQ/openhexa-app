@@ -376,7 +376,7 @@ type WebappsPage {
 }
 
 extend type Query {
-  webapp(workspaceSlug: String!, slug: String!): Webapp
+  webapp(workspaceSlug: String!, slug: String!): Webapp @public
   webapps(workspaceSlug: String, favorite: Boolean, page: Int, perPage: Int): WebappsPage! @loginRequired
   supersetInstances(workspaceSlug: String!): [SupersetInstance!]! @loginRequired
   readWebappFile(workspaceSlug: String!, webappSlug: String!, path: String!, startLine: Int, endLine: Int): ReadWebappFileResult! @loginRequired
