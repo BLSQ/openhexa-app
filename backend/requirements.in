@@ -80,7 +80,7 @@ regex
 openhexa-toolbox==2.11.4
 
 #sdk
-openhexa-sdk==2.23.2
+openhexa-sdk==2.23.3
 
 # email templating
 mjml-python
