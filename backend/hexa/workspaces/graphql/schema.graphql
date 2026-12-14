@@ -248,7 +248,7 @@ extend type Query {
     workspaces(query: String, organizationId: UUID, tags: [String!], page: Int, perPage: Int): WorkspacePage!
 
     # Returns the invitations to workspaces of the current user.
-    pendingWorkspaceInvitations(page: Int! = 1, perPage: Int = 10): WorkspaceInvitationPage! @public
+    pendingWorkspaceInvitations(page: Int! = 1, perPage: Int = 10): WorkspaceInvitationPage!
 
     # Returns a database table by its identifier.
     databaseTable(id: String!): DatabaseTable

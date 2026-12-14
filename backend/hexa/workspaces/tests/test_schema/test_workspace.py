@@ -2223,13 +2223,7 @@ class WorkspaceTest(GraphQLTestCase):
             }
             """,
         )
-        self.assertEqual(
-            {
-                "totalItems": 0,
-                "items": [],
-            },
-            r["data"]["pendingWorkspaceInvitations"],
-        )
+        self.assertEqual("UNAUTHENTICATED", r["errors"][0]["extensions"]["code"])
 
     def test_pending_workspace_invitations(self):
         self.client.force_login(self.USER_PENDING)

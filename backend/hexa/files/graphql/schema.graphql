@@ -221,7 +221,7 @@ extend type Mutation {
   """
   Prepare to download an object from a workspace's bucket.
   """
-  prepareObjectDownload(input: PrepareObjectDownloadInput!): PrepareObjectDownloadResult! @public
+  prepareObjectDownload(input: PrepareObjectDownloadInput!): PrepareObjectDownloadResult! @loginRequired(allowPublicWebapp: true)
   
   """
   Prepare to upload an object to a workspace's bucket.

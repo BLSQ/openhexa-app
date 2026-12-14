@@ -114,7 +114,6 @@ class OpenRootFieldsTest(TestCase):
         "Query.executeSavedQuery",
         "Query.me",
         "Query.metadataAttributes",
-        "Query.pendingWorkspaceInvitations",
         "Query.publicDataset",
         "Query.publicSavedQuery",
         "Query.savedQueryBySlug",
@@ -123,7 +122,6 @@ class OpenRootFieldsTest(TestCase):
         "Mutation.logPipelineMessage",
         "Mutation.login",
         "Mutation.logout",
-        "Mutation.prepareObjectDownload",
         "Mutation.prepareVersionFileDownload",
         "Mutation.register",
         "Mutation.requestAccessmodAccess",
@@ -135,7 +133,7 @@ class OpenRootFieldsTest(TestCase):
         "Mutation.uploadPipelineRunProfile",
     }
     WITHOUT_TWO_FACTOR = {"Mutation.generateChallenge", "Mutation.verifyTwoFactorLogin"}
-    PUBLIC_WEBAPP = set()
+    PUBLIC_WEBAPP = {"Mutation.prepareObjectDownload"}
 
     def fields_where(self, predicate):
         return {
