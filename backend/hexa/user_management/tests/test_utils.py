@@ -45,3 +45,25 @@ class IsSignupBlockedTest(SimpleTestCase):
     @override_settings(SIGNUP_BLOCKED_EMAIL_DOMAINS={"blocked.com"})
     def test_other_domain(self):
         self.assertFalse(is_signup_blocked("someone@who.int"))
+
+    def test_no_allowlist_allows_any_domain(self):
+        self.assertFalse(is_signup_blocked("someone@gmail.com"))
+
+
+@override_settings(SIGNUP_ALLOWED_EMAIL_DOMAINS={"bluesquarehub.com"})
+class IsSignupBlockedAllowlistTest(SimpleTestCase):
+    def test_allowed_domain(self):
+        self.assertFalse(is_signup_blocked("Someone@BluesquareHub.com"))
+
+    def test_subdomain_of_allowed_domain(self):
+        self.assertFalse(is_signup_blocked("someone@team.bluesquarehub.com"))
+
+    def test_other_domain(self):
+        self.assertTrue(is_signup_blocked("someone@gmail.com"))
+
+    def test_domain_that_only_ends_like_the_allowed_one(self):
+        self.assertTrue(is_signup_blocked("someone@notbluesquarehub.com"))
+
+    @override_settings(SIGNUP_BLOCKED_EMAIL_DOMAINS={"bluesquarehub.com"})
+    def test_blocklist_wins_over_allowlist(self):
+        self.assertTrue(is_signup_blocked("someone@bluesquarehub.com"))

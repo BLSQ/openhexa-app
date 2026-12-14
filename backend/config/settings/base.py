@@ -73,6 +73,14 @@ SIGNUP_BLOCKED_EMAIL_DOMAINS = disposable_email_domains | {
     if domain.strip()
 }
 
+# When set, only these email domains and their subdomains can self-register. Invitations are not
+# affected.
+SIGNUP_ALLOWED_EMAIL_DOMAINS = {
+    domain.strip().lower()
+    for domain in os.environ.get("SIGNUP_ALLOWED_EMAIL_DOMAINS", "").split(",")
+    if domain.strip()
+}
+
 # Off by default so that existing buckets with a top-level "public" folder are never exposed
 # without an explicit opt-in from the instance operator.
 PUBLIC_FILES_ENABLED = os.environ.get("PUBLIC_FILES_ENABLED", "false") == "true"
