@@ -29,6 +29,7 @@ from hexa.workspaces.models import (
     WorkspaceInvitationStatus,
     WorkspaceMembership,
     WorkspaceMembershipRole,
+    connections_env_variables,
 )
 
 
@@ -879,16 +880,71 @@ class ConnectionTest(TestCase):
             connection.env_variables,
         )
 
-    def test_env_variables_of_custom_connection_are_json_only(self):
-        connection = self.create_connection(fields=[("API_KEY", "k"), ("baseUrl", "u")])
+    def test_env_variables_of_custom_connection_with_cased_codes_are_json_only(self):
+        for codes in (["API_KEY"], ["baseUrl"], ["url", "Token"], ["api-key"]):
+            with self.subTest(codes=codes):
+                connection = self.create_connection(
+                    fields=[(code, "v") for code in codes], slug="cased"
+                )
+
+                env = connection.env_variables
+
+                self.assertEqual(["HEXA_CONNECTION_CASED"], list(env))
+                self.assertEqual(
+                    codes,
+                    [
+                        f["code"]
+                        for f in json.loads(env["HEXA_CONNECTION_CASED"])["fields"]
+                    ],
+                )
+                connection.delete()
+
+    def test_env_variables_of_custom_connection_with_snake_case_codes(self):
+        connection = self.create_connection(fields=[("api_key", "k"), ("url", "u")])
 
         env = connection.env_variables
 
-        self.assertEqual(["HEXA_CONNECTION_MY_CONN"], list(env))
+        json_value = env.pop("HEXA_CONNECTION_MY_CONN")
         self.assertEqual(
-            ["API_KEY", "baseUrl"],
-            [f["code"] for f in json.loads(env["HEXA_CONNECTION_MY_CONN"])["fields"]],
+            {"MY_CONN": "CUSTOM", "MY_CONN_API_KEY": "k", "MY_CONN_URL": "u"}, env
         )
+        self.assertEqual(
+            ["api_key", "url"], [f["code"] for f in json.loads(json_value)["fields"]]
+        )
+
+    def test_connections_env_variables_merges_connections(self):
+        dhis2 = self.create_connection(
+            ConnectionType.DHIS2, [("url", "https://d")], slug="dhis2"
+        )
+        api = self.create_connection(fields=[("token", "t")], slug="api")
+
+        env = connections_env_variables([dhis2, api])
+
+        self.assertEqual({**dhis2.env_variables, **api.env_variables}, env)
+
+    def test_connections_env_variables_keep_json_only_for_shared_names(self):
+        api = self.create_connection(fields=[("v2_key", "a")], slug="api")
+        api_v2 = self.create_connection(fields=[("key", "b")], slug="api-v2")
+        other = self.create_connection(fields=[("token", "t")], slug="other")
+
+        env = connections_env_variables([api, api_v2, other])
+
+        self.assertEqual(
+            {
+                "HEXA_CONNECTION_API",
+                "HEXA_CONNECTION_API_V2",
+                "HEXA_CONNECTION_OTHER",
+                "OTHER",
+                "OTHER_TOKEN",
+            },
+            set(env),
+        )
+
+    def test_connections_env_variables_drop_shared_json_names(self):
+        dashed = self.create_connection(fields=[("token", "a")], slug="my-api")
+        underscored = self.create_connection(fields=[("token", "b")], slug="my_api")
+
+        self.assertEqual({}, connections_env_variables([dashed, underscored]))
 
     def test_env_variables_skip_legacy_names_that_are_reserved(self):
         for slug in ("path", "hexa-server", "ld", "pythonstartup"):

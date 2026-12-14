@@ -5,7 +5,7 @@ import secrets
 import string
 import typing
 import uuid
-from collections import defaultdict
+from collections import Counter, defaultdict
 from urllib.parse import quote
 
 import stringcase
@@ -855,17 +855,20 @@ class Connection(models.Model):
         """The environment variables the SDKs build this connection from.
 
         `HEXA_CONNECTION_<SLUG>` holds the connection as JSON, shaped like the API's
-        `connectionBySlug`, so field codes keep their case. Built-in types also get the
-        legacy `<SLUG>` and `<SLUG>_<CODE>` variables, read by SDKs released before the JSON
-        one. Custom connections don't: those SDKs lowercase field codes and take every
-        variable sharing the prefix, so they keep reading custom connections from the API.
+        `connectionBySlug`, so field codes keep their case. The legacy `<SLUG>` and
+        `<SLUG>_<CODE>` variables are for SDKs released before the JSON one, which read
+        them before asking the API. Those SDKs lowercase custom field codes, so a custom
+        connection only gets them when that changes no code: otherwise `conn.API_KEY`
+        would become `conn.api_key`, and those SDKs keep reading it from the API.
+        Use `connections_env_variables` to merge the variables of several connections.
         """
         prefix = stringcase.constcase(self.slug.lower())
         fields = list(self.fields.all())
         env = (
-            {}
-            if self.connection_type == ConnectionType.CUSTOM
-            else self._legacy_env_variables(prefix, {f.code: f.value for f in fields})
+            self._legacy_env_variables(prefix, {f.code: f.value for f in fields})
+            if self.connection_type != ConnectionType.CUSTOM
+            or all(_survives_legacy_env_name(f.code) for f in fields)
+            else {}
         )
         env[self.json_env_name] = json.dumps(
             {
@@ -915,6 +918,32 @@ class Connection(models.Model):
         ):
             return {}
         return env
+
+
+def connections_env_variables(
+    connections: typing.Iterable[Connection],
+) -> dict[str, str]:
+    """Merge the environment variables of a workspace's connections.
+
+    Different slugs and codes can give the same name ("api" with "v2_key" and "api-v2"
+    with "key" both give `API_V2_KEY`), and one connection would silently read the
+    other's value. A connection with a shared name keeps only its JSON variable, and a
+    JSON name shared by two connections is left out: their SDKs ask the API instead.
+    """
+    envs = [(connection, connection.env_variables) for connection in connections]
+    counts = Counter(name for _, env in envs for name in env)
+    merged = {}
+    for connection, env in envs:
+        if any(counts[name] > 1 for name in env):
+            json_name = connection.json_env_name
+            env = {json_name: env[json_name]} if counts[json_name] == 1 else {}
+        merged.update(env)
+    return merged
+
+
+def _survives_legacy_env_name(code: str) -> bool:
+    """Whether SDKs reading `<SLUG>_<CODE>` variables get the field code back unchanged."""
+    return stringcase.constcase(code.lower()).lower() == code
 
 
 class ConnectionField(models.Model):
