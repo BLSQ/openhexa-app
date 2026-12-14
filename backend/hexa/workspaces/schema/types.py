@@ -14,6 +14,7 @@ from hexa.pipelines.models import Pipeline, PipelineRun
 from hexa.tags.models import Tag
 from hexa.user_management.models import OrganizationMembership
 
+from ..errors import SecretValueUnavailable
 from ..models import (
     Connection,
     ConnectionField,
@@ -376,12 +377,19 @@ def resolve_connection_field_value(obj: ConnectionField, info, **kwargs):
     Pipeline runs of the connection's workspace are the exception, because the Python SDK
     before 2.9 reads connections from this API only. Drop it once no image ships one.
     """
-    user = info.context["request"].user
-    if not obj.secret or (
-        isinstance(user, PipelineRunUser)
-        and user.pipeline_run.pipeline.workspace_id == obj.connection.workspace_id
+    request = info.context["request"]
+    user = request.user
+    connection = obj.connection
+    if (
+        not obj.secret
+        or (
+            isinstance(user, PipelineRunUser)
+            and user.pipeline_run.pipeline.workspace_id == connection.workspace_id
+        )
     ):
         return obj.value
+    if getattr(request, "workspace_token", None) is not None:
+        raise SecretValueUnavailable(connection.slug, connection.json_env_name)
     return None
 
 

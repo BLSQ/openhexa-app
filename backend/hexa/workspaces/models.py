@@ -867,7 +867,7 @@ class Connection(models.Model):
             if self.connection_type == ConnectionType.CUSTOM
             else self._legacy_env_variables(prefix, {f.code: f.value for f in fields})
         )
-        env[f"HEXA_CONNECTION_{prefix}"] = json.dumps(
+        env[self.json_env_name] = json.dumps(
             {
                 "type": self.connection_type,
                 "fields": [
@@ -877,6 +877,10 @@ class Connection(models.Model):
             }
         )
         return env
+
+    @property
+    def json_env_name(self) -> str:
+        return f"HEXA_CONNECTION_{stringcase.constcase(self.slug.lower())}"
 
     def _legacy_env_variables(
         self, prefix: str, values: dict[str, str]

@@ -173,7 +173,7 @@ iaso_conn = workspace.get_connection("identifier")
 response = requests.get(f"{custom_conn.server_url}/{custom_conn.api_version}")
 ```
 
-Dans OpenHEXA, les notebooks et les pipelines lisent les connexions depuis les variables d'environnement. L'API ne renvoie jamais les valeurs secrètes : du code exécuté ailleurs (par exemple un pipeline lancé localement avec un jeton d'espace de travail) doit définir la connexion lui-même, sous `connections` dans `workspace.yaml` ou sous forme de variables d'environnement (`MY_DHIS2=DHIS2`, `MY_DHIS2_URL=...`, `MY_DHIS2_PASSWORD=...`).
+Dans OpenHEXA, les notebooks et les pipelines lisent les connexions depuis les variables d'environnement. L'API ne renvoie jamais les valeurs secrètes : du code exécuté ailleurs (par exemple un pipeline lancé localement avec un jeton d'espace de travail) doit définir la connexion lui-même, sous `connections` dans `workspace.yaml` ou sous forme de variables d'environnement (`MY_DHIS2=DHIS2`, `MY_DHIS2_URL=...`, `MY_DHIS2_PASSWORD=...`). Les versions récentes du SDK lisent aussi une connexion, personnalisée comprise, depuis une seule variable `HEXA_CONNECTION_<IDENTIFIANT>` contenant du JSON, par exemple `HEXA_CONNECTION_MY_API='{"type": "CUSTOM", "fields": [{"code": "API_KEY", "value": "..."}]}'`. Si le SDK demande plutôt une valeur secrète à l'API, il échoue avec une erreur qui indique la variable à définir.
 
 ## Travailler avec les jeux de données {#working-with-datasets}
 
