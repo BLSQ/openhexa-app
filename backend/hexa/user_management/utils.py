@@ -240,9 +240,16 @@ def send_signup_email(signup_request):
     )
 
 
+def _domain_matches(domain: str, domains: set[str]) -> bool:
+    """Whether ``domain`` is one of ``domains`` or a subdomain of one of them."""
+    labels = domain.split(".")
+    return any(".".join(labels[i:]) in domains for i in range(len(labels)))
+
+
 def is_signup_blocked(email: str) -> bool:
     """Whether the domain of this email is barred from self-registration."""
-    return email.rpartition("@")[2].lower() in settings.SIGNUP_BLOCKED_EMAIL_DOMAINS
+    domain = email.rpartition("@")[2].lower()
+    return _domain_matches(domain, settings.SIGNUP_BLOCKED_EMAIL_DOMAINS)
 
 
 def has_pending_invitation(email: str) -> bool:

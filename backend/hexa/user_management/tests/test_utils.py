@@ -3,7 +3,7 @@ from unittest.mock import patch
 from django.contrib.auth.hashers import make_password
 from django.test import SimpleTestCase, override_settings
 
-from hexa.user_management.utils import is_known_password_hash
+from hexa.user_management.utils import is_known_password_hash, is_signup_blocked
 
 
 class IsKnownPasswordHashTest(SimpleTestCase):
@@ -24,3 +24,24 @@ class IsKnownPasswordHashTest(SimpleTestCase):
             self.assertFalse(
                 is_known_password_hash("bcrypt_sha256$$2b$12$abcdefghijklmnopqrstuv")
             )
+
+
+class IsSignupBlockedTest(SimpleTestCase):
+    def test_disposable_domain_blocked_by_default(self):
+        self.assertTrue(is_signup_blocked("someone@mailinator.com"))
+
+    @override_settings(SIGNUP_BLOCKED_EMAIL_DOMAINS={"blocked.com"})
+    def test_listed_domain_case_insensitive(self):
+        self.assertTrue(is_signup_blocked("Someone@Blocked.COM"))
+
+    @override_settings(SIGNUP_BLOCKED_EMAIL_DOMAINS={"blocked.com"})
+    def test_subdomain_of_listed_domain(self):
+        self.assertTrue(is_signup_blocked("someone@mail.blocked.com"))
+
+    @override_settings(SIGNUP_BLOCKED_EMAIL_DOMAINS={"blocked.com"})
+    def test_domain_that_only_ends_like_a_listed_one(self):
+        self.assertFalse(is_signup_blocked("someone@notblocked.com"))
+
+    @override_settings(SIGNUP_BLOCKED_EMAIL_DOMAINS={"blocked.com"})
+    def test_other_domain(self):
+        self.assertFalse(is_signup_blocked("someone@who.int"))
