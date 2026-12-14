@@ -1,11 +1,11 @@
 """Connection copier: copy every workspace connection to the target.
 
-Ported from ``migrate_lib/connections.py``. Secret field values
-come through the source API only because we authenticate as a Django superuser:
-the ``value`` resolver redacts secret fields unless the caller has
-``workspaces.update_connection``, which a superuser short-circuits to True. If a
-secret still comes back empty, the connection is created anyway and a warning is
-recorded — the user must set that secret manually on the target.
+Ported from ``migrate_lib/connections.py``. The API only returns secret field
+values to pipeline runs, so when the source workspace is on this server they are
+read from its database instead. A source on another server only yields secrets
+if it still runs an OpenHEXA version that returns them. If a secret still comes
+back empty, the connection is created anyway and a warning is recorded — the
+user must set that secret manually on the target.
 
 Connection slugs are preserved: unlike createWorkspace / createPipeline (which
 re-derive the slug/code server-side), createConnection honors a caller-supplied
@@ -14,6 +14,7 @@ source slug carries over intact, keeping pipeline parameters that reference a
 connection by slug valid.
 """
 
+import uuid
 from typing import Any
 
 from openhexa.graphql.graphql_client.client import Client
@@ -30,6 +31,7 @@ from hexa.workspace_copier.progress import ProgressReporter
 from hexa.workspace_copier.resources.base import ResourceCopier
 from hexa.workspace_copier.results import ConnectionsResult, CopyResult
 from hexa.workspace_copier.transport import GraphQLError, gql
+from hexa.workspaces.models import ConnectionField
 
 # `workspace.connections` is a (non-paginated) field on Workspace returning the
 # full list; the SDK's workspace() doesn't pull fields, so we query it raw.
@@ -77,6 +79,11 @@ class ConnectionsCopier(ResourceCopier):
         existing = {
             c["slug"] for c in (_list_connections(target.client, target.slug) or [])
         }
+        local_secrets = (
+            _local_secret_values(source.slug, conns)
+            if include_secrets and _has_unreadable_secret(conns)
+            else {}
+        )
 
         for conn in conns:
             slug = conn["slug"]
@@ -85,7 +92,9 @@ class ConnectionsCopier(ResourceCopier):
                 reporter.info(f"   skipped connection '{slug}' (already exists)")
                 continue
             try:
-                fields_in = _build_fields(conn, conns_result, include_secrets)
+                fields_in = _build_fields(
+                    conn, conns_result, include_secrets, local_secrets
+                )
                 res = target.client.create_connection(
                     input=CreateConnectionInput(
                         workspace_slug=target.slug,
@@ -119,8 +128,42 @@ def _list_connections(client: Client, slug: str) -> list[dict[str, Any]] | None:
     return list(ws["connections"])
 
 
+def _has_unreadable_secret(conns: list[dict[str, Any]]) -> bool:
+    return any(
+        f.get("secret") and not f.get("value")
+        for conn in conns
+        for f in conn.get("fields") or []
+    )
+
+
+def _local_secret_values(
+    source_slug: str, conns: list[dict[str, Any]]
+) -> dict[tuple[str, str], str]:
+    """Secret values of the source connections, keyed by (connection id, field code).
+
+    Connection ids are UUIDs, which no two servers share: finding them in this
+    server's database means the source is this server. A remote source gets an
+    empty map.
+    """
+    ids = []
+    for conn in conns:
+        try:
+            ids.append(uuid.UUID(conn["id"]))
+        except ValueError:
+            continue
+    fields = ConnectionField.objects.filter(
+        secret=True,
+        connection_id__in=ids,
+        connection__workspace__slug=source_slug,
+    )
+    return {(str(f.connection_id), f.code): f.value for f in fields}
+
+
 def _build_fields(
-    conn: dict[str, Any], result: ConnectionsResult, include_secrets: bool
+    conn: dict[str, Any],
+    result: ConnectionsResult,
+    include_secrets: bool,
+    local_secrets: dict[tuple[str, str], str],
 ) -> list[ConnectionFieldInput]:
     """Map source fields to ConnectionFieldInput, blanking secrets unless included."""
     fields_in: list[ConnectionFieldInput] = []
@@ -131,7 +174,7 @@ def _build_fields(
         else:
             # The target column is NOT NULL: a null value (e.g. a secret the
             # source redacted) would fail the insert, so fall back to "".
-            value = f.get("value") or ""
+            value = f.get("value") or local_secrets.get((conn["id"], f["code"])) or ""
             if secret and not value:
                 result.warnings.append(
                     f"connection '{conn['slug']}' field '{f['code']}' is a secret "
