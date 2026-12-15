@@ -3195,7 +3195,7 @@ export type Me = {
   hasTwoFactorEnabled: Scalars['Boolean']['output'];
   /** The permissions assigned to the currently authenticated user. */
   permissions: MePermissions;
-  /** Indicates that the user is logged in but must still enter their two-factor code (e.g. after an SSO login). */
+  /** Indicates that the user is logged in but must still enter their two-factor code (e.g. after an SSO login), or set up two-factor authentication if it is required for them (hasTwoFactorEnabled is then false). */
   twoFactorPending: Scalars['Boolean']['output'];
   /** The user object representing the currently authenticated user. */
   user?: Maybe<User>;

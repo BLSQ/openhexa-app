@@ -1,13 +1,17 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TestApp } from "core/helpers/testutils";
 import {
+  EnableTwoFactorDocument,
   GenerateChallengeDocument,
   LoginDocument,
   useLoginMutation,
   VerifyTwoFactorLoginDocument,
 } from "identity/graphql/mutations.generated";
-import { useSignupPageQuery } from "identity/graphql/queries.generated";
+import {
+  SignupPageDocument,
+  useSignupPageQuery,
+} from "identity/graphql/queries.generated";
 import mockRouter from "next-router-mock";
 import router from "next/router";
 import LoginPage from "pages/login";
@@ -35,6 +39,7 @@ jest.mock("identity/graphql/queries.generated", () => ({
       },
     },
     loading: false,
+    refetch: async () => ({ data: { me: { twoFactorPending: false } } }),
   })),
 }));
 
@@ -50,6 +55,7 @@ const DEFAULT_CONFIG = {
     },
   },
   loading: false,
+  refetch: async () => ({ data: { me: { twoFactorPending: false } } }),
 };
 
 const WHO_PROVIDER = {
@@ -503,6 +509,37 @@ describe("LoginPage: With Two Factor Authentication", () => {
       },
     });
   });
+
+  it("tells when a new code could not be sent", async () => {
+    jest.useFakeTimers();
+    const doLogin = jest
+      .fn()
+      .mockResolvedValueOnce({
+        data: { login: { success: false, errors: ["OTP_REQUIRED"] } },
+      })
+      .mockRejectedValueOnce(new Error("SMTP error"));
+    useLoginMutationMock.mockReturnValue([doLogin]);
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    render(
+      <TestApp>
+        <LoginPage />
+      </TestApp>,
+    );
+    await user.type(screen.getByTestId("email"), "root@openhexa.org");
+    await user.type(screen.getByTestId("password"), "pA$$W0rd");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(
+      await screen.findByRole("button", { name: /send a new code in/i }),
+    ).toBeDisabled();
+
+    act(() => jest.advanceTimersByTime(60_000));
+    await user.click(screen.getByRole("button", { name: "Send a new code" }));
+
+    expect(await screen.findByTestId("error")).toHaveTextContent(
+      "We could not send you a code. Please try again.",
+    );
+    jest.useRealTimers();
+  });
 });
 
 const GOOGLE_PROVIDER = {
@@ -576,7 +613,7 @@ describe("LoginPage: two-factor step after an SSO login", () => {
           passwordLoginEnabled: true,
           oidcProviders: [GOOGLE_PROVIDER],
         },
-        me: { twoFactorPending: true },
+        me: { twoFactorPending: true, hasTwoFactorEnabled: true },
       },
       loading: false,
     });
@@ -641,6 +678,77 @@ describe("LoginPage: two-factor step after an SSO login", () => {
     expect(await screen.findByTestId("error")).toHaveTextContent(
       "Invalid token",
     );
+    expect(pushSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe("LoginPage: password login of a user who must set up 2FA", () => {
+  const signupPageMock = (twoFactorPending: boolean) => ({
+    request: { query: SignupPageDocument },
+    result: {
+      data: {
+        config: {
+          allowSelfRegistration: false,
+          passwordLoginEnabled: true,
+          oidcProviders: [],
+        },
+        me: { twoFactorPending, hasTwoFactorEnabled: false },
+      },
+    },
+  });
+
+  afterEach(() => {
+    useSignupPageQueryMock.mockReturnValue(DEFAULT_CONFIG);
+  });
+
+  it("shows the setup form instead of leaving the page", async () => {
+    mockRouter.setCurrentUrl("/login?next=%2Fworkspaces");
+    const pushSpy = jest.spyOn(router, "push");
+    pushSpy.mockClear();
+    const { useLoginMutation } = jest.requireActual(
+      "identity/graphql/mutations.generated",
+    );
+    useLoginMutationMock.mockImplementation(useLoginMutation);
+    const { useSignupPageQuery } = jest.requireActual(
+      "identity/graphql/queries.generated",
+    );
+    useSignupPageQueryMock.mockReset();
+    useSignupPageQueryMock.mockImplementation(useSignupPageQuery);
+    const user = userEvent.setup();
+    const [EMAIL, PWD] = ["root@openhexa.org", "pA$$W0rd"];
+    render(
+      <TestApp
+        mocks={[
+          signupPageMock(false),
+          {
+            request: {
+              query: LoginDocument,
+              variables: { input: { email: EMAIL, password: PWD } },
+            },
+            result: { data: { login: { success: true, errors: [] } } },
+          },
+          signupPageMock(true),
+          {
+            request: { query: EnableTwoFactorDocument },
+            result: {
+              data: {
+                enableTwoFactor: { success: true, verified: false, errors: [] },
+              },
+            },
+          },
+        ]}
+      >
+        <LoginPage />
+      </TestApp>,
+    );
+
+    await user.type(await screen.findByTestId("email"), EMAIL);
+    await user.type(screen.getByTestId("password"), PWD);
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+
+    expect(
+      await screen.findByText(/your account requires two-factor/i),
+    ).toBeInTheDocument();
     expect(pushSpy).not.toHaveBeenCalled();
   });
 });

@@ -31,12 +31,18 @@ interface LoginForm {
 const LoginPage: NextPageWithLayout = () => {
   const router = useRouter();
   const [doLogin] = useLoginMutation();
-  const { data: configData, loading: configLoading } = useSignupPageQuery({
+  const {
+    data: configData,
+    loading: configLoading,
+    refetch: refetchConfig,
+  } = useSignupPageQuery({
     fetchPolicy: "network-only",
   });
   const passwordLoginEnabled = configData?.config?.passwordLoginEnabled ?? true;
   const oidcProviders = configData?.config?.oidcProviders ?? [];
   const [showOTPForm, setOTPForm] = useState(false);
+  const [sendFailed, setSendFailed] = useState(false);
+  const [codeRequestedAt, setCodeRequestedAt] = useState(0);
   const { t } = useTranslation();
   // Lazy-initialised from the query so the banner is part of the first
   // (server-side) render instead of popping in after hydration.
@@ -59,6 +65,7 @@ const LoginPage: NextPageWithLayout = () => {
 
   const form = useForm<LoginForm>({
     onSubmit: async (values) => {
+      setSendFailed(false);
       const { data } = await doLogin({
         variables: {
           input: {
@@ -72,6 +79,12 @@ const LoginPage: NextPageWithLayout = () => {
         throw new Error(t("An unexpected error occurred."));
       }
       if (data.login.success) {
+        // A user who must still set up 2FA would be redirected back here. This page
+        // would stay mounted, with its outdated data, and never show the setup form.
+        const { data: freshData } = await refetchConfig();
+        if (freshData.me.twoFactorPending) {
+          return;
+        }
         await router.push(getSafeRedirectPath(router.query.next));
       } else if (
         data.login.errors?.some(
@@ -93,6 +106,7 @@ const LoginPage: NextPageWithLayout = () => {
       } else if (
         data.login.errors?.some((error) => error === LoginError.OtpRequired)
       ) {
+        setCodeRequestedAt(Date.now());
         setOTPForm(true);
       }
     },
@@ -115,20 +129,33 @@ const LoginPage: NextPageWithLayout = () => {
   const sendNewCode = async () => {
     form.setFieldValue("token", "");
     if (form.formData.email && form.formData.password) {
-      await doLogin({
-        variables: {
-          input: {
-            email: form.formData.email,
-            password: form.formData.password,
+      setCodeRequestedAt(Date.now());
+      let success: boolean | undefined;
+      try {
+        const { data } = await doLogin({
+          variables: {
+            input: {
+              email: form.formData.email,
+              password: form.formData.password,
+            },
           },
-        },
-      });
-      toast.success(t("A new code has been sent to your mailbox."));
+        });
+        success = data?.login.errors?.includes(LoginError.OtpRequired);
+      } catch {
+        success = false;
+      }
+      setSendFailed(!success);
+      // Again, as the delay runs from when the backend handled the request.
+      setCodeRequestedAt(Date.now());
+      if (success) {
+        toast.success(t("A new code has been sent to your mailbox."));
+      }
     }
   };
 
   const onBack = () => {
     setOTPForm(false);
+    setSendFailed(false);
     form.setFieldValue("token", "");
   };
 
@@ -154,7 +181,7 @@ const LoginPage: NextPageWithLayout = () => {
       <Page>
         <div className="max-w-xs flex-1 space-y-6">
           {header}
-          <TwoFactorLoginForm />
+          <TwoFactorLoginForm isSetup={!configData.me.hasTwoFactorEnabled} />
         </div>
       </Page>
     );
@@ -193,6 +220,8 @@ const LoginPage: NextPageWithLayout = () => {
                     value={form.formData.token}
                     onChange={form.handleInputChange}
                     error={form.submitError}
+                    sendFailed={sendFailed}
+                    codeRequestedAt={codeRequestedAt}
                     onSendNewCode={sendNewCode}
                   />
                 ) : (
