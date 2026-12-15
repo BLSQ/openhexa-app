@@ -14,7 +14,6 @@ from hexa.pipelines.models import Pipeline, PipelineRun
 from hexa.tags.models import Tag
 from hexa.user_management.models import OrganizationMembership
 
-from ..errors import SecretValueUnavailable
 from ..models import (
     Connection,
     ConnectionField,
@@ -381,9 +380,10 @@ def resolve_connection_field_value(obj: ConnectionField, info, **kwargs):
         and request.user.pipeline_run.pipeline.workspace == obj.connection.workspace
     ):
         return obj.value
-    # The SDKs use workspace tokens: an error tells their users what to do, unlike null.
-    if getattr(request, "workspace_token", None) is not None:
-        raise SecretValueUnavailable(obj.connection.slug)
+    token = getattr(request, "workspace_token", None)
+    if token is not None:
+        token.authorize_secret_read(obj.connection)
+        return obj.value
 
 
 @dhis2_connection.field("queryMetadata")

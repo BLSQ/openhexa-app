@@ -172,7 +172,7 @@ iaso_conn = workspace.get_connection("identifier")
 response = requests.get(f"{custom_conn.server_url}/{custom_conn.api_version}")
 ```
 
-The API does not return secret values to workspace tokens. Code running outside OpenHEXA (for example a pipeline run locally) must define the connection itself, under `connections` in `workspace.yaml` or as environment variables (`MY_DHIS2=DHIS2`, `MY_DHIS2_URL=...`, `MY_DHIS2_PASSWORD=...`). Otherwise, `get_connection` fails with an error saying so when the connection has secret fields.
+The API returns secret values to notebooks and pipelines running in OpenHEXA, but not to workspace tokens. Code running outside OpenHEXA (for example a pipeline run locally) must define the connection itself, under `connections` in `workspace.yaml` or as environment variables (`MY_DHIS2=DHIS2`, `MY_DHIS2_URL=...`, `MY_DHIS2_PASSWORD=...`). Otherwise, `get_connection` fails with an error saying so when the connection has secret fields.
 
 ## Working with datasets
 

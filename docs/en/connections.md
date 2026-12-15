@@ -45,8 +45,10 @@ Like built-in connections, custom connections have a name and an optional descri
 
 ## Secret fields
 
-Secret values can be written but never read back in the web interface. Through the API, only pipeline runs of the workspace can read them:
+Secret values can be written but never read back in the web interface. Through the API, only notebooks and pipeline runs of the workspace can read them:
 
 - When you edit a connection, secret fields start empty. Leave them empty to keep the current value, or type a new one to replace it.
 - To make a secret field plain again, you must enter a new value.
 - Use **Test connection** on the connection page to check the saved values, secrets included. Save your changes first.
+
+A notebook can read secret values for 24 hours after its server started. After that, [restart your Jupyter server](notebooks.md#restart-your-jupyter-server) to read them again.

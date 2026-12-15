@@ -1,7 +1,7 @@
 from urllib.parse import quote
 
 from django.core.signing import Signer
-from django.test import Client
+from django.test import Client, override_settings
 from django.urls import reverse
 from django_otp import DEVICE_ID_SESSION_KEY
 
@@ -18,6 +18,7 @@ from hexa.user_management.models import (
 from hexa.workspaces.authentication import (
     IdentityToken,
     MembershipToken,
+    NotebookToken,
     WorkspaceToken,
 )
 from hexa.workspaces.models import (
@@ -146,6 +147,35 @@ class ViewsTest(TestCase):
             self.WORKSPACE.workspacemembership_set.get(
                 user=self.USER_JULIA
             ).notebooks_server_hash,
+        )
+
+    def fetch_notebook_token(self, **headers):
+        self.client.force_login(self.USER_JULIA)
+        response = self.client.post(
+            reverse("workspaces:credentials"),
+            data={"workspace": self.WORKSPACE.slug},
+            **headers,
+        )
+        return WorkspaceToken.authenticate(response.json()["env"]["HEXA_TOKEN"])
+
+    @override_settings(HUB_API_TOKEN="hub-secret")
+    def test_credentials_give_a_notebook_token_to_the_hub_only(self):
+        token = self.fetch_notebook_token(HTTP_X_HUB_TOKEN="hub-secret")
+        self.assertIsInstance(token, NotebookToken)
+        self.assertEqual(
+            (token.user, token.workspace), (self.USER_JULIA, self.WORKSPACE)
+        )
+
+        for headers in ({}, {"HTTP_X_HUB_TOKEN": "wrong"}):
+            with self.subTest(headers=headers):
+                self.assertIsInstance(
+                    self.fetch_notebook_token(**headers), MembershipToken
+                )
+
+    @override_settings(HUB_API_TOKEN="")
+    def test_credentials_give_no_notebook_token_without_a_configured_hub(self):
+        self.assertIsInstance(
+            self.fetch_notebook_token(HTTP_X_HUB_TOKEN=""), MembershipToken
         )
 
     def test_workspace_credentials_401_when_two_factor_pending(self):

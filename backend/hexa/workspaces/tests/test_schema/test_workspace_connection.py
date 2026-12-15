@@ -3,9 +3,10 @@ from unittest.mock import ANY, MagicMock, patch
 from django.core.signing import Signer
 
 from hexa.core.test import GraphQLTestCase
+from hexa.notebooks.models import NotebookSession
 from hexa.pipelines.models import Pipeline, PipelineRunState, PipelineRunTrigger
 from hexa.user_management.models import User
-from hexa.workspaces.authentication import WorkspaceToken
+from hexa.workspaces.authentication import NotebookToken, WorkspaceToken
 from hexa.workspaces.models import (
     Connection,
     ConnectionType,
@@ -658,6 +659,18 @@ class ConnectionTest(GraphQLTestCase):
         fields = self.query_fields({"HTTP_AUTHORIZATION": f"Bearer {token.sign()}"})
 
         self.assertEqual({"url": "http://localhost", "password": None}, fields)
+
+    @patch("hexa.workspaces.authentication.server_ready", return_value=True)
+    def test_secret_value_given_to_notebook_of_the_workspace(self, _):
+        self.set_secret_fields()
+        session = NotebookSession.objects.start(
+            user=self.USER_SABRINA, workspace=self.WORKSPACE
+        )
+        token = NotebookToken(session)
+
+        fields = self.query_fields({"HTTP_AUTHORIZATION": f"Bearer {token.sign()}"})
+
+        self.assertEqual({"url": "http://localhost", "password": "pA$$"}, fields)
 
     def test_secret_value_given_to_pipeline_run_of_the_workspace(self):
         self.set_secret_fields()

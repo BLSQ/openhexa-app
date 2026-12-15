@@ -173,7 +173,7 @@ iaso_conn = workspace.get_connection("identifier")
 response = requests.get(f"{custom_conn.server_url}/{custom_conn.api_version}")
 ```
 
-L'API ne renvoie pas les valeurs secrètes aux jetons d'espace de travail. Du code exécuté hors d'OpenHEXA (par exemple un pipeline lancé localement) doit définir la connexion lui-même, sous `connections` dans `workspace.yaml` ou sous forme de variables d'environnement (`MY_DHIS2=DHIS2`, `MY_DHIS2_URL=...`, `MY_DHIS2_PASSWORD=...`). Sinon, `get_connection` échoue avec une erreur qui l'indique lorsque la connexion a des champs secrets.
+L'API renvoie les valeurs secrètes aux notebooks et pipelines exécutés dans OpenHEXA, mais pas aux jetons d'espace de travail. Du code exécuté hors d'OpenHEXA (par exemple un pipeline lancé localement) doit définir la connexion lui-même, sous `connections` dans `workspace.yaml` ou sous forme de variables d'environnement (`MY_DHIS2=DHIS2`, `MY_DHIS2_URL=...`, `MY_DHIS2_PASSWORD=...`). Sinon, `get_connection` échoue avec une erreur qui l'indique lorsque la connexion a des champs secrets.
 
 ## Travailler avec les jeux de données {#working-with-datasets}
 

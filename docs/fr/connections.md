@@ -45,8 +45,10 @@ Comme les connexions intégrées, les connexions personnalisées ont un nom et u
 
 ## Champs secrets
 
-Les valeurs secrètes peuvent être écrites mais jamais relues dans l'interface web. Via l'API, seules les exécutions de pipelines de l'espace de travail peuvent les lire :
+Les valeurs secrètes peuvent être écrites mais jamais relues dans l'interface web. Via l'API, seuls les notebooks et les exécutions de pipelines de l'espace de travail peuvent les lire :
 
 - Lorsque vous modifiez une connexion, les champs secrets sont vides. Laissez-les vides pour conserver la valeur actuelle, ou saisissez une nouvelle valeur pour la remplacer.
 - Pour rendre un champ secret à nouveau visible, vous devez saisir une nouvelle valeur.
 - Utilisez **Tester la connexion** sur la page de la connexion pour vérifier les valeurs enregistrées, secrets compris. Enregistrez d'abord vos modifications.
+
+Un notebook peut lire les valeurs secrètes pendant 24 heures après le démarrage de son serveur. Au-delà, [redémarrez votre serveur Jupyter](notebooks.md#redemarrer-votre-serveur-jupyter) pour les lire à nouveau.
