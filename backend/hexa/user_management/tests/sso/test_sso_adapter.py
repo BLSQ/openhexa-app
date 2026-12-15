@@ -395,6 +395,53 @@ class PreSocialLoginBlockedDomainTest(TestCase):
         )
 
 
+@override_settings(
+    OIDC_PROVIDERS=[_GOOGLE_CONFIG],
+    SIGNUP_ALLOWED_EMAIL_DOMAINS={"bluesquarehub.com"},
+)
+class PreSocialLoginAllowedDomainTest(TestCase):
+    """The signup domain allowlist also applies to accounts created through SSO."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.WORKSPACE = create_workspace(name="Workspace", slug="workspace")
+
+    def setUp(self):
+        self.adapter = OpenHexaSocialAccountAdapter()
+        self.request = MagicMock()
+
+    def test_rejects_unknown_user_outside_allowlist(self):
+        with self.assertRaises(ImmediateHttpResponse) as ctx:
+            self.adapter.pre_social_login(
+                self.request, _make_sociallogin("jane@gmail.com", "google")
+            )
+        self.assertIn("sso_error=not_allowed", ctx.exception.response.url)
+
+    def test_allows_unknown_user_on_allowed_domain(self):
+        self.adapter.pre_social_login(
+            self.request, _make_sociallogin("jane@bluesquarehub.com", "google")
+        )
+
+    def test_links_existing_user_outside_allowlist(self):
+        user = User.objects.create_user("jane@gmail.com", "unused-password")
+        sociallogin = _make_sociallogin("jane@gmail.com", "google")
+
+        self.adapter.pre_social_login(self.request, sociallogin)
+
+        sociallogin.connect.assert_called_once_with(self.request, user)
+
+    def test_allows_invited_user_outside_allowlist(self):
+        WorkspaceInvitation.objects.create(
+            workspace=self.WORKSPACE,
+            email="jane@gmail.com",
+            role=WorkspaceMembershipRole.VIEWER,
+        )
+
+        self.adapter.pre_social_login(
+            self.request, _make_sociallogin("jane@gmail.com", "google")
+        )
+
+
 class IsAutoSignupAllowedTest(TestCase):
     def setUp(self):
         self.adapter = OpenHexaSocialAccountAdapter()
