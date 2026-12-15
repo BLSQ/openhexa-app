@@ -3,20 +3,20 @@ from __future__ import annotations
 import base64
 
 from hexa.core.credentials import HexaCredentials
-from hexa.pipelines import models
+from hexa.plugins.connector_airflow.models import DAG
 
 
 class PipelinesCredentials(HexaCredentials):
-    """This class acts as a container for credentials to be provided to the pipelines component."""
+    """The credentials an Airflow DAG gets from ``pipelines:credentials``, filled by each connector."""
 
-    def __init__(self, pipeline: models.Pipeline):
-        self.pipeline: models.Pipeline = pipeline
+    def __init__(self, dag: DAG):
+        self.dag = dag
         self.env: dict[str, str] = {}
         self.files: dict[str, bytes] = {}
 
     @property
     def reference_id(self):
-        return self.pipeline.id
+        return self.dag.id
 
     def update_env(self, env_dict):
         self.env.update(**env_dict)

@@ -3,13 +3,16 @@ import io
 import json
 import re
 import zipfile
+from unittest.mock import patch
 
+import requests
 import responses
 from django.test import TestCase, override_settings
 
-from hexa.git.exceptions import GitFileNotFound, GitFileTooLarge
+from hexa.git.exceptions import GitFileNotFound, GitFileTooLarge, GitServerUnavailable
 from hexa.git.forgejo import (
     MAX_INLINE_BLOB_SIZE,
+    REQUEST_TIMEOUT,
     ForgejoAPIError,
     ForgejoClient,
     get_forgejo_client,
@@ -340,6 +343,52 @@ class ForgejoClientGetFilesTreeTest(TestCase):
 
         self.assertEqual(len(tree), 2)
         self.assertEqual(tree[0]["path"], "README.md")
+
+
+class ForgejoClientUnavailableTest(TestCase):
+    RAW_URL = f"{FORGEJO_URL}/api/v1/repos/{USERNAME}/my-repo/raw/big.pmtiles"
+    TREE_URL = f"{FORGEJO_URL}/api/v1/repos/{USERNAME}/my-repo/git/trees/main"
+
+    def _client(self):
+        return ForgejoClient(url=FORGEJO_URL, username=USERNAME, password=PASSWORD)
+
+    @responses.activate
+    def test_stream_file_carries_a_timeout(self):
+        responses.get(self.RAW_URL, body=b"data")
+        client = self._client()
+
+        with patch.object(
+            client._session, "request", wraps=client._session.request
+        ) as request:
+            client.stream_file("my-repo", "big.pmtiles", "sha-1")
+
+        self.assertEqual(request.call_args.kwargs["timeout"], REQUEST_TIMEOUT)
+
+    @responses.activate
+    def test_stream_file_server_error_is_unavailable(self):
+        responses.get(self.RAW_URL, body="<html>502 Server Error</html>", status=502)
+
+        with self.assertRaises(GitServerUnavailable) as ctx:
+            self._client().stream_file("my-repo", "big.pmtiles", "sha-1")
+
+        self.assertIsInstance(ctx.exception, ForgejoAPIError)
+        self.assertEqual(ctx.exception.status_code, 502)
+
+    @responses.activate
+    def test_stream_file_timeout_is_unavailable(self):
+        responses.get(self.RAW_URL, body=requests.exceptions.ReadTimeout())
+
+        with self.assertRaises(GitServerUnavailable):
+            self._client().stream_file("my-repo", "big.pmtiles", "sha-1")
+
+    @responses.activate
+    def test_client_error_is_not_unavailable(self):
+        responses.get(self.TREE_URL, body="denied", status=401)
+
+        with self.assertRaises(ForgejoAPIError) as ctx:
+            self._client().get_files_tree("my-repo")
+
+        self.assertNotIsInstance(ctx.exception, GitServerUnavailable)
 
 
 class ForgejoClientCommitFilesTest(TestCase):
@@ -1367,6 +1416,7 @@ class ForgejoClientGetForgejoClientTest(TestCase):
         GIT_SERVER_URL="http://test-forgejo:3000",
         GIT_SERVER_ADMIN_USERNAME="admin",
         GIT_SERVER_ADMIN_PASSWORD="secret",
+        GIT_SERVER_ADMIN_TOKEN="tok",
     )
     def test_get_forgejo_client(self):
         import hexa.git.forgejo as forgejo_module
@@ -1377,6 +1427,6 @@ class ForgejoClientGetForgejoClientTest(TestCase):
         self.assertIsInstance(client, ForgejoClient)
         self.assertEqual(client._url, "http://test-forgejo:3000")
         self.assertEqual(client._username, "admin")
-        self.assertEqual(client._session.auth, ("admin", "secret"))
+        self.assertEqual(client._session.headers["Authorization"], "token tok")
 
         forgejo_module._forgejo_client = None

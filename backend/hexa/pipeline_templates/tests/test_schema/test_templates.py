@@ -617,6 +617,107 @@ class PipelineTemplatesTest(GraphQLTestCase):
         }
         self.assertEqual(template_codes, {"template-ws1", "template-ws2"})
 
+    def _publish_template(self):
+        template = PipelineTemplate.objects.create(
+            name="Shared template",
+            code="shared-template",
+            source_pipeline=self.PIPELINE1,
+            workspace=self.WS1,
+        )
+        PipelineTemplateVersion.objects.create(
+            template=template,
+            version_number=1,
+            source_pipeline_version=self.PIPELINE_VERSION1,
+        )
+        return template
+
+    def test_template_does_not_expose_its_workspace_or_pipeline_to_outsiders(self):
+        self._publish_template()
+        outsider = User.objects.create_user("outsider@bluesquarehub.com", "password")
+        self.client.force_login(outsider)
+
+        r = self.run_query(
+            """
+            query {
+                templateByCode(code: "shared-template") {
+                    code
+                    workspace { slug bucket { name } connections { id } }
+                    sourcePipeline { id webhookUrl runs { totalItems } }
+                    currentVersion { sourcePipelineVersion { versionNumber zipfile config } }
+                }
+                pipelineTemplates(page: 1, perPage: 10) {
+                    items { workspace { slug } sourcePipeline { id } }
+                }
+            }
+            """
+        )
+
+        self.assertNotIn("errors", r)
+        template = r["data"]["templateByCode"]
+        self.assertEqual(template["code"], "shared-template")
+        self.assertIsNone(template["workspace"])
+        self.assertIsNone(template["sourcePipeline"])
+        # The published code stays readable: it is what a template shares.
+        published = template["currentVersion"]["sourcePipelineVersion"]
+        self.assertEqual(published["versionNumber"], 1)
+        self.assertIsNone(published["config"])
+        self.assertEqual(
+            r["data"]["pipelineTemplates"]["items"],
+            [{"workspace": None, "sourcePipeline": None}],
+        )
+
+    def test_template_version_does_not_expose_its_pipeline_to_outsiders(self):
+        self._publish_template()
+        outsider = User.objects.create_user("outsider@bluesquarehub.com", "password")
+        self.client.force_login(outsider)
+
+        r = self.run_query(
+            """
+            query {
+                templateByCode(code: "shared-template") {
+                    currentVersion {
+                        sourcePipelineVersion {
+                            pipeline { id workspace { slug bucket { name } } }
+                        }
+                    }
+                }
+            }
+            """
+        )
+
+        self.assertEqual(len(r["errors"]), 1)
+        self.assertNotIn(self.WS1.slug, str(r))
+        self.assertNotIn(str(self.PIPELINE1.id), str(r))
+
+    def test_template_exposes_its_workspace_and_pipeline_to_members(self):
+        self._publish_template()
+        member = User.objects.create_user("member@bluesquarehub.com", "password")
+        WorkspaceMembership.objects.create(
+            user=member, workspace=self.WS1, role=WorkspaceMembershipRole.VIEWER
+        )
+        self.client.force_login(member)
+
+        r = self.run_query(
+            """
+            query {
+                templateByCode(code: "shared-template") {
+                    workspace { slug }
+                    sourcePipeline { id }
+                    currentVersion { sourcePipelineVersion { config pipeline { id } } }
+                }
+            }
+            """
+        )
+
+        self.assertNotIn("errors", r)
+        template = r["data"]["templateByCode"]
+        self.assertEqual(template["workspace"], {"slug": self.WS1.slug})
+        self.assertEqual(template["sourcePipeline"], {"id": str(self.PIPELINE1.id)})
+        self.assertEqual(
+            template["currentVersion"]["sourcePipelineVersion"],
+            {"config": {"param_1": 1}, "pipeline": {"id": str(self.PIPELINE1.id)}},
+        )
+
     def test_get_pipeline_template_version(self):
         self.client.force_login(self.USER_ROOT)
 

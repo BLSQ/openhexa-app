@@ -13,6 +13,7 @@ class Command(BaseCommand):
             url=settings.GIT_SERVER_URL,
             username=settings.GIT_SERVER_ADMIN_USERNAME,
             password=settings.GIT_SERVER_ADMIN_PASSWORD,
+            token=settings.GIT_SERVER_ADMIN_TOKEN,
         )
         for org in Organization.objects.all():
             try:

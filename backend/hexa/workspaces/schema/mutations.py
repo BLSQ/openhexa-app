@@ -6,6 +6,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.http import HttpRequest
 
+from hexa.analytics.api import track
 from hexa.countries.models import Country
 from hexa.databases.utils import TableNotFound, delete_table
 from hexa.tags.models import InvalidTag, Tag
@@ -58,6 +59,16 @@ def resolve_create_workspace(_, info, **kwargs):
             configuration=create_input.get("configuration"),
         )
 
+        track(
+            request,
+            "workspaces.workspace_created",
+            {
+                "workspace": workspace.slug,
+                "organization": organization.name,
+                "load_sample_data": bool(create_input.get("load_sample_data")),
+            },
+        )
+
         return {"success": True, "workspace": workspace, "errors": []}
     except Organization.DoesNotExist:
         return {"success": False, "errors": ["ORGANIZATION_NOT_FOUND"]}
@@ -95,6 +106,9 @@ def resolve_update_workspace(_, info, **kwargs):
 
         if input.get("public_files_enabled", None) is not None:
             args["public_files_enabled"] = input["public_files_enabled"]
+
+        if input.get("ai_enabled", None) is not None:
+            args["ai_enabled"] = input["ai_enabled"]
 
         with transaction.atomic():
             if "tags" in input:
@@ -396,6 +410,15 @@ def resolve_create_workspace_connection(_, info, **kwargs):
             connection = Connection.objects.create_if_has_perm(
                 request.user, workspace, **mutation_input
             )
+
+        track(
+            request,
+            "workspaces.connection_created",
+            {
+                "workspace": workspace.slug,
+                "connection_type": connection.connection_type,
+            },
+        )
 
         return {"success": True, "errors": [], "connection": connection}
     except ValidationError:

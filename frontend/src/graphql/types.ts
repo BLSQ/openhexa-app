@@ -574,6 +574,7 @@ export enum AuthorizeMcpConnectionError {
   ClientNotFound = 'CLIENT_NOT_FOUND',
   OrganizationNotFound = 'ORGANIZATION_NOT_FOUND',
   ToolNotFound = 'TOOL_NOT_FOUND',
+  WorkspaceAiDisabled = 'WORKSPACE_AI_DISABLED',
   WorkspaceNotFound = 'WORKSPACE_NOT_FOUND'
 }
 
@@ -784,6 +785,8 @@ export type CreateAccessmodAccessibilityAnalysisResult = {
 };
 
 export enum CreateAccessmodFileError {
+  InvalidUri = 'INVALID_URI',
+  TooManyUploads = 'TOO_MANY_UPLOADS',
   UriDuplicate = 'URI_DUPLICATE'
 }
 
@@ -1662,12 +1665,15 @@ export type Dataset = MetadataObject & {
   __typename?: 'Dataset';
   attributes: Array<MetadataAttribute>;
   createdAt: Scalars['DateTime']['output'];
+  /** Hidden from callers who see the dataset only because it is public. */
   createdBy?: Maybe<User>;
   description?: Maybe<Scalars['String']['output']>;
   id: Scalars['ID']['output'];
   latestVersion?: Maybe<DatasetVersion>;
   links: DatasetLinkPage;
   name: Scalars['String']['output'];
+  /** Name of the organization of the dataset's workspace, readable by anyone who can see the dataset. */
+  organizationName?: Maybe<Scalars['String']['output']>;
   permissions: DatasetPermissions;
   /** Slug unique across the whole instance, used for permalinks. Only set once the dataset needs one. */
   publicSlug?: Maybe<Scalars['String']['output']>;
@@ -1679,7 +1685,10 @@ export type Dataset = MetadataObject & {
   version?: Maybe<DatasetVersion>;
   versions: DatasetVersionPage;
   visibility: DatasetVisibility;
+  /** Hidden from callers who see the dataset only because it is public. */
   workspace?: Maybe<Workspace>;
+  /** Name of the dataset's workspace, readable by anyone who can see the dataset. */
+  workspaceName?: Maybe<Scalars['String']['output']>;
 };
 
 
@@ -1782,6 +1791,7 @@ export type DatasetVersion = MetadataObject & {
   attributes: Array<MetadataAttribute>;
   changelog?: Maybe<Scalars['String']['output']>;
   createdAt: Scalars['DateTime']['output'];
+  /** Hidden from callers who see the dataset only because it is public. */
   createdBy?: Maybe<User>;
   dataset: Dataset;
   /** @deprecated use changelog instead */
@@ -1815,6 +1825,7 @@ export type DatasetVersionFile = MetadataObject & {
   columns?: Maybe<Array<Scalars['String']['output']>>;
   contentType: Scalars['String']['output'];
   createdAt: Scalars['DateTime']['output'];
+  /** Hidden from callers who see the dataset only because it is public. */
   createdBy?: Maybe<User>;
   downloadUrl?: Maybe<Scalars['String']['output']>;
   fileSample?: Maybe<DatasetFileSample>;
@@ -1873,7 +1884,7 @@ export type DatasetVersionPermissions = {
 export enum DatasetVisibility {
   /** Every member of the organization. */
   Organization = 'ORGANIZATION',
-  /** For now, every member of the organization. */
+  /** Every member of the organization, and anyone with its public link. */
   Public = 'PUBLIC',
   /** The members of the workspaces the dataset is shared with. */
   Workspace = 'WORKSPACE'
@@ -2419,6 +2430,37 @@ export type DisableTwoFactorInput = {
 export type DisableTwoFactorResult = {
   __typename?: 'DisableTwoFactorResult';
   errors?: Maybe<Array<DisableTwoFactorError>>;
+  success: Scalars['Boolean']['output'];
+};
+
+export enum DuplicateWorkspaceError {
+  /** The user already has a duplication queued or running. */
+  CopyAlreadyRunning = 'COPY_ALREADY_RUNNING',
+  /** The workspace database has open connections, so it cannot be copied. */
+  DatabaseInUse = 'DATABASE_IN_USE',
+  InvalidCountry = 'INVALID_COUNTRY',
+  /** The name is blank or longer than 255 characters. */
+  InvalidName = 'INVALID_NAME',
+  PermissionDenied = 'PERMISSION_DENIED',
+  WorkspacesLimitReached = 'WORKSPACES_LIMIT_REACHED',
+  WorkspaceNotFound = 'WORKSPACE_NOT_FOUND'
+}
+
+export type DuplicateWorkspaceInput = {
+  /** Copy every version of each dataset instead of only the latest one. */
+  allDatasetVersions?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Countries of the new workspace. Omitted, the source workspace's are kept. */
+  countries?: InputMaybe<Array<CountryInput>>;
+  includeConnectionSecrets: Scalars['Boolean']['input'];
+  name: Scalars['String']['input'];
+  resources: Array<WorkspaceCopyResource>;
+  workspaceSlug: Scalars['String']['input'];
+};
+
+export type DuplicateWorkspaceResult = {
+  __typename?: 'DuplicateWorkspaceResult';
+  errors: Array<DuplicateWorkspaceError>;
+  run?: Maybe<WorkspaceCopyRun>;
   success: Scalars['Boolean']['output'];
 };
 
@@ -3153,6 +3195,8 @@ export type Me = {
   hasTwoFactorEnabled: Scalars['Boolean']['output'];
   /** The permissions assigned to the currently authenticated user. */
   permissions: MePermissions;
+  /** Indicates that the user is logged in but must still enter their two-factor code (e.g. after an SSO login). */
+  twoFactorPending: Scalars['Boolean']['output'];
   /** The user object representing the currently authenticated user. */
   user?: Maybe<User>;
 };
@@ -3331,6 +3375,7 @@ export type Mutation = {
   denyAccessmodAccessRequest: DenyAccessmodAccessRequestResult;
   /** Disables two-factor authentication for the currently authenticated user. */
   disableTwoFactor: DisableTwoFactorResult;
+  duplicateWorkspace: DuplicateWorkspaceResult;
   editWebappFile: EditWebappFileResult;
   /** Enables two-factor authentication for the currently authenticated user. */
   enableTwoFactor: EnableTwoFactorResult;
@@ -3361,8 +3406,6 @@ export type Mutation = {
   logout: LogoutResult;
   /** Pin or unpin a dataset for a workspace. */
   pinDataset: PinDatasetResult;
-  /** Retrieves a token for a pipeline. */
-  pipelineToken: PipelineTokenResult;
   prepareAccessmodFileDownload: PrepareAccessmodFileDownloadResult;
   prepareAccessmodFileUpload: PrepareAccessmodFileUploadResult;
   prepareAccessmodFilesetVisualizationDownload: PrepareAccessmodFilesetVisualizationDownloadResult;
@@ -3371,7 +3414,7 @@ export type Mutation = {
   prepareObjectDownload: PrepareObjectDownloadResult;
   /** Prepare to upload an object to a workspace's bucket. */
   prepareObjectUpload: PrepareObjectUploadResult;
-  /** Prepare to download a file in a dataset version. */
+  /** Prepare to download a file in a dataset version. Files of public datasets can be downloaded by anyone, anonymous included. */
   prepareVersionFileDownload: PrepareVersionFileDownloadResult;
   /** Registers a new user. */
   register: RegisterResult;
@@ -3451,6 +3494,8 @@ export type Mutation = {
   uploadPipelineRunProfile: UploadPipelineRunProfileResult;
   /** Verifies a device for two-factor authentication. */
   verifyDevice: VerifyDeviceResult;
+  /** Completes two-factor authentication for a session opened through SSO. */
+  verifyTwoFactorLogin: VerifyTwoFactorLoginResult;
   /** Write text content to a file in a workspace's bucket. Use the overwrite flag to replace an existing file. */
   writeFileContent: WriteFileContentResult;
 };
@@ -3756,6 +3801,11 @@ export type MutationDisableTwoFactorArgs = {
 };
 
 
+export type MutationDuplicateWorkspaceArgs = {
+  input: DuplicateWorkspaceInput;
+};
+
+
 export type MutationEditWebappFileArgs = {
   input: EditWebappFileInput;
 };
@@ -3838,11 +3888,6 @@ export type MutationLoginArgs = {
 
 export type MutationPinDatasetArgs = {
   input: PinDatasetInput;
-};
-
-
-export type MutationPipelineTokenArgs = {
-  input: PipelineTokenInput;
 };
 
 
@@ -4123,6 +4168,11 @@ export type MutationUploadPipelineRunProfileArgs = {
 
 export type MutationVerifyDeviceArgs = {
   input: VerifyDeviceInput;
+};
+
+
+export type MutationVerifyTwoFactorLoginArgs = {
+  input: VerifyTwoFactorLoginInput;
 };
 
 
@@ -4848,20 +4898,6 @@ export type PipelineTemplateVersionPermissions = {
   update: Scalars['Boolean']['output'];
 };
 
-/** Represents the input for retrieving a pipeline token. */
-export type PipelineTokenInput = {
-  pipelineCode: Scalars['String']['input'];
-  workspaceSlug: Scalars['String']['input'];
-};
-
-/** Represents the result of retrieving a pipeline token. */
-export type PipelineTokenResult = {
-  __typename?: 'PipelineTokenResult';
-  errors: Array<PipelineError>;
-  success: Scalars['Boolean']['output'];
-  token?: Maybe<Scalars['String']['output']>;
-};
-
 /**
  * Represents the technical implementation format of a pipeline.
  *
@@ -5071,6 +5107,8 @@ export type Query = {
   accessmodFilesets: AccessmodFilesetPage;
   accessmodProject?: Maybe<AccessmodProject>;
   accessmodProjects: AccessmodProjectPage;
+  /** The current user's duplication that is still queued or running, if any. */
+  activeWorkspaceCopyRun?: Maybe<WorkspaceCopyRun>;
   aiLabels: AiLabels;
   assistantConversation?: Maybe<AssistantConversation>;
   boundaries: Array<WhoBoundary>;
@@ -5084,7 +5122,7 @@ export type Query = {
   dagRun?: Maybe<DagRun>;
   dags: DagPage;
   databaseTable?: Maybe<DatabaseTable>;
-  /** Get a dataset by its ID. */
+  /** Get a dataset by its ID. Public datasets are returned to anyone, anonymous included. */
   dataset?: Maybe<Dataset>;
   /** Get a dataset link by its id. */
   datasetLink?: Maybe<DatasetLink>;
@@ -5092,7 +5130,7 @@ export type Query = {
   datasetLinkBySlug?: Maybe<DatasetLink>;
   /** Get a dataset by its slug. */
   datasetVersion?: Maybe<DatasetVersion>;
-  /** Get a dataset file by its id  */
+  /** Get a dataset file by its id. Files of public datasets are returned to anyone, anonymous included. */
   datasetVersionFile?: Maybe<DatasetVersionFile>;
   /** Search datasets. */
   datasets: DatasetPage;
@@ -5145,6 +5183,8 @@ export type Query = {
   pipelineVersion?: Maybe<PipelineVersion>;
   /** Retrieves a page of pipelines ordered by relevant name. */
   pipelines: PipelinesPage;
+  /** Get a public dataset by its public slug, for anyone, anonymous included. */
+  publicDataset?: Maybe<Dataset>;
   /** Retrieves a public saved query by its slug, for anyone, anonymous included. */
   publicSavedQuery?: Maybe<PublicSavedQuery>;
   /**
@@ -5175,6 +5215,7 @@ export type Query = {
   webapp?: Maybe<Webapp>;
   webapps: WebappsPage;
   workspace?: Maybe<Workspace>;
+  workspaceCopyRun?: Maybe<WorkspaceCopyRun>;
   workspaces: WorkspacePage;
 };
 
@@ -5415,6 +5456,11 @@ export type QueryPipelinesArgs = {
 };
 
 
+export type QueryPublicDatasetArgs = {
+  slug: Scalars['String']['input'];
+};
+
+
 export type QueryPublicSavedQueryArgs = {
   slug: Scalars['String']['input'];
 };
@@ -5541,6 +5587,11 @@ export type QueryWebappsArgs = {
 
 export type QueryWorkspaceArgs = {
   slug: Scalars['String']['input'];
+};
+
+
+export type QueryWorkspaceCopyRunArgs = {
+  id: Scalars['UUID']['input'];
 };
 
 
@@ -6497,6 +6548,7 @@ export enum UpdateMcpConnectionError {
   NotFound = 'NOT_FOUND',
   OrganizationNotFound = 'ORGANIZATION_NOT_FOUND',
   ToolNotFound = 'TOOL_NOT_FOUND',
+  WorkspaceAiDisabled = 'WORKSPACE_AI_DISABLED',
   WorkspaceNotFound = 'WORKSPACE_NOT_FOUND'
 }
 
@@ -6971,6 +7023,7 @@ export enum UpdateWorkspaceError {
 
 /** Represents the input for updating a workspace. */
 export type UpdateWorkspaceInput = {
+  aiEnabled?: InputMaybe<Scalars['Boolean']['input']>;
   configuration?: InputMaybe<Scalars['JSON']['input']>;
   countries?: InputMaybe<Array<CountryInput>>;
   description?: InputMaybe<Scalars['String']['input']>;
@@ -7086,7 +7139,7 @@ export type User = {
   id: Scalars['UUID']['output'];
   /** The language preference of the user. */
   language: Scalars['String']['output'];
-  /** The date of the user's last login. */
+  /** The date of the user's last login, only given to the user themselves. */
   lastLogin?: Maybe<Scalars['DateTime']['output']>;
   /** The last name of the user. */
   lastName?: Maybe<Scalars['String']['output']>;
@@ -7107,6 +7160,21 @@ export type VerifyDeviceInput = {
 export type VerifyDeviceResult = {
   __typename?: 'VerifyDeviceResult';
   errors?: Maybe<Array<VerifyDeviceError>>;
+  success: Scalars['Boolean']['output'];
+};
+
+export enum VerifyTwoFactorLoginError {
+  InvalidOtp = 'INVALID_OTP',
+  NoDevice = 'NO_DEVICE'
+}
+
+export type VerifyTwoFactorLoginInput = {
+  token: Scalars['String']['input'];
+};
+
+export type VerifyTwoFactorLoginResult = {
+  __typename?: 'VerifyTwoFactorLoginResult';
+  errors?: Maybe<Array<VerifyTwoFactorLoginError>>;
   success: Scalars['Boolean']['output'];
 };
 
@@ -7266,6 +7334,8 @@ export type WebappsPage = {
 /** Represents a workspace. A workspace is a shared environment where users can collaborate on data projects. */
 export type Workspace = {
   __typename?: 'Workspace';
+  aiAvailable: Scalars['Boolean']['output'];
+  aiEnabled: Scalars['Boolean']['output'];
   assistantConversations: Array<AssistantConversation>;
   /** File storage of the workspace represented as a bucket */
   bucket: Bucket;
@@ -7276,6 +7346,11 @@ export type Workspace = {
   createdBy: User;
   currentMembership?: Maybe<WorkspaceMembership>;
   database: Database;
+  /**
+   * Whether the workspace database has open connections, which prevent copying
+   * it. Null if the user cannot duplicate the workspace.
+   */
+  databaseInUse?: Maybe<Scalars['Boolean']['output']>;
   /** Linked datasets of the workspace */
   datasets: DatasetLinkPage;
   description?: Maybe<Scalars['String']['output']>;
@@ -7330,6 +7405,102 @@ export type WorkspaceSavedQueriesArgs = {
   perPage?: InputMaybe<Scalars['Int']['input']>;
   query?: InputMaybe<Scalars['String']['input']>;
 };
+
+/**
+ * A resource that can be copied when duplicating a workspace. The workspace
+ * itself is always created.
+ */
+export enum WorkspaceCopyResource {
+  Connections = 'CONNECTIONS',
+  Database = 'DATABASE',
+  Datasets = 'DATASETS',
+  Files = 'FILES',
+  Pipelines = 'PIPELINES',
+  Webapps = 'WEBAPPS'
+}
+
+/** A workspace duplication, run in the background. */
+export type WorkspaceCopyRun = {
+  __typename?: 'WorkspaceCopyRun';
+  createdAt: Scalars['DateTime']['output'];
+  /** Why the run failed, if it did. */
+  error?: Maybe<Scalars['String']['output']>;
+  finishedAt?: Maybe<Scalars['DateTime']['output']>;
+  id: Scalars['UUID']['output'];
+  /** Whether connection secrets are copied, or left empty in the new workspace. */
+  includeConnectionSecrets: Scalars['Boolean']['output'];
+  /**
+   * Timestamped progress lines, appended while the run is going. Pass the
+   * previous `nextOffset` as `offset` to get only the lines added since.
+   */
+  logs: WorkspaceCopyRunLogs;
+  /** The workspace being copied, if the user can still see it. */
+  sourceWorkspace?: Maybe<Workspace>;
+  sourceWorkspaceSlug: Scalars['String']['output'];
+  startedAt?: Maybe<Scalars['DateTime']['output']>;
+  status: WorkspaceCopyRunStatus;
+  /** The run's steps, in the order they are run. */
+  steps: Array<WorkspaceCopyStep>;
+  /** Name requested for the new workspace. */
+  targetWorkspaceName: Scalars['String']['output'];
+  /** What the user should check or redo by hand, once the run is over. */
+  warnings: Array<Scalars['String']['output']>;
+  /** The workspace created by the run, once it exists. */
+  workspace?: Maybe<Workspace>;
+};
+
+
+/** A workspace duplication, run in the background. */
+export type WorkspaceCopyRunLogsArgs = {
+  offset?: InputMaybe<Scalars['Int']['input']>;
+};
+
+export type WorkspaceCopyRunLogs = {
+  __typename?: 'WorkspaceCopyRunLogs';
+  /** Offset to pass next time to receive only newer lines. */
+  nextOffset: Scalars['Int']['output'];
+  /** Log text from the requested offset onwards, in whole lines. */
+  text: Scalars['String']['output'];
+};
+
+export enum WorkspaceCopyRunStatus {
+  Failed = 'FAILED',
+  Queued = 'QUEUED',
+  Running = 'RUNNING',
+  Success = 'SUCCESS',
+  SuccessWithErrors = 'SUCCESS_WITH_ERRORS'
+}
+
+export type WorkspaceCopyStep = {
+  __typename?: 'WorkspaceCopyStep';
+  name: WorkspaceCopyStepName;
+  status: WorkspaceCopyStepStatus;
+};
+
+/**
+ * A step of a workspace duplication: creating the workspace, then copying each
+ * selected resource.
+ */
+export enum WorkspaceCopyStepName {
+  Connections = 'CONNECTIONS',
+  Database = 'DATABASE',
+  Datasets = 'DATASETS',
+  Files = 'FILES',
+  Pipelines = 'PIPELINES',
+  Webapps = 'WEBAPPS',
+  Workspace = 'WORKSPACE'
+}
+
+export enum WorkspaceCopyStepStatus {
+  /** The run stopped during this step. */
+  Failed = 'FAILED',
+  Pending = 'PENDING',
+  Running = 'RUNNING',
+  Success = 'SUCCESS',
+  /** Some items could not be copied. */
+  SuccessWithErrors = 'SUCCESS_WITH_ERRORS',
+  SuccessWithWarnings = 'SUCCESS_WITH_WARNINGS'
+}
 
 /** Represents an invitation to join a workspace. */
 export type WorkspaceInvitation = {
@@ -7433,8 +7604,10 @@ export type WorkspacePermissions = {
   deleteObject: Scalars['Boolean']['output'];
   /** User can download objects from the workspace's bucket. */
   downloadObject: Scalars['Boolean']['output'];
+  duplicate: Scalars['Boolean']['output'];
   generateToken: Scalars['Boolean']['output'];
   launchNotebookServer: Scalars['Boolean']['output'];
+  manageAi: Scalars['Boolean']['output'];
   manageMembers: Scalars['Boolean']['output'];
   managePublicFiles: Scalars['Boolean']['output'];
   manageTags: Scalars['Boolean']['output'];

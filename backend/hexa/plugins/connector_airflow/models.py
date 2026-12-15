@@ -4,7 +4,6 @@ import enum
 import json
 import typing
 import uuid
-from datetime import datetime
 from enum import Enum
 from functools import cache
 from logging import getLogger
@@ -323,14 +322,17 @@ class DAG(IndexableMixin, models.Model):
         super().save(*args, **kwargs)
         self.build_index()
 
+    # Without its own salt, any other value signed with SECRET_KEY would pass for a DAG token
+    TOKEN_SALT = "hexa.plugins.connector_airflow.dag"
+
     def get_token(self):
-        return Signer().sign_object(
-            {
-                "id": str(self.id),
-                "model": self._meta.model_name,
-                "app_label": self._meta.app_label,
-            }
-        )
+        """The token Airflow sends to ``pipelines:credentials`` to get this DAG's credentials."""
+        return Signer(salt=self.TOKEN_SALT).sign(str(self.id))
+
+    @classmethod
+    def from_token(cls, token: str) -> DAG:
+        """The DAG ``token`` was issued for; raises ``BadSignature`` or ``DAG.DoesNotExist``."""
+        return cls.objects.get(id=Signer(salt=cls.TOKEN_SALT).unsign(token))
 
     def common_run(
         self,
@@ -583,7 +585,7 @@ class DAGRun(Base, WithStatus):
             {
                 "priority": priority if priority else "info",
                 "message": message,
-                "timestamp": datetime.utcnow().isoformat(),
+                "timestamp": timezone.now().isoformat(),
             }
         )
         self.save()

@@ -292,6 +292,8 @@ type CreateAccessmodFileResult {
     errors: [CreateAccessmodFileError!]!
 }
 enum CreateAccessmodFileError {
+    INVALID_URI
+    TOO_MANY_UPLOADS
     URI_DUPLICATE
 }
 input PrepareAccessmodFileDownloadInput {

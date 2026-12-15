@@ -1,5 +1,54 @@
 # Changelog
 
+## [5.25.0](https://github.com/BLSQ/openhexa-app/compare/5.24.2...5.25.0) (2026-12-08)
+
+
+### Features
+
+* **accessmod:** extra security and limits for accessmod readers (HEXA-1982) ([#2344](https://github.com/BLSQ/openhexa-app/issues/2344)) ([4f0c9da](https://github.com/BLSQ/openhexa-app/commit/4f0c9da24a817b245838e0e3ead70d14848041e8))
+* add filters and search to several Django admin pages ([#2247](https://github.com/BLSQ/openhexa-app/issues/2247)) ([84ad1c7](https://github.com/BLSQ/openhexa-app/commit/84ad1c7f275f46a1f2b2e9fa4ed9e2825a326801))
+* **dataset:** public link to datasets (HEXA-1791) ([#2282](https://github.com/BLSQ/openhexa-app/issues/2282)) ([cbac8bc](https://github.com/BLSQ/openhexa-app/commit/cbac8bccd86a12acde44adfa05c68eae7e22367a))
+* duplicate workspaces (HEXA-1705) ([#2252](https://github.com/BLSQ/openhexa-app/issues/2252)) ([dd9d9c3](https://github.com/BLSQ/openhexa-app/commit/dd9d9c31a7381d19da7137b3bf2a3a6412497d3d))
+* rotate workspace database passwords and support ENCRYPTION_KEY rotation (HEXA-1983) ([#2343](https://github.com/BLSQ/openhexa-app/issues/2343)) ([b3e5425](https://github.com/BLSQ/openhexa-app/commit/b3e54252108f20a84289ed7fc9ff1e167762f1f8))
+
+
+### Bug Fixes
+
+* **templates:** check workspace access on objects reached through a template ([#2342](https://github.com/BLSQ/openhexa-app/issues/2342)) ([e8e1c5f](https://github.com/BLSQ/openhexa-app/commit/e8e1c5f438de9d8fb26c1f94678fa59cf2d677d3))
+
+## [5.24.2](https://github.com/BLSQ/openhexa-app/compare/5.24.1...5.24.2) (2026-12-03)
+
+
+### Bug Fixes
+
+* issues in sign in/up with Google (HEXA-1958) ([#2310](https://github.com/BLSQ/openhexa-app/issues/2310)) ([bc51d00](https://github.com/BLSQ/openhexa-app/commit/bc51d00f502c1841c17013958d4ba0cb6e589f38))
+* redirect directly for some MCP clients ([#2313](https://github.com/BLSQ/openhexa-app/issues/2313)) ([8787494](https://github.com/BLSQ/openhexa-app/commit/8787494f9ac65f3359eca0e265097227cb67996a))
+
+## [5.24.1](https://github.com/BLSQ/openhexa-app/compare/5.24.0...5.24.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* MCP for Claude desktop app ([#2306](https://github.com/BLSQ/openhexa-app/issues/2306)) ([82ee4b9](https://github.com/BLSQ/openhexa-app/commit/82ee4b9fe656f80328a8a7ca8f442925a6410839))
+
+## [5.24.0](https://github.com/BLSQ/openhexa-app/compare/5.23.0...5.24.0) (2026-12-02)
+
+
+### Features
+
+* **analytics:** add organization context to Mixpanel user profiles and events ([#2287](https://github.com/BLSQ/openhexa-app/issues/2287)) ([ec02718](https://github.com/BLSQ/openhexa-app/commit/ec0271809bfdacca6704972e7ea4367961604fa4))
+* **analytics:** track workspace, connection, webapp, and dataset visibility events ([#2286](https://github.com/BLSQ/openhexa-app/issues/2286)) ([83ef890](https://github.com/BLSQ/openhexa-app/commit/83ef8905c4739d63a4efe113ed6aaaffec8648c9))
+* **analytics:** wire data-mp-no-record privacy hook and remove unused pageView ([#2288](https://github.com/BLSQ/openhexa-app/issues/2288)) ([8418b57](https://github.com/BLSQ/openhexa-app/commit/8418b572abdbbd222662a86ff42842ebb357060f))
+* enable block ai on workspace (HEXA-1918) ([#2265](https://github.com/BLSQ/openhexa-app/issues/2265)) ([aff65d8](https://github.com/BLSQ/openhexa-app/commit/aff65d89bdf7ac562ad5c118f61fdbb93752999a))
+* sign in/up with Google (HEXA-1958) ([#2272](https://github.com/BLSQ/openhexa-app/issues/2272)) ([19e4d80](https://github.com/BLSQ/openhexa-app/commit/19e4d80437cc761f43d14b38dd7cf1ea050e8daa))
+
+
+### Bug Fixes
+
+* **analytics:** reset Mixpanel identity and stop replay on logout ([#2289](https://github.com/BLSQ/openhexa-app/issues/2289)) ([35e6900](https://github.com/BLSQ/openhexa-app/commit/35e69006ab271268994d534202f978b891298a12))
+* check if user is active for webapp tokens ([#2296](https://github.com/BLSQ/openhexa-app/issues/2296)) ([506cd78](https://github.com/BLSQ/openhexa-app/commit/506cd78a191fa105f1aeafb0d79d3c989068044b))
+* use token auth with forgejo (HEXA-1960) ([#2298](https://github.com/BLSQ/openhexa-app/issues/2298)) ([39c1585](https://github.com/BLSQ/openhexa-app/commit/39c15859f309644f9d6488577a48d8fa927bd54b))
+
 ## [5.23.0](https://github.com/BLSQ/openhexa-app/compare/5.22.2...5.23.0) (2026-11-27)
 
 

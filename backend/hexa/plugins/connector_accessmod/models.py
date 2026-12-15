@@ -5,6 +5,7 @@ import enum
 import json
 import typing
 import uuid
+from datetime import timedelta
 
 from django.conf import settings
 from django.contrib.auth.forms import PasswordResetForm
@@ -13,6 +14,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import models, transaction
 from django.db.models import EmailField, Q
 from django.http import HttpRequest
+from django.utils import timezone
 from django.utils.crypto import get_random_string
 from django.utils.translation import gettext_lazy as _
 from django_countries.fields import Country, CountryField
@@ -23,6 +25,11 @@ from hexa.catalog.models import Entry
 from hexa.core import mimetypes
 from hexa.core.models import Base
 from hexa.core.models.base import BaseQuerySet
+from hexa.plugins.connector_accessmod.storage import (
+    get_bucket,
+    get_object_key,
+    get_uri,
+)
 from hexa.plugins.connector_airflow import models as airflow_models
 from hexa.plugins.connector_s3.models import Bucket as S3Bucket
 from hexa.user_management.models import (
@@ -440,14 +447,41 @@ class FileQuerySet(BaseQuerySet):
         return self.filter(fileset__in=Fileset.objects.filter_for_user(user)).distinct()
 
 
+# Each file a user adds makes the worker open it: this caps how fast a user can do so
+MAX_UPLOADS_PER_HOUR = 100
+
+
+class TooManyUploads(Exception):
+    pass
+
+
 class FileManager(models.Manager):
     def create_if_has_perm(
         self, principal: User, *, fileset: Fileset, uri: str, mime_type: str
     ):
         if not principal.has_perm("connector_accessmod.create_file", fileset):
             raise PermissionDenied
+        # The worker downloads this URI and writes next to it: it must stay in the project's folder
+        get_object_key(uri, fileset.project)
+        if (
+            FileUpload.objects.filter(
+                user=principal, created_at__gte=timezone.now() - timedelta(hours=1)
+            ).count()
+            >= MAX_UPLOADS_PER_HOUR
+        ):
+            raise TooManyUploads
 
+        FileUpload.objects.create(user=principal)
         return self.create(fileset=fileset, uri=uri, mime_type=mime_type)
+
+
+class FileUpload(Base):
+    """A file a user added, kept when the file or its fileset is deleted so that deleting does not reset the upload quota."""
+
+    class Meta:
+        indexes = [models.Index(fields=["user", "created_at"])]
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
 
 
 class File(Entry):
@@ -642,21 +676,9 @@ class Analysis(models.Model):
 
         dag = airflow_models.DAG.objects.get(dag_id=self.dag_id)
 
-        # This is a temporary solution until we figure out storage requirements
-        if settings.ACCESSMOD_BUCKET_NAME is None:
-            raise ValueError("ACCESSMOD_BUCKET_NAME is not set")
-
-        uri_protocol, bucket_name = settings.ACCESSMOD_BUCKET_NAME.split("://", 1)
-        bucket_name = bucket_name.rstrip("/")
-
-        if uri_protocol == "s3":
-            Bucket = S3Bucket
-        else:
-            raise ValueError(f"Protocol {uri_protocol} not supported.")
-
         try:
-            Bucket.objects.get(name=bucket_name)
-        except Bucket.DoesNotExist:
+            get_bucket()
+        except S3Bucket.DoesNotExist:
             raise ValueError(
                 f"The {settings.ACCESSMOD_BUCKET_NAME} bucket does not exist"
             )
@@ -664,7 +686,7 @@ class Analysis(models.Model):
         self.dag_run = dag.run(
             request=request,
             conf=self.build_dag_conf(
-                output_dir=f"{settings.ACCESSMOD_BUCKET_NAME}/{self.project.id}/{self.id}/"
+                output_dir=get_uri(f"{self.project.id}/{self.id}/")
             ),
             webhook_path=webhook_path,
         )

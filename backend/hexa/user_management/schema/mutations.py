@@ -55,6 +55,7 @@ from ..utils import (
     get_organization_invite_url,
     has_configured_two_factor,
     is_known_password_hash,
+    is_signup_blocked,
     send_organization_add_user_email,
     send_organization_invite,
     send_signup_email,
@@ -203,6 +204,10 @@ def resolve_signup(_, info, **kwargs):
 
     email = remove_whitespace(mutation_input["email"]).lower()
 
+    # Same answer as a successful request, so that the blocklist can't be probed.
+    if is_signup_blocked(email):
+        return {"success": True, "errors": []}
+
     if User.objects.filter(email=email).exists():
         return {"success": True, "errors": []}
 
@@ -234,6 +239,10 @@ def resolve_register(_, info, **kwargs):
         or SignupRequest.objects.get_pending_by_token(token)
     )
     if not invitation:
+        return {"success": False, "errors": ["INVALID_TOKEN"]}
+
+    # Signup requests made before their domain was blocked still hold a valid token.
+    if isinstance(invitation, SignupRequest) and is_signup_blocked(invitation.email):
         return {"success": False, "errors": ["INVALID_TOKEN"]}
 
     if User.objects.filter(email=invitation.email).exists():
@@ -399,6 +408,24 @@ def resolve_delete_membership(_, info, **kwargs):
         return {"success": False, "membership": None, "errors": ["NOT_FOUND"]}
     except PermissionDenied:
         return {"success": False, "membership": None, "errors": ["PERMISSION_DENIED"]}
+
+
+@identity_mutations.field("verifyTwoFactorLogin")
+def resolve_verify_two_factor_login(_, info, **kwargs):
+    """Complete the 2FA step of a session opened without a password (SSO login).
+
+    Wrong tokens are throttled by the device itself (django-otp ThrottlingMixin).
+    """
+    request: HttpRequest = info.context["request"]
+    device = default_device(request.user)
+    if device is None:
+        return {"success": False, "errors": ["NO_DEVICE"]}
+    if not device.verify_token(kwargs["input"]["token"]):
+        return {"success": False, "errors": ["INVALID_OTP"]}
+
+    django_otp.login(request, device)
+    track(request, "users.user_logged_in", user=request.user)
+    return {"success": True, "errors": []}
 
 
 @identity_mutations.field("verifyDevice")

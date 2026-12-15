@@ -3,6 +3,7 @@ from unittest.mock import patch
 
 from django.core import mail
 from django.test import override_settings
+from django.utils import timezone
 from django.utils.http import urlsafe_base64_encode
 from django_otp import user_has_device
 from django_otp.models import Device
@@ -372,6 +373,36 @@ class SchemaTest(GraphQLTestCase):
         self.assertIsNone(
             r["data"]["team"],
         )
+
+    def test_last_login_only_given_to_the_user_themselves(self):
+        Membership.objects.create(team=self.TEAM_EXTERNAL, user=self.USER_JIM)
+        User.objects.filter(id=self.USER_JIM.id).update(last_login=timezone.now())
+        self.client.force_login(self.USER_TAYLOR)
+
+        r = self.run_query(
+            """
+              query team($id: UUID!) {
+                team(id: $id) {
+                  memberships {
+                    items {
+                      user {
+                        email
+                        lastLogin
+                      }
+                    }
+                  }
+                }
+              }
+            """,
+            {"id": str(self.TEAM_EXTERNAL.id)},
+        )
+
+        last_logins = {
+            item["user"]["email"]: item["user"]["lastLogin"]
+            for item in r["data"]["team"]["memberships"]["items"]
+        }
+        self.assertIsNone(last_logins[self.USER_JIM.email])
+        self.assertIsNotNone(last_logins[self.USER_TAYLOR.email])
 
     def test_team_member(self):
         self.client.force_login(self.USER_TAYLOR)
@@ -2007,6 +2038,58 @@ class SignupTest(GraphQLTestCase):
 
         signup_request = SignupRequest.objects.get(email="newuser@email.com")
         self.assertIsNotNone(signup_request)
+
+    @override_settings(
+        ALLOW_SELF_REGISTRATION=True, SIGNUP_BLOCKED_EMAIL_DOMAINS={"blocked.com"}
+    )
+    @patch("hexa.user_management.schema.mutations.send_signup_email")
+    def test_signup_blocked_domain(self, mock_send_email):
+        """A blocked domain gets the usual answer, but no request and no email."""
+        r = self.run_query(
+            """
+            mutation signup($input: SignupInput!) {
+                signup(input: $input) {
+                    success
+                    errors
+                }
+            }
+            """,
+            {"input": {"email": "Someone@Blocked.com"}},
+        )
+
+        self.assertEqual(r["data"]["signup"], {"success": True, "errors": []})
+        self.assertFalse(SignupRequest.objects.exists())
+        mock_send_email.assert_not_called()
+
+    @override_settings(SIGNUP_BLOCKED_EMAIL_DOMAINS={"blocked.com"})
+    def test_register_blocked_domain_signup_request(self):
+        """A signup request that predates the block can no longer be completed."""
+        signup_request = SignupRequest.objects.create(email="someone@blocked.com")
+
+        r = self.run_query(
+            """
+            mutation register($input: RegisterInput!) {
+                register(input: $input) {
+                    success
+                    errors
+                }
+            }
+            """,
+            {
+                "input": {
+                    "invitationToken": signup_request.generate_token(),
+                    "password1": "Sup3rS3cr3t-pass!",
+                    "password2": "Sup3rS3cr3t-pass!",
+                    "firstName": "Some",
+                    "lastName": "One",
+                }
+            },
+        )
+
+        self.assertEqual(
+            r["data"]["register"], {"success": False, "errors": ["INVALID_TOKEN"]}
+        )
+        self.assertFalse(User.objects.filter(email="someone@blocked.com").exists())
 
 
 class UpdateOrganizationAiSettingsTest(GraphQLTestCase):

@@ -91,3 +91,18 @@ only backstop is organization deletion, which archives every repository in the o
 (`user_management.Organization._archive_git_org`). At current volumes this is accepted
 rather than solved; the fix is a sweep command diffing `list_org_repositories` against live
 rows, not a `post_delete` signal doing HTTP inside a cascade.
+
+## Authenticate with a token, not the password
+
+Forgejo hashes the password on every basic-auth request: ~0.4 s per API call on a small
+instance, against a few ms with an access token. Without `GIT_SERVER_ADMIN_TOKEN` the
+client falls back to the admin password, which works but makes every git call, and every
+static webapp file served, that much slower. Forgejo generates token values itself, so
+create one once per environment, from the Forgejo container (which logs this command at
+startup while the token is missing):
+
+```bash
+su-exec git forgejo admin user generate-access-token --raw \
+    --username "$GIT_SERVER_ADMIN_USERNAME" --token-name openhexa-app \
+    --scopes write:admin,write:organization,write:repository,write:user
+```

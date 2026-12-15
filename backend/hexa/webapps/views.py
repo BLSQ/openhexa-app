@@ -17,7 +17,7 @@ from django.template.loader import render_to_string
 from django.views.decorators.http import require_GET, require_http_methods
 
 from hexa.files.utils import is_safe_path
-from hexa.git.exceptions import GitFileNotFound, GitFileTooLarge
+from hexa.git.exceptions import GitFileNotFound, GitFileTooLarge, GitServerUnavailable
 from hexa.git.forgejo import get_forgejo_client
 from hexa.user_management.utils import is_two_factor_pending
 from hexa.webapps.models import Webapp
@@ -135,6 +135,18 @@ def _serve_stream(upstream, content_type):
     return response
 
 
+GIT_SERVER_RETRY_AFTER_SECONDS = 30
+
+
+def _git_server_unavailable():
+    response = HttpResponse(
+        "The webapp is temporarily unavailable, please try again shortly.",
+        status=503,
+    )
+    response["Retry-After"] = str(GIT_SERVER_RETRY_AFTER_SECONDS)
+    return response
+
+
 def serve_webapp(request, git_webapp, path="index.html"):
     if not is_safe_path(path):
         return HttpResponseBadRequest("Invalid path")
@@ -175,6 +187,9 @@ def serve_webapp(request, git_webapp, path="index.html"):
             e.size,
         )
         return HttpResponseServerError("File too large to be served")
+    except GitServerUnavailable as e:
+        logger.warning("Webapp %s cannot serve %s: %s", git_webapp.pk, path, e)
+        return _git_server_unavailable()
 
 
 @require_GET

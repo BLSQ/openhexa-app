@@ -39,7 +39,9 @@ class DiscoverRunner(BaseDiscoverRunner):
         logger = logging.getLogger()
         for handler in logger.handlers:
             logger.removeHandler(handler)
-        logging_file = f"{tempfile.gettempdir()}/{datetime.datetime.now().isoformat()}"
+        logging_file = (
+            f"{tempfile.gettempdir()}/{datetime.datetime.now(datetime.UTC).isoformat()}"
+        )
         logger.addHandler(FileHandler(logging_file))
 
     def teardown_test_environment(self, **kwargs):

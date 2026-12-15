@@ -232,7 +232,7 @@ def _validate_auth_token(request: HttpRequest, webapp: Webapp) -> User | HttpRes
         return HttpResponse("Forbidden", status=403)
 
     try:
-        user = User.objects.get(pk=payload["user_id"])
+        user = User.objects.get(pk=payload["user_id"], is_active=True)
     except User.DoesNotExist:
         return HttpResponseRedirect(_build_auth_token_url(request, webapp))
 
@@ -302,7 +302,7 @@ def _check_webapp_session(
         return None
 
     try:
-        user = User.objects.get(pk=stored_user_id)
+        user = User.objects.get(pk=stored_user_id, is_active=True)
     except User.DoesNotExist:
         return None
 

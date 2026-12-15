@@ -57,11 +57,11 @@ black==26.10.1
     # via ariadne-codegen
 bleach==6.4.0
     # via django-sql-dashboard
-boto3==1.44.7
+boto3==1.44.19
     # via
     #   -r requirements.in
     #   moto
-botocore==1.44.12
+botocore==1.44.19
     # via
     #   boto3
     #   moto
@@ -127,7 +127,7 @@ diskcache==5.6.3
     # via openhexa-toolbox
 distro==1.9.0
     # via google-genai
-django==5.2.17
+django==5.2.20
     # via
     #   -r requirements.in
     #   ariadne-django
@@ -183,7 +183,9 @@ executing==2.2.1
 filetype==1.2.0
     # via -r requirements.in
 fiona==1.10.1
-    # via openhexa-toolbox
+    # via
+    #   -r requirements.in
+    #   openhexa-toolbox
 genai-prices==0.2.5
     # via
     #   -r requirements.in
@@ -368,7 +370,7 @@ oauthlib==3.3.1
     #   requests-oauthlib
 openai==3.58.0
     # via pydantic-ai-slim
-openhexa-sdk==2.22.7
+openhexa-sdk==2.23.3
     # via
     #   -r requirements.in
     #   openhexa-toolbox
@@ -419,7 +421,7 @@ pandas==2.3.0
     #   openhexa-toolbox
 pathspec==1.0.4
     # via black
-pip-tools==7.6.2
+pip-tools==7.7.0
     # via -r requirements.in
 platformdirs==4.3.8
     # via black

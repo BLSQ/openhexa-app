@@ -529,6 +529,7 @@ enum AuthorizeMCPConnectionError {
   CLIENT_NOT_FOUND
   ORGANIZATION_NOT_FOUND
   TOOL_NOT_FOUND
+  WORKSPACE_AI_DISABLED
   WORKSPACE_NOT_FOUND
 }
 
@@ -749,6 +750,8 @@ type CreateAccessmodAccessibilityAnalysisResult {
 }
 
 enum CreateAccessmodFileError {
+  INVALID_URI
+  TOO_MANY_UPLOADS
   URI_DUPLICATE
 }
 
@@ -1635,12 +1638,19 @@ Dataset is a collection of files that are related to each other and are versione
 type Dataset implements MetadataObject {
   attributes: [MetadataAttribute!]!
   createdAt: DateTime!
+
+  """Hidden from callers who see the dataset only because it is public."""
   createdBy: User
   description: String
   id: ID!
   latestVersion: DatasetVersion
   links(page: Int = 1, perPage: Int = 15): DatasetLinkPage!
   name: String!
+
+  """
+  Name of the organization of the dataset's workspace, readable by anyone who can see the dataset.
+  """
+  organizationName: String
   permissions: DatasetPermissions!
 
   """
@@ -1654,7 +1664,14 @@ type Dataset implements MetadataObject {
   version(id: ID!): DatasetVersion
   versions(page: Int = 1, perPage: Int = 15): DatasetVersionPage!
   visibility: DatasetVisibility!
+
+  """Hidden from callers who see the dataset only because it is public."""
   workspace: Workspace
+
+  """
+  Name of the dataset's workspace, readable by anyone who can see the dataset.
+  """
+  workspaceName: String
 }
 
 """File sample for dataset file"""
@@ -1736,6 +1753,8 @@ type DatasetVersion implements MetadataObject {
   attributes: [MetadataAttribute!]!
   changelog: String
   createdAt: DateTime!
+
+  """Hidden from callers who see the dataset only because it is public."""
   createdBy: User
   dataset: Dataset!
   description: String @deprecated(reason: "use changelog instead")
@@ -1755,6 +1774,8 @@ type DatasetVersionFile implements MetadataObject {
   columns: [String!]
   contentType: String!
   createdAt: DateTime!
+
+  """Hidden from callers who see the dataset only because it is public."""
   createdBy: User
   downloadUrl(attachment: Boolean): String
   fileSample: DatasetFileSample
@@ -1807,7 +1828,7 @@ enum DatasetVisibility {
   """Every member of the organization."""
   ORGANIZATION
 
-  """For now, every member of the organization."""
+  """Every member of the organization, and anyone with its public link."""
   PUBLIC
 
   """The members of the workspaces the dataset is shared with."""
@@ -2409,6 +2430,41 @@ The DisableTwoFactorResult type represents the result of the disableTwoFactor mu
 """
 type DisableTwoFactorResult {
   errors: [DisableTwoFactorError!]
+  success: Boolean!
+}
+
+enum DuplicateWorkspaceError {
+  """The user already has a duplication queued or running."""
+  COPY_ALREADY_RUNNING
+
+  """The workspace database has open connections, so it cannot be copied."""
+  DATABASE_IN_USE
+  INVALID_COUNTRY
+
+  """The name is blank or longer than 255 characters."""
+  INVALID_NAME
+  PERMISSION_DENIED
+  WORKSPACES_LIMIT_REACHED
+  WORKSPACE_NOT_FOUND
+}
+
+input DuplicateWorkspaceInput {
+  """Copy every version of each dataset instead of only the latest one."""
+  allDatasetVersions: Boolean = false
+
+  """
+  Countries of the new workspace. Omitted, the source workspace's are kept.
+  """
+  countries: [CountryInput!]
+  includeConnectionSecrets: Boolean!
+  name: String!
+  resources: [WorkspaceCopyResource!]!
+  workspaceSlug: String!
+}
+
+type DuplicateWorkspaceResult {
+  errors: [DuplicateWorkspaceError!]!
+  run: WorkspaceCopyRun
   success: Boolean!
 }
 
@@ -3204,6 +3260,11 @@ type Me {
   """The permissions assigned to the currently authenticated user."""
   permissions: MePermissions!
 
+  """
+  Indicates that the user is logged in but must still enter their two-factor code (e.g. after an SSO login).
+  """
+  twoFactorPending: Boolean!
+
   """The user object representing the currently authenticated user."""
   user: User
 }
@@ -3417,6 +3478,7 @@ type Mutation {
   Disables two-factor authentication for the currently authenticated user.
   """
   disableTwoFactor(input: DisableTwoFactorInput): DisableTwoFactorResult!
+  duplicateWorkspace(input: DuplicateWorkspaceInput!): DuplicateWorkspaceResult!
   editWebappFile(input: EditWebappFileInput!): EditWebappFileResult!
 
   """
@@ -3460,9 +3522,6 @@ type Mutation {
 
   """Pin or unpin a dataset for a workspace."""
   pinDataset(input: PinDatasetInput!): PinDatasetResult!
-
-  """Retrieves a token for a pipeline."""
-  pipelineToken(input: PipelineTokenInput!): PipelineTokenResult!
   prepareAccessmodFileDownload(input: PrepareAccessmodFileDownloadInput!): PrepareAccessmodFileDownloadResult!
   prepareAccessmodFileUpload(input: PrepareAccessmodFileUploadInput!): PrepareAccessmodFileUploadResult!
   prepareAccessmodFilesetVisualizationDownload(input: PrepareAccessmodFilesetVisualizationDownloadInput!): PrepareAccessmodFilesetVisualizationDownloadResult!
@@ -3474,7 +3533,9 @@ type Mutation {
   """Prepare to upload an object to a workspace's bucket."""
   prepareObjectUpload(input: PrepareObjectUploadInput!): PrepareObjectUploadResult!
 
-  """Prepare to download a file in a dataset version."""
+  """
+  Prepare to download a file in a dataset version. Files of public datasets can be downloaded by anyone, anonymous included.
+  """
   prepareVersionFileDownload(input: PrepareVersionFileDownloadInput!): PrepareVersionFileDownloadResult!
 
   """Registers a new user."""
@@ -3576,6 +3637,9 @@ type Mutation {
 
   """Verifies a device for two-factor authentication."""
   verifyDevice(input: VerifyDeviceInput!): VerifyDeviceResult!
+
+  """Completes two-factor authentication for a session opened through SSO."""
+  verifyTwoFactorLogin(input: VerifyTwoFactorLoginInput!): VerifyTwoFactorLoginResult!
 
   """
   Write text content to a file in a workspace's bucket. Use the overwrite flag to replace an existing file.
@@ -4237,19 +4301,6 @@ type PipelineTemplateVersionPermissions {
   update: Boolean!
 }
 
-"""Represents the input for retrieving a pipeline token."""
-input PipelineTokenInput {
-  pipelineCode: String!
-  workspaceSlug: String!
-}
-
-"""Represents the result of retrieving a pipeline token."""
-type PipelineTokenResult {
-  errors: [PipelineError!]!
-  success: Boolean!
-  token: String
-}
-
 """
 Represents the technical implementation format of a pipeline.
 
@@ -4455,6 +4506,11 @@ type Query {
   accessmodFilesets(mode: AccessmodFilesetMode, page: Int, perPage: Int, projectId: String!, roleId: String, term: String): AccessmodFilesetPage!
   accessmodProject(id: String): AccessmodProject
   accessmodProjects(countries: [String!], orderBy: AccessmodProjectOrder, page: Int, perPage: Int, teams: [String!], term: String): AccessmodProjectPage!
+
+  """
+  The current user's duplication that is still queued or running, if any.
+  """
+  activeWorkspaceCopyRun: WorkspaceCopyRun
   aiLabels: AiLabels!
   assistantConversation(id: UUID!): AssistantConversation
   boundaries(country_code: String!, level: String!): [WHOBoundary!]!
@@ -4470,7 +4526,9 @@ type Query {
   dags(page: Int, perPage: Int): DAGPage!
   databaseTable(id: String!): DatabaseTable
 
-  """Get a dataset by its ID."""
+  """
+  Get a dataset by its ID. Public datasets are returned to anyone, anonymous included.
+  """
   dataset(id: ID!): Dataset
 
   """Get a dataset link by its id."""
@@ -4482,7 +4540,9 @@ type Query {
   """Get a dataset by its slug."""
   datasetVersion(id: ID!): DatasetVersion
 
-  """Get a dataset file by its id """
+  """
+  Get a dataset file by its id. Files of public datasets are returned to anyone, anonymous included.
+  """
   datasetVersionFile(id: ID!): DatasetVersionFile
 
   """Search datasets."""
@@ -4556,6 +4616,11 @@ type Query {
   pipelines(functionalType: PipelineFunctionalType, lastRunStates: [PipelineRunStatus!], name: String, orderBy: PipelineOrderBy, page: Int, perPage: Int, search: String, tags: [String!], workspaceSlug: String): PipelinesPage!
 
   """
+  Get a public dataset by its public slug, for anyone, anonymous included.
+  """
+  publicDataset(slug: String!): Dataset
+
+  """
   Retrieves a public saved query by its slug, for anyone, anonymous included.
   """
   publicSavedQuery(slug: String!): PublicSavedQuery
@@ -4596,6 +4661,7 @@ type Query {
   webapp(slug: String!, workspaceSlug: String!): Webapp
   webapps(favorite: Boolean, page: Int, perPage: Int, workspaceSlug: String): WebappsPage!
   workspace(slug: String!): Workspace
+  workspaceCopyRun(id: UUID!): WorkspaceCopyRun
   workspaces(organizationId: UUID, page: Int, perPage: Int, query: String, tags: [String!]): WorkspacePage!
 }
 
@@ -5620,6 +5686,7 @@ enum UpdateMCPConnectionError {
   NOT_FOUND
   ORGANIZATION_NOT_FOUND
   TOOL_NOT_FOUND
+  WORKSPACE_AI_DISABLED
   WORKSPACE_NOT_FOUND
 }
 
@@ -6209,6 +6276,7 @@ enum UpdateWorkspaceError {
 
 """Represents the input for updating a workspace."""
 input UpdateWorkspaceInput {
+  aiEnabled: Boolean
   configuration: JSON
   countries: [CountryInput!]
   description: String
@@ -6333,7 +6401,7 @@ type User {
   """The language preference of the user."""
   language: String!
 
-  """The date of the user's last login."""
+  """The date of the user's last login, only given to the user themselves."""
   lastLogin: DateTime
 
   """The last name of the user."""
@@ -6360,6 +6428,20 @@ The VerifyDeviceResult type represents the result of the verifyDevice mutation.
 """
 type VerifyDeviceResult {
   errors: [VerifyDeviceError!]
+  success: Boolean!
+}
+
+enum VerifyTwoFactorLoginError {
+  INVALID_OTP
+  NO_DEVICE
+}
+
+input VerifyTwoFactorLoginInput {
+  token: String!
+}
+
+type VerifyTwoFactorLoginResult {
+  errors: [VerifyTwoFactorLoginError!]
   success: Boolean!
 }
 
@@ -6494,6 +6576,8 @@ type WebappsPage {
 Represents a workspace. A workspace is a shared environment where users can collaborate on data projects.
 """
 type Workspace {
+  aiAvailable: Boolean!
+  aiEnabled: Boolean!
   assistantConversations: [AssistantConversation!]!
 
   """File storage of the workspace represented as a bucket"""
@@ -6505,6 +6589,12 @@ type Workspace {
   createdBy: User!
   currentMembership: WorkspaceMembership
   database: Database!
+
+  """
+  Whether the workspace database has open connections, which prevent copying
+  it. Null if the user cannot duplicate the workspace.
+  """
+  databaseInUse: Boolean
 
   """Linked datasets of the workspace"""
   datasets(page: Int = 1, perPage: Int = 15, pinned: Boolean, query: String): DatasetLinkPage!
@@ -6527,6 +6617,105 @@ type Workspace {
   tags: [Tag!]!
   updatedAt: DateTime
   webappsEnabled: Boolean!
+}
+
+"""
+A resource that can be copied when duplicating a workspace. The workspace
+itself is always created.
+"""
+enum WorkspaceCopyResource {
+  CONNECTIONS
+  DATABASE
+  DATASETS
+  FILES
+  PIPELINES
+  WEBAPPS
+}
+
+"""A workspace duplication, run in the background."""
+type WorkspaceCopyRun {
+  createdAt: DateTime!
+
+  """Why the run failed, if it did."""
+  error: String
+  finishedAt: DateTime
+  id: UUID!
+
+  """
+  Whether connection secrets are copied, or left empty in the new workspace.
+  """
+  includeConnectionSecrets: Boolean!
+
+  """
+  Timestamped progress lines, appended while the run is going. Pass the
+  previous `nextOffset` as `offset` to get only the lines added since.
+  """
+  logs(offset: Int = 0): WorkspaceCopyRunLogs!
+
+  """The workspace being copied, if the user can still see it."""
+  sourceWorkspace: Workspace
+  sourceWorkspaceSlug: String!
+  startedAt: DateTime
+  status: WorkspaceCopyRunStatus!
+
+  """The run's steps, in the order they are run."""
+  steps: [WorkspaceCopyStep!]!
+
+  """Name requested for the new workspace."""
+  targetWorkspaceName: String!
+
+  """What the user should check or redo by hand, once the run is over."""
+  warnings: [String!]!
+
+  """The workspace created by the run, once it exists."""
+  workspace: Workspace
+}
+
+type WorkspaceCopyRunLogs {
+  """Offset to pass next time to receive only newer lines."""
+  nextOffset: Int!
+
+  """Log text from the requested offset onwards, in whole lines."""
+  text: String!
+}
+
+enum WorkspaceCopyRunStatus {
+  FAILED
+  QUEUED
+  RUNNING
+  SUCCESS
+  SUCCESS_WITH_ERRORS
+}
+
+type WorkspaceCopyStep {
+  name: WorkspaceCopyStepName!
+  status: WorkspaceCopyStepStatus!
+}
+
+"""
+A step of a workspace duplication: creating the workspace, then copying each
+selected resource.
+"""
+enum WorkspaceCopyStepName {
+  CONNECTIONS
+  DATABASE
+  DATASETS
+  FILES
+  PIPELINES
+  WEBAPPS
+  WORKSPACE
+}
+
+enum WorkspaceCopyStepStatus {
+  """The run stopped during this step."""
+  FAILED
+  PENDING
+  RUNNING
+  SUCCESS
+
+  """Some items could not be copied."""
+  SUCCESS_WITH_ERRORS
+  SUCCESS_WITH_WARNINGS
 }
 
 """Represents an invitation to join a workspace."""
@@ -6639,8 +6828,10 @@ type WorkspacePermissions {
 
   """User can download objects from the workspace's bucket."""
   downloadObject: Boolean!
+  duplicate: Boolean!
   generateToken: Boolean!
   launchNotebookServer: Boolean!
+  manageAi: Boolean!
   manageMembers: Boolean!
   managePublicFiles: Boolean!
   manageTags: Boolean!

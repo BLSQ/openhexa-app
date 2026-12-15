@@ -19,3 +19,7 @@ class GitFileTooLarge(GitError):
         super().__init__(
             f"{path} is too large to read through the git API ({size} bytes)"
         )
+
+
+class GitServerUnavailable(GitError):
+    """The git server could not answer: it timed out, refused the connection, or failed with a 5xx."""

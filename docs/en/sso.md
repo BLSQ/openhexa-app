@@ -56,7 +56,7 @@ The login flow uses the standard Authorization Code grant with PKCE:
 5. The user's email claim is used to find or create an OpenHEXA account.
 
 !!! info "Password login"
-    When any OIDC provider is configured, the password login form is hidden automatically. This is intentional for deployments where all users must authenticate through the identity provider. Enabling both methods simultaneously is not supported.
+    When any OIDC provider is configured, the password login form is hidden by default, for deployments where all users must authenticate through the identity provider. Set `PASSWORD_LOGIN_ENABLED=true` to offer password login alongside the provider buttons (for example, Google next to email and password).
 
 ## Configuring a provider
 
@@ -70,6 +70,7 @@ Set the following environment variables in your deployment:
 | `OIDC_{ID}_CLIENT_SECRET` | No | OAuth2 client secret. Required for confidential clients. |
 | `OIDC_{ID}_DISPLAY_NAME` | No | Label shown on the login button. Defaults to the provider ID uppercased. |
 | `OIDC_{ID}_NEW_ACCOUNT_EMAIL_RECIPIENTS` | No | Comma-separated list of admin email addresses to notify when a new OpenHEXA account is auto-created via this provider. |
+| `OIDC_{ID}_ALLOW_SIGNUP` | No | Defaults to `true`, which creates an account for any user of the identity provider. Set to `false` to only let in existing users and users with a pending workspace or organization invitation. Use `false` for public providers such as Google unless anyone may sign up. |
 | `OIDC_{ID}_CALLBACK_PATH` | No | Custom redirect URI path without a leading slash, e.g. `polio/login/callback/`. Set this when the identity provider has a legacy redirect URI registered at a non-standard path and you want OpenHEXA to honour that registration without asking the IdP admin to add a new one. |
 | `OIDC_{ID}_LOGIN_PATH` | No | Companion login path, e.g. `polio/login/`. Only needed when `OIDC_{ID}_CALLBACK_PATH` is set and users will initiate login from this URL directly. |
 
@@ -133,9 +134,10 @@ Entra ID's discovery document is served at `{SERVER_URL}/.well-known/openid-conf
 
 When a user authenticates for the first time and no OpenHEXA account exists for their email address:
 
-1. An account is created automatically using the OIDC claims: `email`, `given_name` (or `first_name`), and `family_name` (or `last_name`).
-2. The account has no usable password — the user can only log in via the identity provider.
-3. If `OIDC_{ID}_NEW_ACCOUNT_EMAIL_RECIPIENTS` is set, a notification email is sent to the listed addresses.
+1. If `OIDC_{ID}_ALLOW_SIGNUP` is `false` and no workspace or organization invitation is pending for that email, the user is sent back to the login page with an error and no account is created.
+2. An account is created automatically using the OIDC claims: `email`, `given_name` (or `first_name`), and `family_name` (or `last_name`).
+3. The account has no usable password — the user can only log in via the identity provider.
+4. If `OIDC_{ID}_NEW_ACCOUNT_EMAIL_RECIPIENTS` is set, a notification email is sent to the listed addresses.
 
 ### Existing users
 

@@ -37,4 +37,16 @@ else
     echo "Proxy service account '$GIT_PROXY_USERNAME' already exists."
 fi
 
+if [ -z "$GIT_SERVER_ADMIN_TOKEN" ]; then
+    cat <<EOF
+WARNING: GIT_SERVER_ADMIN_TOKEN is not set, so OpenHEXA authenticates with the admin
+password which is less efficient. Create a token once with:
+
+    su-exec git forgejo admin user generate-access-token --raw --username "$GIT_SERVER_ADMIN_USERNAME" --token-name openhexa-app --scopes write:admin,write:organization,write:repository,write:user
+
+then set it as GIT_SERVER_ADMIN_TOKEN for both OpenHEXA and this container, and restart
+them. See backend/hexa/git/README.md.
+EOF
+fi
+
 wait $FORGEJO_PID

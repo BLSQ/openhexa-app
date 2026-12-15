@@ -43,7 +43,7 @@ type User {
     dateJoined: DateTime!
 
     """
-    The date of the user's last login.
+    The date of the user's last login, only given to the user themselves.
     """
     lastLogin: DateTime
 
@@ -552,6 +552,11 @@ extend type Mutation {
     Verifies a device for two-factor authentication.
     """
     verifyDevice(input: VerifyDeviceInput!): VerifyDeviceResult!
+
+    """
+    Completes two-factor authentication for a session opened through SSO.
+    """
+    verifyTwoFactorLogin(input: VerifyTwoFactorLoginInput!): VerifyTwoFactorLoginResult! @loginRequired(withoutTwoFactor: true)
 
     """
     Generates a challenge for two-factor authentication.
@@ -1500,6 +1505,25 @@ directive @loginRequired(withoutTwoFactor: Boolean, allowPublicWebapp: Boolean) 
 
 extend type Me {
     hasTwoFactorEnabled: Boolean!
+
+    """
+    Indicates that the user is logged in but must still enter their two-factor code (e.g. after an SSO login).
+    """
+    twoFactorPending: Boolean!
+}
+
+input VerifyTwoFactorLoginInput {
+    token: String!
+}
+
+enum VerifyTwoFactorLoginError {
+    NO_DEVICE
+    INVALID_OTP
+}
+
+type VerifyTwoFactorLoginResult {
+    success: Boolean!
+    errors: [VerifyTwoFactorLoginError!]
 }
 
 """

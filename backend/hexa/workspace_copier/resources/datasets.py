@@ -175,11 +175,14 @@ class DatasetsCopier(ResourceCopier):
                     # Collect and continue (like the pipelines copier) so one bad
                     # dataset doesn't abort the rest of the copy.
                     ds_result.failed.append(src_slug)
+                    detail = reporter.describe(exc)
                     ds_result.warnings.append(
                         f"dataset '{src_slug}' could not be copied — handle "
-                        f"manually ({exc})."
+                        f"manually ({detail})."
                     )
-                    reporter.warning(f"   FAILED to copy dataset '{src_slug}' ({exc})")
+                    reporter.warning(
+                        f"   FAILED to copy dataset '{src_slug}' ({detail})"
+                    )
 
     def _copy_dataset(
         self,

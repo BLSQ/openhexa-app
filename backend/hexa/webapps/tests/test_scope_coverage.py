@@ -15,7 +15,13 @@ from hexa.webapps.scopes import SCOPE_GRANTS, _merge
 NEVER_GRANTED = {
     # Edges back up to a workspace or the organization lead out of the web app's
     # workspace, to connections, credentials and other workspaces' data.
-    "Dataset": {"workspace"},
+    "Dataset": {
+        "workspace",
+        # Read by the public dataset page; whether web apps get any part in public
+        # resources is HEXA-1847's call.
+        "workspaceName",
+        "organizationName",
+    },
     "DatasetLink": {"workspace"},
     "WorkspaceMembership": {"workspace", "organizationMembership", "user"},
     "Organization": {
@@ -50,6 +56,11 @@ NEVER_GRANTED = {
         "pipelineTemplateTags",
         # Web apps fetch public files by URL, they never need the setting itself.
         "publicFiles",
+        # Only the duplicate dialog needs it, and no scope grants duplicateWorkspace.
+        "databaseInUse",
+        # Like the organization's aiSettings, AI settings web apps have no use for.
+        "aiEnabled",
+        "aiAvailable",
     },
     "Pipeline": {
         "workspace",
@@ -68,9 +79,15 @@ NEVER_GRANTED = {
     "DatabaseTable": {"rows", "sample"},
     "DatasetVersionFile": {"uri"},
     "User": {"lastLogin", "dateJoined", "analyticsEnabled"},
-    "Me": {"hasTwoFactorEnabled"},
+    "Me": {"hasTwoFactorEnabled", "twoFactorPending"},
     # Whether web apps get any part in public resources is HEXA-1847's call.
-    "WorkspacePermissions": {"shareSavedQuery", "managePublicFiles"},
+    # No scope grants duplicateWorkspace, so a web app must not be told it may.
+    "WorkspacePermissions": {
+        "shareSavedQuery",
+        "managePublicFiles",
+        "duplicate",
+        "manageAi",
+    },
 }
 
 

@@ -8,6 +8,7 @@ import {
   isSensitiveRoute,
   isWithinOnboardingSessions,
   MixpanelUser,
+  resetMixpanel,
 } from "../mixpanel";
 
 jest.mock("mixpanel-browser", () => ({
@@ -15,6 +16,7 @@ jest.mock("mixpanel-browser", () => ({
   default: {
     init: jest.fn(),
     identify: jest.fn(),
+    reset: jest.fn(),
     opt_in_tracking: jest.fn(),
     opt_out_tracking: jest.fn(),
     has_opted_in_tracking: jest.fn().mockReturnValue(false),
@@ -187,6 +189,10 @@ describe("isSensitiveRoute", () => {
     "/auth/reset/MQ/abc123-def456",
     "/user/account",
     "/workspaces/abc/pipelines/xyz/code",
+    "/workspaces/abc/webapps/app-1/code",
+    "/workspaces/abc/templates/tpl-1/code",
+    "/workspaces/abc/data-studio",
+    "/workspaces/abc/data-studio/queries/q-1",
     "/workspaces/abc/notebooks",
     "/workspaces/abc/notebooks/foo",
     "/workspaces/abc/connections",
@@ -198,9 +204,12 @@ describe("isSensitiveRoute", () => {
   it.each([
     "/",
     "/workspaces/abc",
+    "/workspaces/abc/databases",
     "/workspaces/abc/datasets/ds1",
     "/workspaces/abc/pipelines/xyz",
     "/workspaces/abc/pipelines/xyz/runs",
+    "/workspaces/abc/webapps/app-1",
+    "/workspaces/abc/templates/tpl-1",
   ])("marks %s as non-sensitive", (path) => {
     expect(isSensitiveRoute(path)).toBe(false);
   });
@@ -299,5 +308,24 @@ describe("applyReplayGate", () => {
     applyReplayGate(newUser(), "/workspaces/abc");
     expect(mixpanel.start_session_recording).not.toHaveBeenCalled();
     expect(mixpanel.stop_session_recording).not.toHaveBeenCalled();
+  });
+});
+
+describe("resetMixpanel", () => {
+  it("stops session recording and resets identity when initialized", () => {
+    initMixpanel();
+    resetMixpanel();
+    expect(mixpanel.stop_session_recording).toHaveBeenCalledTimes(1);
+    expect(mixpanel.reset).toHaveBeenCalledTimes(1);
+    expect(
+      (mixpanel.stop_session_recording as jest.Mock).mock
+        .invocationCallOrder[0],
+    ).toBeLessThan((mixpanel.reset as jest.Mock).mock.invocationCallOrder[0]);
+  });
+
+  it("is a no-op when not initialized", () => {
+    resetMixpanel();
+    expect(mixpanel.stop_session_recording).not.toHaveBeenCalled();
+    expect(mixpanel.reset).not.toHaveBeenCalled();
   });
 });

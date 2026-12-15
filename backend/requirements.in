@@ -12,6 +12,7 @@ django-model-utils
 django-postgres-queue
 django-storages[google]
 django_otp
+fiona
 geopandas
 jinja2
 markdown
@@ -37,7 +38,7 @@ uvicorn
 dhis2.py
 
 # connector_s3
-boto3==1.44.7
+boto3==1.44.19
 moto[s3]
 
 # connector_airflow
@@ -47,7 +48,7 @@ google-auth
 google-cloud-iam
 
 # meta
-pip-tools==7.6.2
+pip-tools==7.7.0
 
 # development
 coverage[toml]
@@ -79,7 +80,7 @@ regex
 openhexa-toolbox==2.11.4
 
 #sdk
-openhexa-sdk==2.22.7
+openhexa-sdk==2.23.3
 
 # email templating
 mjml-python

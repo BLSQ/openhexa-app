@@ -452,22 +452,6 @@ def resolve_run_pipeline(_, info, **kwargs):
         return {"success": False, "errors": ["INVALID_CONFIG"]}
 
 
-@pipelines_mutations.field("pipelineToken")
-def resolve_pipelineToken(_, info, **kwargs):
-    request: HttpRequest = info.context["request"]
-    input = kwargs["input"]
-    try:
-        pipeline = Pipeline.objects.filter_for_user(request.user).get(
-            code=input.get("pipeline_code"), workspace__slug=input.get("workspace_slug")
-        )
-        return {"success": True, "errors": [], "token": pipeline.get_token()}
-    except Pipeline.DoesNotExist:
-        return {
-            "success": False,
-            "errors": ["PIPELINE_NOT_FOUND"],
-        }
-
-
 @pipelines_mutations.field("generatePipelineWebhookUrl")
 def resolve_pipeline_generate_webhook_url(_, info, **kwargs):
     request: HttpRequest = info.context["request"]
