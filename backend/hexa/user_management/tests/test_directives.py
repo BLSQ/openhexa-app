@@ -105,18 +105,13 @@ class OpenRootFieldsTest(TestCase):
     """
 
     PUBLIC = {
-        "Query.boundaries",
         "Query.config",
-        "Query.countries",
-        "Query.country",
         "Query.dataset",
         "Query.datasetVersionFile",
         "Query.executeSavedQuery",
         "Query.me",
-        "Query.metadataAttributes",
         "Query.publicDataset",
         "Query.publicSavedQuery",
-        "Query.savedQueryBySlug",
         "Query.webapp",
         "Mutation.addPipelineOutput",
         "Mutation.logPipelineMessage",

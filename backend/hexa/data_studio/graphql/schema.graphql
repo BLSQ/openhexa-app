@@ -273,7 +273,7 @@ extend type Query {
   "Retrieves a saved query by its id. When a workspace slug is given, the lookup is scoped to that workspace."
   savedQuery(id: ID!, workspaceSlug: String): SavedQuery
   "Retrieves a saved query by its slug, which is unique across workspaces."
-  savedQueryBySlug(slug: String!): SavedQuery @public
+  savedQueryBySlug(slug: String!): SavedQuery
   "Retrieves a public saved query by its slug, for anyone, anonymous included."
   publicSavedQuery(slug: String!): PublicSavedQuery @public
   "Runs a saved query against the workspace database and returns its result, without exposing the SQL. Open to anonymous callers for public queries."

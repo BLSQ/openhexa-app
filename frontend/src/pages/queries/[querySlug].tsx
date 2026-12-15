@@ -26,16 +26,18 @@ import {
 
 type PublicSavedQueryPageProps = {
   querySlug: string;
+  loggedIn: boolean;
 };
 
 // Landing page of a saved query permalink. The query runs as soon as the page
 // loads: there is nothing to edit here, so there is nothing to wait for either.
 const PublicSavedQueryPage: NextPageWithLayout = ({
   querySlug,
+  loggedIn,
 }: PublicSavedQueryPageProps) => {
   const { t } = useTranslation();
   const { data } = usePublicSavedQueryPageQuery({
-    variables: { slug: querySlug },
+    variables: { slug: querySlug, loggedIn },
   });
   const [maxRows, setMaxRows] = useState(MAX_ROWS_OPTIONS[0]);
   const [exporting, setExporting] = useState(false);
@@ -76,7 +78,6 @@ const PublicSavedQueryPage: NextPageWithLayout = ({
     return null;
   }
   const savedQuery = data.publicSavedQuery;
-  // Only members get an answer from savedQueryBySlug.
   const memberQuery = data.savedQueryBySlug;
 
   return (
@@ -174,19 +175,19 @@ export const getServerSideProps = createGetServerSideProps({
   requireAuth: false,
   async getServerSideProps(ctx, client) {
     const querySlug = ctx.params!.querySlug as string;
-    const [{ data }, me] = await Promise.all([
-      client.query<
-        PublicSavedQueryPageQuery,
-        PublicSavedQueryPageQueryVariables
-      >({
-        query: PublicSavedQueryPageDocument,
-        variables: { slug: querySlug },
-      }),
-      getMe(ctx),
-    ]);
+    // `me` comes first: the query asks for a field that requires login.
+    const me = await getMe(ctx);
+    const loggedIn = Boolean(me?.user);
+    const { data } = await client.query<
+      PublicSavedQueryPageQuery,
+      PublicSavedQueryPageQueryVariables
+    >({
+      query: PublicSavedQueryPageDocument,
+      variables: { slug: querySlug, loggedIn },
+    });
 
     if (data.publicSavedQuery) {
-      return { props: { querySlug: data.publicSavedQuery.slug } };
+      return { props: { querySlug: data.publicSavedQuery.slug, loggedIn } };
     }
 
     // Only public queries have a permalink. Anyone who can see another one is a
@@ -205,7 +206,7 @@ export const getServerSideProps = createGetServerSideProps({
 
     // The query may exist but not be public: give anonymous visitors a chance
     // to log in before concluding it is not there.
-    if (!me?.user) {
+    if (!loggedIn) {
       return {
         redirect: {
           permanent: false,
