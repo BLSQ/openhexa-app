@@ -51,6 +51,10 @@ multi-GB files. Two consequences:
 - Objects larger than `MAX_UPLOAD_SIZE` (5 GiB, the S3 single-part `PutObject`
   ceiling) are reported as failed without being transferred: a presigned PUT
   cannot do a multipart upload, so they have to be moved by hand.
+- A target on Azure Blob Storage has no such ceiling. Its single-PUT limit is
+  lower (5000 MiB), but a presigned URL there can stage a blob block by block,
+  which `uploads.py` does for anything above that limit — workspace files and
+  dataset files alike.
 
 `TRANSFER_TIMEOUT` bounds a single chunk read/write, not a whole file, so a
 stalled connection fails in a couple of minutes while a legitimately slow

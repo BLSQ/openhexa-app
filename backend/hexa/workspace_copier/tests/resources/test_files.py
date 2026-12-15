@@ -78,11 +78,12 @@ class FilesCopierTest(SimpleTestCase):
 
         self.assertEqual(uploaded, [b"hello"])
 
+    @patch("hexa.workspace_copier.resources.files._prepare_upload")
     @patch("hexa.workspace_copier.resources.files.upload")
     @patch("hexa.workspace_copier.resources.files.download")
     @patch("hexa.workspace_copier.resources.files.walk")
     def test_file_above_single_part_limit_is_failed_without_transferring(
-        self, mock_walk, mock_download, mock_upload
+        self, mock_walk, mock_download, mock_upload, mock_prepare
     ):
         mock_walk.side_effect = fake_walk(
             [
@@ -91,6 +92,7 @@ class FilesCopierTest(SimpleTestCase):
             ]
         )
         mock_download.side_effect = fake_download({"ok": b"ok"})
+        mock_prepare.return_value = ("https://storage.test/put", {})
 
         FilesCopier().copy(self.source, self.target, self.result, NullReporter())
 
@@ -100,6 +102,55 @@ class FilesCopierTest(SimpleTestCase):
         self.assertIn("TooLarge", reason)
         self.assertEqual(self.result.files.copied, [("ok", 2)])
         self.assertEqual(mock_upload.call_count, 1)
+
+    @patch("hexa.workspace_copier.resources.files._prepare_upload")
+    @patch("hexa.workspace_copier.resources.files.upload")
+    @patch("hexa.workspace_copier.resources.files.download")
+    @patch("hexa.workspace_copier.resources.files.walk")
+    def test_files_above_single_part_limit_are_copied_to_an_azure_target(
+        self, mock_walk, mock_download, mock_upload, mock_prepare
+    ):
+        mock_walk.side_effect = fake_walk(
+            [
+                {"key": "huge.json", "size": MAX_UPLOAD_SIZE + 1},
+                {"key": "huger.json", "size": MAX_UPLOAD_SIZE + 2},
+            ]
+        )
+        mock_download.side_effect = fake_download(
+            {"huge.json": b"huge", "huger.json": b"huger"}
+        )
+        mock_prepare.return_value = (
+            "https://storage.test/put",
+            {"x-ms-blob-type": "BlockBlob"},
+        )
+
+        FilesCopier().copy(self.source, self.target, self.result, NullReporter())
+
+        self.assertEqual(self.result.files.failed, [])
+        self.assertEqual(mock_upload.call_count, 2)
+        # The backend is the same for every file, so it is only looked up once.
+        mock_prepare.assert_called_once()
+
+    @patch("hexa.workspace_copier.resources.files._prepare_upload")
+    @patch("hexa.workspace_copier.resources.files.upload")
+    @patch("hexa.workspace_copier.resources.files.download")
+    @patch("hexa.workspace_copier.resources.files.walk")
+    def test_failing_to_look_up_the_backend_fails_the_file_and_continues(
+        self, mock_walk, mock_download, mock_upload, mock_prepare
+    ):
+        mock_walk.side_effect = fake_walk(
+            [
+                {"key": "huge.json", "size": MAX_UPLOAD_SIZE + 1},
+                {"key": "ok", "size": 2},
+            ]
+        )
+        mock_download.side_effect = fake_download({"ok": b"ok"})
+        mock_prepare.side_effect = GraphQLError("prepareObjectUpload failed")
+
+        FilesCopier().copy(self.source, self.target, self.result, NullReporter())
+
+        self.assertEqual([path for path, _ in self.result.files.failed], ["huge.json"])
+        self.assertEqual(self.result.files.copied, [("ok", 2)])
 
     @patch("hexa.workspace_copier.resources.files.upload")
     @patch("hexa.workspace_copier.resources.files.download")
@@ -305,6 +356,34 @@ class TransferTest(SimpleTestCase):
         self.assertEqual(seen["body"], payload)
         self.assertEqual(seen["headers"]["Content-Length"], str(len(payload)))
         self.assertNotIn("transfer-encoding", seen["headers"])
+
+    @patch("hexa.workspace_copier.resources.files.gql")
+    def test_upload_stages_an_oversized_file_by_blocks_on_azure(self, mock_gql):
+        mock_gql.return_value = {
+            "prepareObjectUpload": {
+                "success": True,
+                "errors": [],
+                "uploadUrl": "https://storage.test/put?sig=signature",
+                "headers": {"x-ms-blob-type": "BlockBlob"},
+            }
+        }
+        queries = []
+
+        def handler(request):
+            queries.append(request.url.params.get("comp"))
+            return httpx.Response(201)
+
+        with (
+            patch("hexa.workspace_copier.uploads.AZURE_MAX_SINGLE_PUT_SIZE", 4),
+            patch("hexa.workspace_copier.uploads.AZURE_BLOCK_SIZE", 4),
+            httpx.Client(transport=httpx.MockTransport(handler)) as client,
+            tempfile.TemporaryFile() as buffer,
+        ):
+            buffer.write(b"0123456789")
+            buffer.seek(0)
+            upload(MagicMock(), "tgt", "a.json", buffer, client)
+
+        self.assertEqual(queries, ["block", "block", "block", "blocklist"])
 
 
 class IsSkippedTest(SimpleTestCase):
