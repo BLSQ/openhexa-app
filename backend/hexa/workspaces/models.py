@@ -1,12 +1,9 @@
 import hashlib
-import json
 import re
 import secrets
 import string
 import typing
 import uuid
-from collections import Counter, defaultdict
-from urllib.parse import quote
 
 import stringcase
 from django.conf import settings
@@ -677,65 +674,6 @@ class ConnectionManager(models.Manager):
         return connection
 
 
-# Variables a connection must not set in notebook servers and pipeline runs, which other
-# members also use: the platform's own, and those that change how programs start, run or
-# reach the network. Platform variables are listed by name, since "hexa-*" is a common
-# connection slug. Add any new variable set in notebook or pipeline pods here.
-RESERVED_ENV_NAMES = frozenset(
-    {
-        "PATH",
-        "HOME",
-        "USER",
-        "SHELL",
-        "ENV",
-        "LANG",
-        "TERM",
-        "PWD",
-        "TMPDIR",
-        "HTTP_PROXY",
-        "HTTPS_PROXY",
-        "ALL_PROXY",
-        "NO_PROXY",
-        "HEXA_API_URL",
-        "HEXA_DEBUG",
-        "HEXA_DISABLE_USER_AGENT_PATCH",
-        "HEXA_ENVIRONMENT",
-        "HEXA_LOG_LEVEL",
-        "HEXA_NOTEBOOK_PATH",
-        "HEXA_PIPELINE_CODE",
-        "HEXA_PIPELINE_NAME",
-        "HEXA_PIPELINE_TYPE",
-        "HEXA_PROFILE",
-        "HEXA_RUN_ID",
-        "HEXA_SERVER_URL",
-        "HEXA_TOKEN",
-        "HEXA_VERIFY_SSL",
-        "HEXA_WORKSPACE",
-    }
-)
-RESERVED_ENV_PREFIXES = (
-    "HEXA_CONNECTION_",
-    "HEXA_AI_",
-    "WORKSPACE_",
-    "AWS_",
-    "GOOGLE_",
-    "LD_",
-    "JUPYTER",
-    "CONDA",
-    "PIP_",
-    "NB_",
-    "R_",
-    "BASH_",
-    "GIT_",
-    "SSL_",
-    "REQUESTS_",
-    "CURL_",
-)
-# Python's own variables (PYTHONPATH, PYTHONSTARTUP...) have no underscore after the
-# prefix, unlike a connection slug such as "python-api".
-PYTHON_ENV_NAME = re.compile(r"PYTHON[A-Z]+")
-
-
 class ConnectionType(models.TextChoices):
     S3 = "S3", _("S3 Bucket")
     GCS = "GCS", _("GCS Bucket")
@@ -851,99 +789,40 @@ class Connection(models.Model):
         )
 
     @property
-    def env_variables(self) -> dict[str, str]:
-        """The environment variables the SDKs build this connection from.
+    def env_variables(self):
+        env = {f.env_key: f.value for f in self.fields.all()}
 
-        `HEXA_CONNECTION_<SLUG>` holds the connection as JSON, shaped like the API's
-        `connectionBySlug`, so field codes keep their case. The legacy `<SLUG>` and
-        `<SLUG>_<CODE>` variables are for SDKs released before the JSON one, which read
-        them before asking the API. Those SDKs lowercase custom field codes, so a custom
-        connection only gets them when that changes no code: otherwise `conn.API_KEY`
-        would become `conn.api_key`, and those SDKs keep reading it from the API.
-        Use `connections_env_variables` to merge the variables of several connections.
-        """
-        prefix = stringcase.constcase(self.slug.lower())
-        fields = list(self.fields.all())
-        env = (
-            self._legacy_env_variables(prefix, {f.code: f.value for f in fields})
-            if self.connection_type != ConnectionType.CUSTOM
-            or all(_survives_legacy_env_name(f.code) for f in fields)
-            else {}
-        )
-        env[self.json_env_name] = json.dumps(
-            {
-                "type": self.connection_type,
-                "fields": [
-                    {"code": f.code, "value": f.value, "secret": f.secret}
-                    for f in fields
-                ],
-            }
-        )
-        return env
-
-    @property
-    def json_env_name(self) -> str:
-        return f"HEXA_CONNECTION_{stringcase.constcase(self.slug.lower())}"
-
-    def _legacy_env_variables(
-        self, prefix: str, values: dict[str, str]
-    ) -> dict[str, str]:
-        env = {prefix: self.connection_type}
-        env.update(
-            {
-                f"{prefix}_{stringcase.constcase(code.lower())}": v
-                for code, v in values.items()
-            }
-        )
-
-        # Aliases for pipelines written against older variable names ("_API_URL",
-        # "_DATABASE") and a URL for SQLAlchemy and the like.
-        if self.connection_type in (ConnectionType.DHIS2, ConnectionType.IASO):
-            env[f"{prefix}_API_URL"] = values.get("url", "")
-        elif self.connection_type == ConnectionType.POSTGRESQL:
-            v = defaultdict(str, values)
-            env[f"{prefix}_DATABASE"] = v["db_name"]
-            env[f"{prefix}_URL"] = (
-                f"postgresql://{quote(v['username'], safe='')}:{quote(v['password'], safe='')}"
-                f"@{v['host']}:{v['port']}/{v['db_name']}"
+        if self.connection_type == ConnectionType.IASO:
+            fields = {f.code: f.value for f in self.fields.all()}
+            env.update(
+                {
+                    # Add "_API_URL" for backward-compatibility (we now use "_URL" but it used to be _API_URL")
+                    stringcase.constcase(f"{self.slug}_api_url".lower()): fields["url"]
+                }
             )
-
-        # All or nothing: an SDK finding only some of the variables would build the
-        # connection with empty fields instead of falling back to the API.
-        if any(
-            name in RESERVED_ENV_NAMES
-            or name.startswith(RESERVED_ENV_PREFIXES)
-            or PYTHON_ENV_NAME.fullmatch(name)
-            for name in env
-        ):
-            return {}
+        if self.connection_type == ConnectionType.POSTGRESQL:
+            fields = {f.code: f.value for f in self.fields.all()}
+            env.update(
+                {
+                    # Add compound database URL for SQLALchemy and the like
+                    stringcase.constcase(
+                        f"{self.slug}_url".lower()
+                    ): f"postgresql://{fields['username']}:{fields['password']}@{fields['host']}:{fields['port']}/{fields['db_name']}",
+                    # Add "_DATABASE" for backward-compatibility (we now use "_DB_NAME" but it used to be _DATABASE")
+                    stringcase.constcase(f"{self.slug}_database".lower()): fields[
+                        "db_name"
+                    ],
+                }
+            )
+        elif self.connection_type == ConnectionType.DHIS2:
+            fields = {f.code: f.value for f in self.fields.all()}
+            env.update(
+                {
+                    # Add "_API_URL" for backward-compatibility (we now use "_URL" but it used to be _API_URL")
+                    stringcase.constcase(f"{self.slug}_api_url".lower()): fields["url"]
+                }
+            )
         return env
-
-
-def connections_env_variables(
-    connections: typing.Iterable[Connection],
-) -> dict[str, str]:
-    """Merge the environment variables of a workspace's connections.
-
-    Different slugs and codes can give the same name ("api" with "v2_key" and "api-v2"
-    with "key" both give `API_V2_KEY`), and one connection would silently read the
-    other's value. A connection with a shared name keeps only its JSON variable, and a
-    JSON name shared by two connections is left out: their SDKs ask the API instead.
-    """
-    envs = [(connection, connection.env_variables) for connection in connections]
-    counts = Counter(name for _, env in envs for name in env)
-    merged = {}
-    for connection, env in envs:
-        if any(counts[name] > 1 for name in env):
-            json_name = connection.json_env_name
-            env = {json_name: env[json_name]} if counts[json_name] == 1 else {}
-        merged.update(env)
-    return merged
-
-
-def _survives_legacy_env_name(code: str) -> bool:
-    """Whether SDKs reading `<SLUG>_<CODE>` variables get the field code back unchanged."""
-    return stringcase.constcase(code.lower()).lower() == code
 
 
 class ConnectionField(models.Model):
@@ -961,6 +840,10 @@ class ConnectionField(models.Model):
     )
     value = EncryptedTextField(blank=True)
     secret = models.BooleanField(default=False)
+
+    @property
+    def env_key(self):
+        return stringcase.constcase(f"{self.connection.slug}_{self.code}".lower())
 
     class Meta:
         unique_together = [["connection", "code"]]

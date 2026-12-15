@@ -36,7 +36,7 @@ def setup_sentry(dsn):
         # Authentication errors are also expected user errors, and can be caused by various issues (expired token, misconfiguration, etc.)
         if _is_chained_exception(hint, AuthenticationError):
             return None
-        # Raised to tell SDK users with an outdated SDK or notebook server what to change.
+        # Raised to tell SDK users how to define a connection outside OpenHEXA.
         if _is_chained_exception(hint, SecretValueUnavailable):
             return None
         # Webapp GraphQL errors are caused by external clients using outdated or incorrect API queries.

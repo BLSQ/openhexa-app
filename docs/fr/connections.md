@@ -45,10 +45,8 @@ Comme les connexions intégrées, les connexions personnalisées ont un nom et u
 
 ## Champs secrets
 
-Les valeurs secrètes peuvent être écrites mais jamais relues, ni dans l'interface web ni via l'API :
+Les valeurs secrètes peuvent être écrites mais jamais relues dans l'interface web. Via l'API, seules les exécutions de pipelines de l'espace de travail peuvent les lire :
 
 - Lorsque vous modifiez une connexion, les champs secrets sont vides. Laissez-les vides pour conserver la valeur actuelle, ou saisissez une nouvelle valeur pour la remplacer.
 - Pour rendre un champ secret à nouveau visible, vous devez saisir une nouvelle valeur.
 - Utilisez **Tester la connexion** sur la page de la connexion pour vérifier les valeurs enregistrées, secrets compris. Enregistrez d'abord vos modifications.
-
-Les notebooks et les pipelines reçoivent toutes les connexions de l'espace de travail, secrets compris, sous forme de variables d'environnement au démarrage. Un serveur de notebooks ne voit une connexion créée ou modifiée après son démarrage qu'une fois redémarré.

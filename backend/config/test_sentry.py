@@ -32,7 +32,7 @@ class SentryBeforeSendTest(TestCase):
 
     def test_filters_graphql_wrapped_secret_value_unavailable(self):
         graphql_error = GraphQLError("The secret fields of connection 'db' ...")
-        graphql_error.__cause__ = SecretValueUnavailable("db", "HEXA_CONNECTION_DB")
+        graphql_error.__cause__ = SecretValueUnavailable("db")
         event = {"tags": {}}
         self.assertIsNone(self.before_send(event, self._make_hint(graphql_error)))
 

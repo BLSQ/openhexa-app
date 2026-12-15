@@ -45,10 +45,8 @@ Like built-in connections, custom connections have a name and an optional descri
 
 ## Secret fields
 
-Secret values can be written but never read back, neither in the web interface nor through the API:
+Secret values can be written but never read back in the web interface. Through the API, only pipeline runs of the workspace can read them:
 
 - When you edit a connection, secret fields start empty. Leave them empty to keep the current value, or type a new one to replace it.
 - To make a secret field plain again, you must enter a new value.
 - Use **Test connection** on the connection page to check the saved values, secrets included. Save your changes first.
-
-Notebooks and pipelines receive every connection of the workspace, secrets included, as environment variables when they start. A notebook server only sees a connection created or changed after it started once it is restarted.

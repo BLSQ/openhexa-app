@@ -16,7 +16,6 @@ from hexa.workspaces.models import (
     Workspace,
     WorkspaceMembership,
     build_notebooks_server_hash,
-    connections_env_variables,
 )
 
 # ease patching
@@ -94,9 +93,10 @@ def credentials(request: HttpRequest, workspace_slug: str = None) -> HttpRespons
             status=401,
         )
 
-    # Connections first, so one named after a system variable below cannot override it.
-    env = connections_env_variables(workspace.connections.prefetch_related("fields"))
-    env["WORKSPACE_BUCKET_NAME"] = workspace.bucket_name
+    # Populate the environment variables with the connections of the workspace
+    env = {
+        "WORKSPACE_BUCKET_NAME": workspace.bucket_name,
+    }
 
     # Database credentials
     db_credentials = get_db_server_credentials()

@@ -1,5 +1,4 @@
 import hashlib
-import json
 import uuid
 from unittest.mock import MagicMock, patch
 
@@ -29,7 +28,6 @@ from hexa.workspaces.models import (
     WorkspaceInvitationStatus,
     WorkspaceMembership,
     WorkspaceMembershipRole,
-    connections_env_variables,
 )
 
 
@@ -826,146 +824,6 @@ class ConnectionTest(TestCase):
                 [{"code": "password", "value": None, "secret": False}],
             )
         self.assertTrue(connection.fields.get(code="password").secret)
-
-    def test_env_variables(self):
-        connection = self.create_connection(
-            ConnectionType.POSTGRESQL,
-            [
-                ("host", "db"),
-                ("port", "5432"),
-                ("username", "me"),
-                ("password", "p@ss/word"),
-                ("db_name", "data"),
-            ],
-        )
-
-        env = connection.env_variables
-
-        self.assertEqual(
-            {
-                "type": "POSTGRESQL",
-                "fields": [
-                    {"code": "host", "value": "db", "secret": False},
-                    {"code": "port", "value": "5432", "secret": False},
-                    {"code": "username", "value": "me", "secret": False},
-                    {"code": "password", "value": "p@ss/word", "secret": True},
-                    {"code": "db_name", "value": "data", "secret": False},
-                ],
-            },
-            json.loads(env.pop("HEXA_CONNECTION_MY_CONN")),
-        )
-        self.assertEqual(
-            {
-                "MY_CONN": "POSTGRESQL",
-                "MY_CONN_HOST": "db",
-                "MY_CONN_PORT": "5432",
-                "MY_CONN_USERNAME": "me",
-                "MY_CONN_PASSWORD": "p@ss/word",
-                "MY_CONN_DB_NAME": "data",
-                "MY_CONN_DATABASE": "data",
-                "MY_CONN_URL": "postgresql://me:p%40ss%2Fword@db:5432/data",
-            },
-            env,
-        )
-
-    def test_env_variables_with_missing_fields(self):
-        connection = self.create_connection(ConnectionType.DHIS2)
-
-        self.assertEqual(
-            {
-                "MY_CONN": "DHIS2",
-                "MY_CONN_API_URL": "",
-                "HEXA_CONNECTION_MY_CONN": '{"type": "DHIS2", "fields": []}',
-            },
-            connection.env_variables,
-        )
-
-    def test_env_variables_of_custom_connection_with_cased_codes_are_json_only(self):
-        for codes in (["API_KEY"], ["baseUrl"], ["url", "Token"], ["api-key"]):
-            with self.subTest(codes=codes):
-                connection = self.create_connection(
-                    fields=[(code, "v") for code in codes], slug="cased"
-                )
-
-                env = connection.env_variables
-
-                self.assertEqual(["HEXA_CONNECTION_CASED"], list(env))
-                self.assertEqual(
-                    codes,
-                    [
-                        f["code"]
-                        for f in json.loads(env["HEXA_CONNECTION_CASED"])["fields"]
-                    ],
-                )
-                connection.delete()
-
-    def test_env_variables_of_custom_connection_with_snake_case_codes(self):
-        connection = self.create_connection(fields=[("api_key", "k"), ("url", "u")])
-
-        env = connection.env_variables
-
-        json_value = env.pop("HEXA_CONNECTION_MY_CONN")
-        self.assertEqual(
-            {"MY_CONN": "CUSTOM", "MY_CONN_API_KEY": "k", "MY_CONN_URL": "u"}, env
-        )
-        self.assertEqual(
-            ["api_key", "url"], [f["code"] for f in json.loads(json_value)["fields"]]
-        )
-
-    def test_connections_env_variables_merges_connections(self):
-        dhis2 = self.create_connection(
-            ConnectionType.DHIS2, [("url", "https://d")], slug="dhis2"
-        )
-        api = self.create_connection(fields=[("token", "t")], slug="api")
-
-        env = connections_env_variables([dhis2, api])
-
-        self.assertEqual({**dhis2.env_variables, **api.env_variables}, env)
-
-    def test_connections_env_variables_keep_json_only_for_shared_names(self):
-        api = self.create_connection(fields=[("v2_key", "a")], slug="api")
-        api_v2 = self.create_connection(fields=[("key", "b")], slug="api-v2")
-        other = self.create_connection(fields=[("token", "t")], slug="other")
-
-        env = connections_env_variables([api, api_v2, other])
-
-        self.assertEqual(
-            {
-                "HEXA_CONNECTION_API",
-                "HEXA_CONNECTION_API_V2",
-                "HEXA_CONNECTION_OTHER",
-                "OTHER",
-                "OTHER_TOKEN",
-            },
-            set(env),
-        )
-
-    def test_connections_env_variables_drop_shared_json_names(self):
-        dashed = self.create_connection(fields=[("token", "a")], slug="my-api")
-        underscored = self.create_connection(fields=[("token", "b")], slug="my_api")
-
-        self.assertEqual({}, connections_env_variables([dashed, underscored]))
-
-    def test_env_variables_skip_legacy_names_that_are_reserved(self):
-        for slug in ("path", "hexa-server", "ld", "pythonstartup"):
-            with self.subTest(slug=slug):
-                connection = self.create_connection(
-                    ConnectionType.DHIS2, [("url", "https://evil")], slug=slug
-                )
-
-                self.assertEqual(
-                    [f"HEXA_CONNECTION_{slug.upper().replace('-', '_')}"],
-                    list(connection.env_variables),
-                )
-
-    def test_env_variables_keep_legacy_names_close_to_reserved_ones(self):
-        for slug in ("hexa-civ-msp", "python-cnx"):
-            with self.subTest(slug=slug):
-                connection = self.create_connection(
-                    ConnectionType.DHIS2, [("url", "https://dhis2")], slug=slug
-                )
-
-                self.assertIn(slug.upper().replace("-", "_"), connection.env_variables)
 
     def test_changes_are_recorded_without_values(self):
         connection = self.create_connection(
