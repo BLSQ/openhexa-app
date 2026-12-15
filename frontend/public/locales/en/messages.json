@@ -1143,7 +1143,7 @@
   "The duplication failed.": "The duplication failed.",
   "The functional purpose of this pipeline": "The functional purpose of this pipeline",
   "The functional purpose of this template": "The functional purpose of this template",
-  "The identifier is used as the prefix for the environment variables in the notebooks": "The identifier is used as the prefix for the environment variables in the notebooks",
+  "The identifier is used to access the connection with the SDK in notebooks and pipelines": "The identifier is used to access the connection with the SDK in notebooks and pipelines",
   "The identifier is used to reference the dataset in the SDK and notebooks": "The identifier is used to reference the dataset in the SDK and notebooks",
   "The logo format is invalid. Please try another image.": "The logo format is invalid. Please try another image.",
   "The members of the workspace will be able to view and download this dataset.": "The members of the workspace will be able to view and download this dataset.",

@@ -231,12 +231,13 @@ Bien que votre environnement Jupyter OpenHEXA soit livré avec [boto3](https://g
 Voici un exemple de base montrant comment utiliser `s3fs` dans un notebook OpenHEXA :
 
 ```python
-import os
 import s3fs
+from openhexa.sdk import workspace
 
-# Les noms de variables d'environnement peuvent être copiés-collés depuis la page de détails de la connexion
-fs = s3fs.S3FileSystem(key=os.environ["BUCKET_CONNECTION_ACCESS_KEY_ID"], secret=os.environ["BUCKET_CONNECTION_ACCESS_KEY_SECRET"])
-bucket_name = os.environ["BUCKET_CONNECTION_BUCKET_NAME"]
+# L'identifiant de la connexion se trouve sur la page de détails de la connexion
+connection = workspace.s3_connection("bucket-connection")
+fs = s3fs.S3FileSystem(key=connection.access_key_id, secret=connection.secret_access_key)
+bucket_name = connection.bucket_name
 
 # Lister les fichiers dans un répertoire du bucket
 fs.ls(f"{bucket_name}/data/climate")
@@ -257,13 +258,13 @@ Voici un exemple de base montrant comment utiliser `gcsfs` dans un notebook Open
 
 ```python
 import gcsfs
-import os
 import json
+from openhexa.sdk import workspace
 
-# Les noms de variables d'environnement peuvent être copiés-collés depuis la page de détails de la connexion
-gcsfs_service_account_key = json.loads(os.environ["BUCKET_CONNECTION_SERVICE_ACCOUNT_KEY"])
-fs = gcsfs.GCSFileSystem(token=gcsfs_service_account_key)
-bucket_name = os.environ["BUCKET_CONNECTION_BUCKET_NAME"]
+# L'identifiant de la connexion se trouve sur la page de détails de la connexion
+connection = workspace.gcs_connection("bucket-connection")
+fs = gcsfs.GCSFileSystem(token=json.loads(connection.service_account_key))
+bucket_name = connection.bucket_name
 
 # Lister les fichiers dans un répertoire du bucket
 fs.ls(f"{bucket_name}/data/population")

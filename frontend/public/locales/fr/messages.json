@@ -1163,7 +1163,7 @@
   "The duplication failed.": "La duplication a échoué.",
   "The functional purpose of this pipeline": "L'objectif fonctionnel de ce pipeline",
   "The functional purpose of this template": "L'objectif fonctionnel de ce  modèle",
-  "The identifier is used as the prefix for the environment variables in the notebooks": "L'identifiant est utilisé comme préfixe pour les variables d'environnement dans les carnets.",
+  "The identifier is used to access the connection with the SDK in notebooks and pipelines": "L'identifiant permet d'accéder à la connexion avec le SDK dans les notebooks et les pipelines",
   "The identifier is used to reference the dataset in the SDK and notebooks": "L'identifiant est utilisé pour référencer l'ensemble de données dans le SDK et les notebooks.",
   "The logo format is invalid. Please try another image.": "Le format du logo est invalide. Veuillez essayer une autre image.",
   "The members of the workspace will be able to view and download this dataset.": "Les membres du workspace pourront consulter et télécharger ce jeu de données.",

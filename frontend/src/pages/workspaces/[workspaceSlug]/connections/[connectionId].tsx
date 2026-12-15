@@ -133,7 +133,7 @@ const WorkspaceConnectionPage: NextPageWithLayout = ({
                   readonly
                   accessor="slug"
                   help={t(
-                    "The identifier is used as the prefix for the environment variables in the notebooks",
+                    "The identifier is used to access the connection with the SDK in notebooks and pipelines",
                   )}
                   className="font-mono"
                 />
