@@ -1872,7 +1872,7 @@ msgstr "Voir le rapport complet"
 #: hexa/pipelines/templates/pipelines/mails/run_report.html:15
 #: hexa/pipelines/templates/pipelines/mails/run_report.txt:11
 #: hexa/user_management/templates/user_management/account_creation_email.html:10
-#: hexa/user_management/templates/user_management/token.txt:7
+#: hexa/user_management/templates/user_management/mails/two_factor_code.txt
 #: hexa/workspaces/templates/workspaces/mails/invite_user.html:28
 #: hexa/workspaces/templates/workspaces/mails/invite_user.txt:20
 msgid "The OpenHEXA team"
@@ -2180,11 +2180,24 @@ msgstr "Rendez-vous sur la page suivante pour choisir un mot de passe :"
 msgid "Your username is"
 msgstr "Votre nom d'utilisateur est"
 
-#: hexa/user_management/templates/user_management/token.txt:2
+#: hexa/user_management/utils.py
+msgid "Your OpenHEXA verification code"
+msgstr "Votre code de vérification OpenHEXA"
+
+#: hexa/user_management/templates/user_management/mails/two_factor_code.mjml
+msgid "Your verification code"
+msgstr "Votre code de vérification"
+
+#: hexa/user_management/templates/user_management/mails/two_factor_code.mjml
+#, python-format
+msgid "This code will expire in %(validity_minutes)s minutes."
+msgstr "Ce code expirera dans %(validity_minutes)s minutes."
+
+#: hexa/user_management/templates/user_management/mails/two_factor_code.txt
 msgid "Enter this OTP code to verify your account:"
 msgstr "Entrez ce code OTP pour vérifier votre compte :"
 
-#: hexa/user_management/templates/user_management/token.txt:4
+#: hexa/user_management/templates/user_management/mails/two_factor_code.txt
 msgid "If you weren’t expecting this email, you can safely ignore it."
 msgstr "Si vous n'attendiez pas cet email, vous pouvez l'ignorer."
 

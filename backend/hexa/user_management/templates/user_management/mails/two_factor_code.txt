@@ -1,0 +1,10 @@
+{% load i18n %}
+{% autoescape off %}
+{% blocktranslate %}Enter this OTP code to verify your account:{% endblocktranslate %} {{ token }}
+
+{% blocktranslate %}This code will expire in {{ validity_minutes }} minutes.{% endblocktranslate %}
+
+{% blocktranslate %}If you weren’t expecting this email, you can safely ignore it.{% endblocktranslate %}
+
+{% blocktranslate %}The OpenHEXA team{% endblocktranslate %}
+{% endautoescape %}
