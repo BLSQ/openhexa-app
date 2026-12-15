@@ -83,6 +83,7 @@ def execute_copy_run(run_id: str) -> None:
                 all_dataset_versions=run.all_dataset_versions,
                 include_connection_secrets=run.include_connection_secrets,
                 same_server=run.same_server,
+                verify_ssl=run.verify_ssl,
                 created_by_id=(
                     str(run.created_by_id) if run.acts_as_requester else None
                 ),
@@ -203,6 +204,7 @@ def queue_copy_run(
     all_dataset_versions: bool = False,
     include_connection_secrets: bool = True,
     same_server: bool = False,
+    verify_ssl: bool = True,
     acts_as_requester: bool = False,
 ) -> WorkspaceCopyRun:
     """Create a run and its job, so the worker picks it up."""
@@ -224,6 +226,7 @@ def queue_copy_run(
             all_dataset_versions=all_dataset_versions,
             include_connection_secrets=include_connection_secrets,
             same_server=same_server,
+            verify_ssl=verify_ssl,
             acts_as_requester=acts_as_requester,
         )
         workspace_copy_queue.enqueue("run_workspace_copy", {"run_id": str(run.id)})
