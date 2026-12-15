@@ -59,6 +59,7 @@ from ..utils import (
     send_organization_add_user_email,
     send_organization_invite,
     send_signup_email,
+    send_two_factor_code,
 )
 
 identity_mutations = MutationType()
@@ -172,7 +173,7 @@ def resolve_login(_, info, **kwargs):
     if has_configured_two_factor(user_candidate):
         device = default_device(user_candidate)
         if not mutation_input.get("token"):
-            device.generate_challenge()
+            send_two_factor_code(device)
             return {"success": False, "errors": ["OTP_REQUIRED"]}
         if not device.verify_token(mutation_input["token"]):
             return {"success": False, "errors": ["INVALID_OTP"]}
@@ -456,7 +457,7 @@ def resolve_generate_challenge(_, info, **kwargs):
         return {"success": False, "errors": ["DEVICE_NOT_FOUND"]}
 
     try:
-        device.generate_challenge()
+        send_two_factor_code(device)
     except Exception:
         return {"success": False, "errors": ["CHALLENGE_ERROR"]}
 
@@ -501,8 +502,7 @@ def resolve_enable_two_factor(_, info, **kwargs):
             name=DEVICE_DEFAULT_NAME,
             confirmed=False,  # Do not confirm the device yet as user has to verify it.
         )
-    device.generate_challenge()
-    device.save()
+    send_two_factor_code(device)
 
     return {"success": True, "verified": False, "errors": []}
 

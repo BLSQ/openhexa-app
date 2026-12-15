@@ -6,13 +6,15 @@ from urllib.parse import urlencode
 from django.conf import settings
 from django.contrib.auth.hashers import identify_hasher
 from django.core import signing
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils.crypto import constant_time_compare, salted_hmac
 from django.utils.translation import gettext, gettext_lazy, override
 from django_otp import devices_for_user, user_has_device
+from mjml import mjml2html
 
 from hexa.analytics.api import track
-from hexa.core.utils import get_email_attachments, send_mail
+from hexa.core.utils import build_email, get_email_attachments, send_mail
 from hexa.user_management.models import (
     Organization,
     OrganizationInvitation,
@@ -42,16 +44,56 @@ def default_device(user, confirmed=True):
             return device
 
 
+def send_two_factor_code(device):
+    """Replaces EmailDevice.generate_challenge(), whose email can't embed our logo.
+
+    Like the original, it sends nothing if the previous code was requested less than
+    OTP_EMAIL_COOLDOWN_DURATION ago. It doesn't use send_mail, which would store the code
+    in a FailedEmail when the email can't be sent.
+    """
+    allowed, _ = device.generate_is_allowed()
+    if not allowed:
+        return
+
+    device.cooldown_set(commit=False)
+    device.generate_token(valid_secs=settings.OTP_EMAIL_TOKEN_VALIDITY)
+
+    template = "user_management/mails/two_factor_code"
+    variables = {
+        "token": device.token,
+        "validity_minutes": settings.OTP_EMAIL_TOKEN_VALIDITY // 60,
+    }
+    with override(device.user.language):
+        build_email(
+            title=gettext("Your OpenHEXA verification code"),
+            recipient_list=[device.email or device.user.email],
+            text_message=render_to_string(f"{template}.txt", variables),
+            html_message=mjml2html(render_to_string(f"{template}.mjml", variables)),
+            attachments=get_email_attachments(),
+        ).send()
+
+
 def has_configured_two_factor(user):
     return user.is_authenticated and user_has_device(user)
 
 
+def is_two_factor_required(user):
+    """Service accounts are exempt: they use a token and can't enter an emailed code."""
+    return (
+        settings.SUPERUSER_TWO_FACTOR_REQUIRED
+        and user.is_authenticated
+        and user.is_superuser
+        and not isinstance(user, ServiceAccount)
+    )
+
+
 def is_two_factor_pending(request):
+    """Whether the user must still enter their code, or set up 2FA if it is required for them."""
     if getattr(request, "bypass_two_factor", False):
         return False
     user = request.user
     if not has_configured_two_factor(user):
-        return False
+        return is_two_factor_required(user)
     is_verified = getattr(user, "is_verified", None)
     return is_verified is None or not is_verified()
 

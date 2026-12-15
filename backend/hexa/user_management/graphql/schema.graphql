@@ -566,7 +566,7 @@ extend type Mutation {
     """
     Enables two-factor authentication for the currently authenticated user.
     """
-    enableTwoFactor(input: EnableTwoFactorInput): EnableTwoFactorResult! @loginRequired
+    enableTwoFactor(input: EnableTwoFactorInput): EnableTwoFactorResult! @loginRequired(withoutTwoFactor: true)
 
     """
     Disables two-factor authentication for the currently authenticated user.
@@ -1507,7 +1507,7 @@ extend type Me {
     hasTwoFactorEnabled: Boolean!
 
     """
-    Indicates that the user is logged in but must still enter their two-factor code (e.g. after an SSO login).
+    Indicates that the user is logged in but must still enter their two-factor code (e.g. after an SSO login), or set up two-factor authentication if it is required for them (hasTwoFactorEnabled is then false).
     """
     twoFactorPending: Boolean!
 }
