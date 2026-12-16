@@ -1021,6 +1021,7 @@
   "selected": "sélectionné",
   "Self-registration is currently disabled.": "L'inscription libre est actuellement désactivée.",
   "Send a new code": "Envoyer un nouveau code",
+  "Send a new code in {{seconds}}s": "Envoyer un nouveau code dans {{seconds}} s",
   "Send notifications": "Envoi des notifications",
   "Separate values with a new line": "Séparer les valeurs par une nouvelle ligne",
   "Service Account Key": "Clé de compte de service",
@@ -1357,6 +1358,7 @@
   "Waiting for the copy to start…": "En attente du démarrage de la copie…",
   "Warning: This will permanently delete": "Avertissement : Cela supprimera définitivement",
   "We cannot preview this file type.": "Nous ne pouvons pas prévisualiser ce type de fichier.",
+  "We could not send you a code. Please try again.": "Nous n'avons pas pu vous envoyer de code. Veuillez réessayer.",
   "We were not able to add this run to your favorites": "Nous n'avons pas pu ajouter cette course à vos favoris.",
   "We were not able to generate a download url for this file": "Nous n'avons pas été en mesure de générer un lien de téléchargement pour ce fichier.",
   "We were not able to generate a sample for this file.": "Nous n'avons pas pu générer un échantillon pour ce fichier.",
@@ -1457,6 +1459,7 @@
   "Your {{plan}} plan for {{organization}} expired on {{date}}. New members, workspaces, pipeline runs and the AI assistant are paused until you renew.": "Votre forfait {{plan}} pour {{organization}} a expiré le {{date}}. L'ajout de membres, la création de workspaces, l'exécution de pipelines et l'assistant IA sont suspendus jusqu'au renouvellement.",
   "Your {{plan}} plan for {{organization}} expired on {{date}}. Renew soon to avoid restrictions.": "Votre forfait {{plan}} pour {{organization}} a expiré le {{date}}. Renouvelez-le rapidement pour éviter des restrictions.",
   "Your account": "Votre compte",
+  "Your account requires two-factor authentication, using codes sent to your email address.": "Votre compte nécessite l'authentification à deux facteurs, avec des codes envoyés à votre adresse e-mail.",
   "Your tokens for all workspaces are available in your <2>account settings</2>.": "Vos jetons pour tous les workspaces sont disponibles dans les <2>paramètres de votre compte</2>.",
   "Your web app can query the OpenHEXA GraphQL API on behalf of the connected user. Requests are scoped to the permissions you enable below.": "Votre application web peut interroger l'API GraphQL d'OpenHEXA au nom de l'utilisateur connecté. Les requêtes sont limitées aux permissions que vous activez ci-dessous."
 }

@@ -79,6 +79,8 @@ npm run dev
 The web app is then served locally on the port `3000`. You can browse and login at `http://localhost:3000`. The default credentials are
 `root@openhexa.org`/`root`.
 
+Superusers, including this default one, must set up two-factor authentication when they first log in. The code is sent by email: locally, read it in MailHog at `http://localhost:8025`. If your instance cannot send emails, set `SUPERUSER_TWO_FACTOR_REQUIRED=false` in the backend environment.
+
 ## Deploying OpenHEXA
 
 [Kubernetes](https://kubernetes.io/) is the recommended way to deploy OpenHEXA.

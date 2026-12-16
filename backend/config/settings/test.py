@@ -52,3 +52,7 @@ AZURITE_TEST_SERVER = os.getenv(
 # Django's test client logs in without a request, which django-axes refuses. Tests of
 # the login lockout turn it back on.
 AXES_ENABLED = False
+
+# Many tests log in as a superuser without a 2FA device. Tests of the enforcement turn
+# it back on.
+SUPERUSER_TWO_FACTOR_REQUIRED = False

@@ -77,7 +77,7 @@ const EnableTwoFactorDialog = (props: EnableTwoFactorDialogProps) => {
             )}
           </p>
           <Input
-            placeholder="123456"
+            placeholder="••••••"
             data-testid="token-input"
             type="number"
             required
