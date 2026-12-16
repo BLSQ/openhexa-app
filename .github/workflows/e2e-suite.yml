@@ -11,6 +11,11 @@ on:
         required: true
         default: "https://app.demo.openhexa.org"
         type: string
+      self_registration:
+        description: "The environment offers self sign-up (ALLOW_SELF_REGISTRATION)"
+        # Off while self sign-up is switched off on demo; back to true once it returns.
+        default: false
+        type: boolean
 
 concurrency:
   # A single shared test account: never run two suites against it at once.
@@ -37,6 +42,7 @@ jobs:
       E2E_OUTSIDER_EMAIL: ${{ secrets.E2E_OUTSIDER_EMAIL }}
       E2E_OUTSIDER_PASSWORD: ${{ secrets.E2E_OUTSIDER_PASSWORD }}
       E2E_MAILGUN_API_KEY: ${{ secrets.E2E_MAILGUN_API_KEY }}
+      E2E_SERVER_CONFIGURATION_SELF_REGISTRATION_ENABLED: ${{ inputs.self_registration }}
     steps:
       - uses: actions/checkout@v5
       - name: Use Node.js v22

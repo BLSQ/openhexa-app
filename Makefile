@@ -12,11 +12,12 @@ PROJECT := $(shell sed -n 's/^COMPOSE_PROJECT_NAME=//p' .env 2>/dev/null)
 # Throwaway in-memory database in its own project, so it never touches the dev stack
 COMPOSE_TEST := docker compose -p $(or $(PROJECT),openhexa)-test -f docker-compose.yaml -f docker-compose.test.yaml
 WORKTREE := scripts/worktree.sh
+WORKER_PROFILES := --profile pipelines --profile dataset_worker --profile workspace_copy_worker
 NPM := npm --prefix frontend
 NPM_E2E := npm --prefix e2e
 
 .PHONY: help h \
-	b build rb run_backend rbl run_backend_light rbsso run_backend_sso \
+	b build ba build_all rb run_backend rbl run_backend_light rbsso run_backend_sso \
 	tb tests_backend tbc tests_backend_coverage tbclean tests_backend_clean \
 	lb lint_backend mk makemigrations m migrate fx fixtures db database s shell \
 	if install_frontend rf run_frontend tf tests_frontend lf lint_frontend cg codegen i18n \
@@ -34,11 +35,14 @@ h help: ## Show this help
 
 ##@ Backend
 
-b build: ## Build the backend docker image
+b build: ## Build the backend docker image, without the worker images
 	$(COMPOSE) build
 
+ba build_all: ## Build the backend docker image and the worker images that run_backend starts
+	$(COMPOSE) $(WORKER_PROFILES) build
+
 rb run_backend: ## Run the backend with the pipelines, dataset and workspace copy workers
-	$(COMPOSE) --profile pipelines --profile dataset_worker --profile workspace_copy_worker up
+	$(COMPOSE) $(WORKER_PROFILES) up
 
 rbl run_backend_light: ## Run the backend without workers
 	$(COMPOSE) up

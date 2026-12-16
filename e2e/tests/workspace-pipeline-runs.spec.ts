@@ -149,9 +149,11 @@ test.describe("Pipeline runs", () => {
         "true",
       );
       await pipelines.slowestLinesToggle.click();
-      await expect(pipelines.slowestLines.first()).toContainText(
-        "time.sleep(5)",
-      );
+      // Not necessarily the first: on a cold node the pandas import can take
+      // longer than the sleep.
+      await expect(
+        pipelines.slowestLines.filter({ hasText: "time.sleep(5)" }),
+      ).toBeVisible();
     });
 
     await test.step("a timeline is drawn of the run", async () => {
