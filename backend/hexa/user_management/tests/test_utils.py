@@ -10,6 +10,9 @@ class IsKnownPasswordHashTest(SimpleTestCase):
     def test_known_hash(self):
         self.assertTrue(is_known_password_hash(make_password("secret")))
 
+    def test_unusable_password(self):
+        self.assertTrue(is_known_password_hash(make_password(None)))
+
     def test_unknown_algorithm(self):
         self.assertFalse(is_known_password_hash("unknown_hasher$1$abc"))
 

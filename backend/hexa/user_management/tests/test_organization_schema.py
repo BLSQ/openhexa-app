@@ -5,6 +5,7 @@ from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 
 from django.conf import settings
+from django.contrib.auth import SESSION_KEY
 from django.contrib.auth.hashers import make_password
 from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
@@ -1594,6 +1595,55 @@ class CreateOrganizationTest(GraphQLTestCase, OrganizationTestMixin):
         )
         organization = Organization.objects.get(name="Org Welcome")
         self.assertIn(f"/organizations/{organization.id}", email.body)
+
+    @patch("hexa.user_management.schema.mutations.send_organization_invite")
+    def test_create_organization_with_owner_account_without_password(
+        self, mock_send_invite
+    ):
+        """An owner without a password on the console (Google signup) gets an account without one and a login link."""
+        self.client.force_login(self.superuser)
+        r = self.run_query(
+            """
+            mutation CreateOrganization($input: CreateOrganizationInput!) {
+                createOrganization(input: $input) { success loginUrl invitationUrl user { email } }
+            }
+            """,
+            {
+                "input": self._create_input(
+                    "newowner@example.org",
+                    "Org Google Owner",
+                    passwordHash=make_password(None),
+                )
+            },
+        )
+
+        result = r["data"]["createOrganization"]
+        self.assertTrue(result["success"])
+        self.assertEqual(result["user"]["email"], "newowner@example.org")
+        self.assertIsNone(result["invitationUrl"])
+        self.assertTrue(
+            result["loginUrl"].startswith(
+                f"{settings.NEW_FRONTEND_DOMAIN}/auth/login-link/"
+            )
+        )
+        owner = User.objects.get(email="newowner@example.org")
+        organization = Organization.objects.get(name="Org Google Owner")
+        self.assertFalse(owner.has_usable_password())
+        self.assertTrue(owner.is_organization_owner(organization))
+        mock_send_invite.assert_not_called()
+
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn('use "Sign in with Google"', mail.outbox[0].body)
+        self.assertNotIn("password", mail.outbox[0].body)
+
+        self.client.logout()
+        response = self.client.get(urlparse(result["loginUrl"]).path)
+        self.assertRedirects(
+            response,
+            f"{settings.NEW_FRONTEND_DOMAIN}/organizations/{organization.id}",
+            fetch_redirect_response=False,
+        )
+        self.assertEqual(self.client.session[SESSION_KEY], str(owner.id))
 
     @patch("hexa.user_management.schema.mutations.send_organization_invite")
     def test_create_organization_invites_owner_with_unreadable_password_hash(
