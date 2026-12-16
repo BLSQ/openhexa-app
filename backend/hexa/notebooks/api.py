@@ -1,3 +1,4 @@
+import hmac
 import typing
 
 import requests
@@ -9,10 +10,17 @@ REQUEST_TIMEOUT = 30
 
 
 def is_hub_request(request: HttpRequest) -> bool:
-    """Whether JupyterHub itself sent the request, rather than a user's browser."""
-    return bool(settings.HUB_API_TOKEN) and constant_time_compare(
-        request.headers.get("X-Hub-Token", ""), settings.HUB_API_TOKEN
-    )
+    """Whether JupyterHub itself sent the request, rather than a user's browser.
+
+    The header is derived from the API token, so that leaking it gives no control over
+    the hub. Must match `pre_spawn_start` in openhexa-notebooks.
+    """
+    if not settings.HUB_API_TOKEN:
+        return False
+    expected = hmac.new(
+        settings.HUB_API_TOKEN.encode(), b"workspace-credentials", "sha256"
+    ).hexdigest()
+    return constant_time_compare(request.headers.get("X-Hub-Token", ""), expected)
 
 
 def get_user(username: str) -> typing.Optional[typing.Mapping[str, typing.Any]]:

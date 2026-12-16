@@ -1,3 +1,4 @@
+import hmac
 from urllib.parse import quote
 
 from django.core.signing import Signer
@@ -160,13 +161,14 @@ class ViewsTest(TestCase):
 
     @override_settings(HUB_API_TOKEN="hub-secret")
     def test_credentials_give_a_notebook_token_to_the_hub_only(self):
-        token = self.fetch_notebook_token(HTTP_X_HUB_TOKEN="hub-secret")
+        proof = hmac.new(b"hub-secret", b"workspace-credentials", "sha256").hexdigest()
+        token = self.fetch_notebook_token(HTTP_X_HUB_TOKEN=proof)
         self.assertIsInstance(token, NotebookToken)
         self.assertEqual(
             (token.user, token.workspace), (self.USER_JULIA, self.WORKSPACE)
         )
 
-        for headers in ({}, {"HTTP_X_HUB_TOKEN": "wrong"}):
+        for headers in ({}, {"HTTP_X_HUB_TOKEN": "hub-secret"}):
             with self.subTest(headers=headers):
                 self.assertIsInstance(
                     self.fetch_notebook_token(**headers), MembershipToken
@@ -174,9 +176,12 @@ class ViewsTest(TestCase):
 
     @override_settings(HUB_API_TOKEN="")
     def test_credentials_give_no_notebook_token_without_a_configured_hub(self):
-        self.assertIsInstance(
-            self.fetch_notebook_token(HTTP_X_HUB_TOKEN=""), MembershipToken
-        )
+        proof = hmac.new(b"", b"workspace-credentials", "sha256").hexdigest()
+        for value in ("", proof):
+            with self.subTest(value=value):
+                self.assertIsInstance(
+                    self.fetch_notebook_token(HTTP_X_HUB_TOKEN=value), MembershipToken
+                )
 
     def test_workspace_credentials_401_when_two_factor_pending(self):
         self.USER_JULIA.emaildevice_set.create(name="default", user=self.USER_JULIA)
