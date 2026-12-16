@@ -49,6 +49,7 @@ Secret values can be written but never read back in the web interface. Through t
 
 - When you edit a connection, secret fields start empty. Leave them empty to keep the current value, or type a new one to replace it.
 - To make a secret field plain again, you must enter a new value.
-- Use **Test connection** on the connection page to check the saved values, secrets included. Save your changes first.
+- To change the URL, host or port of a DHIS2, Iaso or PostgreSQL connection, you must enter its secret values again. This prevents stored secrets from being sent to another server.
+- Use **Test connection** when you create or edit a connection to check your values before saving. Secret fields left empty are tested with their current value.
 
 A notebook can read secret values for 24 hours after its server started. After that, [restart your Jupyter server](notebooks.md#restart-your-jupyter-server) to read them again.

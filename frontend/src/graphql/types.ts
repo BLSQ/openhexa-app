@@ -3442,7 +3442,6 @@ export type Mutation = {
   /** Stops a pipeline. */
   stopPipeline: StopPipelineResult;
   testConnection: TestConnectionResult;
-  testSavedConnection: TestConnectionResult;
   updateAccessmodAccessibilityAnalysis: UpdateAccessmodAccessibilityAnalysisResult;
   updateAccessmodFileset: UpdateAccessmodFilesetResult;
   updateAccessmodProject: UpdateAccessmodProjectResult;
@@ -4012,11 +4011,6 @@ export type MutationStopPipelineArgs = {
 
 export type MutationTestConnectionArgs = {
   input: TestConnectionInput;
-};
-
-
-export type MutationTestSavedConnectionArgs = {
-  input: TestSavedConnectionInput;
 };
 
 
@@ -6305,6 +6299,8 @@ export type TemplateVersionPage = {
 
 /** Represents the input for testing a connection. */
 export type TestConnectionInput = {
+  /** The saved connection being edited: its type is used, and its stored secrets replace null values. */
+  connectionId?: InputMaybe<Scalars['UUID']['input']>;
   /** The fields containing the connection parameters to test. */
   fields: Array<ConnectionFieldInput>;
   /** The type of the connection to test. */
@@ -6318,12 +6314,6 @@ export type TestConnectionResult = {
   __typename?: 'TestConnectionResult';
   errors?: Maybe<Scalars['String']['output']>;
   success: Scalars['Boolean']['output'];
-};
-
-/** Represents the input for testing a saved connection. */
-export type TestSavedConnectionInput = {
-  /** The ID of the connection to test. */
-  id: Scalars['UUID']['input'];
 };
 
 export enum UpdateAccessmodAccessibilityAnalysisError {

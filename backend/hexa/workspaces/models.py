@@ -53,7 +53,15 @@ class WorkspacesLimitReached(Exception):
 
 
 class SecretValueRequired(ValidationError):
-    """A secret field cannot become plain without a new value: the stored one would show."""
+    """A stored secret cannot be kept, because the change could reveal it."""
+
+    def __init__(self):
+        super().__init__(
+            _(
+                "Enter the secret values again: they cannot be kept when the server "
+                "address changes or when a field is no longer secret."
+            )
+        )
 
 
 def make_random_password(
@@ -683,6 +691,15 @@ class ConnectionType(models.TextChoices):
     IASO = "IASO", _("IASO Instance")
 
 
+# The fields that decide which server receives the secrets of a connection. S3 and GCS
+# always talk to the provider, and the fields of custom connections have no known meaning.
+DESTINATION_FIELDS = {
+    ConnectionType.DHIS2: ("url",),
+    ConnectionType.IASO: ("url",),
+    ConnectionType.POSTGRESQL: ("host", "port"),
+}
+
+
 class Connection(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     workspace = models.ForeignKey(
@@ -716,12 +733,41 @@ class Connection(models.Model):
             )
         ]
 
+    def resolve_field_values(self, fields: list[dict]) -> dict[str, str | None]:
+        """Return the value of each given field by code, with stored values for `None`.
+
+        Raise `SecretValueRequired` if a stored secret would become plain, or be sent to
+        another server than the one it was entered for.
+        """
+        stored = {f.code: f for f in self.fields.all()}
+        values = {}
+        kept_secrets = []
+        for field in fields:
+            code, value = field["code"], field["value"]
+            if value is None and code in stored:
+                value = stored[code].value
+                if stored[code].secret:
+                    kept_secrets.append(field)
+            values[code] = value
+
+        stored_values = {code: f.value for code, f in stored.items()}
+        destination_changed = any(
+            values.get(code) != stored_values.get(code)
+            for code in DESTINATION_FIELDS.get(self.connection_type, ())
+        )
+        if kept_secrets and (
+            destination_changed or any(f["secret"] is False for f in kept_secrets)
+        ):
+            raise SecretValueRequired
+        return values
+
     def set_fields(self, user: User, fields: list[dict]) -> list[str]:
         """Make the connection's fields match `fields` and return the codes that changed.
 
         A `None` value or secret flag keeps the stored one, so clients that cannot read a
         secret can still save the other fields. Fields that are not given are deleted.
         """
+        self.resolve_field_values(fields)
         existing = {f.code: f for f in self.fields.all()}
         changed = []
         for field in fields:
@@ -729,12 +775,6 @@ class Connection(models.Model):
             if current is None:
                 current = ConnectionField(connection=self, user=user, **field)
             else:
-                if (
-                    current.secret
-                    and field["secret"] is False
-                    and field["value"] is None
-                ):
-                    raise SecretValueRequired(field["code"])
                 updates = {
                     key: field[key]
                     for key in ("value", "secret")

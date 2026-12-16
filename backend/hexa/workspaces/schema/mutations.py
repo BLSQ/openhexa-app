@@ -492,28 +492,25 @@ def resolve_test_connection(_, info, **kwargs):
     if not request.user.has_perm("workspaces.create_connection", workspace):
         return {"success": False, "errors": "PERMISSION_DENIED"}
 
-    fields = {f["code"]: f["value"] for f in mutation_input["fields"]}
-    connection_type = mutation_input["type"]
+    connection_id = mutation_input.get("connection_id")
+    if connection_id is None:
+        fields = {f["code"]: f["value"] for f in mutation_input["fields"]}
+        connection_type = mutation_input["type"]
+    else:
+        try:
+            connection = workspace.connections.get(id=connection_id)
+        except Connection.DoesNotExist:
+            return {"success": False, "errors": "NOT_FOUND"}
+        if not request.user.has_perm("workspaces.update_connection", connection):
+            return {"success": False, "errors": "PERMISSION_DENIED"}
+        try:
+            fields = connection.resolve_field_values(mutation_input["fields"])
+        except SecretValueRequired as e:
+            return {"success": False, "errors": str(e.message)}
+        # The submitted type could pick a tester that the destination check ignores.
+        connection_type = connection.connection_type
 
     success, error = test_connection(connection_type, fields)
-    return {"success": success, "errors": error}
-
-
-@workspace_mutations.field("testSavedConnection")
-def resolve_test_saved_connection(_, info, **kwargs):
-    request: HttpRequest = info.context["request"]
-    try:
-        connection = Connection.objects.filter_for_user(request.user).get(
-            id=kwargs["input"]["id"]
-        )
-    except Connection.DoesNotExist:
-        return {"success": False, "errors": "NOT_FOUND"}
-
-    if not request.user.has_perm("workspaces.update_connection", connection):
-        return {"success": False, "errors": "PERMISSION_DENIED"}
-
-    fields = {f.code: f.value for f in connection.fields.all()}
-    success, error = test_connection(connection.connection_type, fields)
     return {"success": success, "errors": error}
 
 

@@ -1,10 +1,24 @@
-import { CheckCircleIcon, XCircleIcon } from "@heroicons/react/24/outline";
+import {
+  CheckCircleIcon,
+  XCircleIcon,
+} from "@heroicons/react/24/outline";
 import Button from "core/components/Button";
 import Spinner from "core/components/Spinner";
+import { FormInstance } from "core/hooks/useForm";
+import { ConnectionType } from "graphql/types";
 import { useTranslation } from "next-i18next";
-import { useState } from "react";
+import { useRouter } from "next/router";
+import { useCallback, useState } from "react";
+import { useTestConnectionMutation } from "workspaces/graphql/mutations.generated";
+import {
+  ConnectionForm,
+  convertFieldsToInput,
+  FieldForm,
+  keepEmptySecrets,
+} from "workspaces/helpers/connections/utils";
+import Connections from "workspaces/helpers/connections";
 
-export type TestResult = { success: boolean; errors?: string | null };
+type TestResult = { success: boolean; errors?: string | null };
 
 function TestConnectionBanner({ result }: { result: TestResult }) {
   const { t } = useTranslation();
@@ -12,7 +26,9 @@ function TestConnectionBanner({ result }: { result: TestResult }) {
   return (
     <div
       className={`flex items-start gap-2 rounded-md px-3 py-2 text-sm ${
-        result.success ? "bg-green-50 text-green-800" : "bg-red-50 text-red-800"
+        result.success
+          ? "bg-green-50 text-green-800"
+          : "bg-red-50 text-red-800"
       }`}
     >
       {result.success ? (
@@ -40,31 +56,75 @@ function TestConnectionBanner({ result }: { result: TestResult }) {
   );
 }
 
-/** Runs `onTest` and shows its result. The form around it, if any, must be valid first. */
 export default function TestConnectionButton({
-  onTest,
+  connectionType,
+  form,
+  connectionId,
 }: {
-  onTest: () => Promise<TestResult | undefined>;
+  connectionType: ConnectionType;
+  form: FormInstance<ConnectionForm>;
+  // The saved connection being edited: its stored secrets replace the empty ones.
+  connectionId?: string;
 }) {
   const { t } = useTranslation();
+  const router = useRouter();
+  const workspaceSlug = router.query.workspaceSlug as string;
+  const [testConnection] = useTestConnectionMutation();
   const [testing, setTesting] = useState(false);
   const [result, setResult] = useState<TestResult | null>(null);
 
-  const handleTest = async (event: React.MouseEvent<HTMLButtonElement>) => {
-    const form = event.currentTarget.closest("form");
-    if (form && !form.reportValidity()) {
-      return;
-    }
-    setTesting(true);
-    setResult(null);
-    try {
-      setResult((await onTest()) ?? null);
-    } catch {
-      setResult({ success: false, errors: t("An unexpected error occurred.") });
-    } finally {
-      setTesting(false);
-    }
-  };
+  const handleTest = useCallback(
+    async (event: React.MouseEvent<HTMLButtonElement>) => {
+      const formEl = (event.currentTarget as HTMLElement).closest("form");
+      if (formEl && !formEl.reportValidity()) {
+        return;
+      }
+
+      setTesting(true);
+      setResult(null);
+      try {
+        const definition = Connections[connectionType];
+        const { name, description, ...rest } = form.formData;
+        const fields =
+          connectionType !== ConnectionType.Custom
+            ? convertFieldsToInput(definition, rest)
+            : (rest.fields?.map((field: FieldForm) => ({
+                code: field.code,
+                value: field.value,
+                secret: Boolean(field.secret),
+              })) ?? []);
+
+        const { data } = await testConnection({
+          variables: {
+            input: {
+              workspaceSlug,
+              type: connectionType,
+              fields: connectionId ? keepEmptySecrets(fields) : fields,
+              connectionId,
+            },
+          },
+        });
+        if (data) {
+          setResult(data.testConnection);
+        }
+      } catch {
+        setResult({
+          success: false,
+          errors: t("An unexpected error occurred."),
+        });
+      } finally {
+        setTesting(false);
+      }
+    },
+    [
+      connectionId,
+      connectionType,
+      form.formData,
+      testConnection,
+      t,
+      workspaceSlug,
+    ],
+  );
 
   return (
     <div className="flex flex-col items-start gap-2">

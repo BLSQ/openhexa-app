@@ -3572,7 +3572,6 @@ type Mutation {
   """Stops a pipeline."""
   stopPipeline(input: StopPipelineInput!): StopPipelineResult!
   testConnection(input: TestConnectionInput!): TestConnectionResult!
-  testSavedConnection(input: TestSavedConnectionInput!): TestConnectionResult!
   updateAccessmodAccessibilityAnalysis(input: UpdateAccessmodAccessibilityAnalysisInput): UpdateAccessmodAccessibilityAnalysisResult!
   updateAccessmodFileset(input: UpdateAccessmodFilesetInput!): UpdateAccessmodFilesetResult!
   updateAccessmodProject(input: UpdateAccessmodProjectInput!): UpdateAccessmodProjectResult!
@@ -5420,6 +5419,11 @@ type TemplateVersionPage {
 
 """Represents the input for testing a connection."""
 input TestConnectionInput {
+  """
+  The saved connection being edited: its type is used, and its stored secrets replace null values.
+  """
+  connectionId: UUID
+
   """The fields containing the connection parameters to test."""
   fields: [ConnectionFieldInput!]!
 
@@ -5434,12 +5438,6 @@ input TestConnectionInput {
 type TestConnectionResult {
   errors: String
   success: Boolean!
-}
-
-"""Represents the input for testing a saved connection."""
-input TestSavedConnectionInput {
-  """The ID of the connection to test."""
-  id: UUID!
 }
 
 scalar TimeThresholds

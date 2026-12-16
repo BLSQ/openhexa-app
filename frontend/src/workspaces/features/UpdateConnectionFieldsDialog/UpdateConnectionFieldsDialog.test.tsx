@@ -2,13 +2,17 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TestApp } from "core/helpers/testutils";
 import { ConnectionType, UpdateConnectionError } from "graphql/types";
-import { useUpdateConnectionMutation } from "workspaces/graphql/mutations.generated";
+import {
+  useTestConnectionMutation,
+  useUpdateConnectionMutation,
+} from "workspaces/graphql/mutations.generated";
 import UpdateConnectionFieldsDialog from "./UpdateConnectionFieldsDialog";
 
 jest.mock("workspaces/graphql/mutations.generated", () => ({
   __esModule: true,
   ...jest.requireActual("workspaces/graphql/mutations.generated"),
   useUpdateConnectionMutation: jest.fn(),
+  useTestConnectionMutation: jest.fn(() => [jest.fn()]),
 }));
 
 const DHIS2_CONNECTION = {
@@ -71,6 +75,44 @@ describe("UpdateConnectionFieldsDialog", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it("tests unsaved values against the stored secret", async () => {
+    mockUpdate({ success: true, errors: [] });
+    const testConnection = jest.fn().mockResolvedValue({
+      data: { testConnection: { success: true, errors: null } },
+    });
+    (useTestConnectionMutation as jest.Mock).mockReturnValue([testConnection]);
+    const user = userEvent.setup();
+    render(
+      <TestApp>
+        <UpdateConnectionFieldsDialog
+          open
+          onClose={onClose}
+          connection={DHIS2_CONNECTION}
+        />
+      </TestApp>,
+    );
+
+    await user.type(screen.getByRole("textbox", { name: "Username" }), "2");
+    await user.click(screen.getByTestId("test-connection"));
+
+    expect(testConnection).toHaveBeenCalledWith({
+      variables: {
+        input: expect.objectContaining({
+          connectionId: "1",
+          type: ConnectionType.Dhis2,
+          fields: [
+            { code: "url", value: "https://dhis2.org", secret: false },
+            { code: "username", value: "admin2", secret: false },
+            { code: "password", value: null, secret: true },
+          ],
+        }),
+      },
+    });
+    expect(
+      await screen.findByText("Connection successful!"),
+    ).toBeInTheDocument();
+  });
+
   it("asks for a value when a stored secret becomes plain", async () => {
     mockUpdate({
       success: false,
@@ -102,7 +144,7 @@ describe("UpdateConnectionFieldsDialog", () => {
 
     expect(
       await screen.findByText(
-        "Enter a value for each field that is no longer secret.",
+        /^Enter the secret values again/,
       ),
     ).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();

@@ -6,12 +6,14 @@ import { useEffect, useMemo } from "react";
 import { useTranslation } from "next-i18next";
 import Connections, {
   ConnectionForm,
-  formToFieldsInput,
+  convertFieldsToInput,
+  FieldForm,
   keepEmptySecrets,
 } from "workspaces/helpers/connections";
 import { UpdateConnectionFieldsDialog_ConnectionFragment } from "./UpdateConnectionFieldsDialog.generated";
 import { ConnectionType, UpdateConnectionError } from "graphql/types";
 import { useUpdateConnectionMutation } from "workspaces/graphql/mutations.generated";
+import TestConnectionButton from "workspaces/features/TestConnectionButton/TestConnectionButton";
 import Help from "workspaces/layouts/WorkspaceLayout/Help";
 
 type UpdateConnectionFieldsDialogProps = {
@@ -48,7 +50,13 @@ const UpdateConnectionFieldsDialog = (
           input: {
             id: connection.id,
             fields: keepEmptySecrets(
-              formToFieldsInput(connection.type, values),
+              connection.type === ConnectionType.Custom
+                ? values.fields.map((field: FieldForm) => ({
+                    code: field.code,
+                    value: field.value,
+                    secret: Boolean(field.secret),
+                  }))
+                : convertFieldsToInput(definition, values),
             ),
           },
         },
@@ -56,7 +64,9 @@ const UpdateConnectionFieldsDialog = (
       const errors = data?.updateConnection.errors ?? [];
       if (errors.includes(UpdateConnectionError.SecretValueRequired)) {
         throw new Error(
-          t("Enter a value for each field that is no longer secret."),
+          t(
+            "Enter the secret values again: they cannot be kept when the server address changes or when a field is no longer secret.",
+          ),
         );
       }
       if (!data?.updateConnection.success) {
@@ -104,6 +114,14 @@ const UpdateConnectionFieldsDialog = (
         )}
       </Dialog.Content>
       <Dialog.Actions>
+        {connection.type !== ConnectionType.Custom && (
+          <TestConnectionButton
+            connectionType={connection.type}
+            form={form}
+            connectionId={connection.id}
+          />
+        )}
+        <div className="flex-1" />
         <Button variant="white" onClick={onClose}>
           {t("Cancel")}
         </Button>

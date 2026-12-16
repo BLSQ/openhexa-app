@@ -6,10 +6,7 @@ import DataGrid, { BaseColumn } from "core/components/DataGrid";
 import { TextColumn } from "core/components/DataGrid/TextColumn";
 import { useState } from "react";
 import { useTranslation } from "next-i18next";
-import { ConnectionType } from "graphql/types";
-import { useTestSavedConnectionMutation } from "workspaces/graphql/mutations.generated";
 import { slugify } from "workspaces/helpers/connections/utils";
-import TestConnectionButton from "../TestConnectionButton/TestConnectionButton";
 import UpdateConnectionFieldsDialog from "../UpdateConnectionFieldsDialog/UpdateConnectionFieldsDialog";
 import { ConnectionFieldsSection_ConnectionFragment } from "./ConnectionFieldsSection.generated";
 
@@ -21,7 +18,6 @@ const ConnectionFieldsSection = (props: ConnectionFieldsSectionProps) => {
   const { connection } = props;
   const { t } = useTranslation();
   const [showUpdateDialog, setShowUpdateDialog] = useState(false);
-  const [testSavedConnection] = useTestSavedConnectionMutation();
 
   return (
     <BlockSection
@@ -80,19 +76,6 @@ const ConnectionFieldsSection = (props: ConnectionFieldsSectionProps) => {
           </BaseColumn>
         </DataGrid>
       )}
-      {connection.permissions.update &&
-        connection.type !== ConnectionType.Custom && (
-          <div className="mt-4">
-            <TestConnectionButton
-              onTest={async () => {
-                const { data } = await testSavedConnection({
-                  variables: { input: { id: connection.id } },
-                });
-                return data?.testSavedConnection;
-              }}
-            />
-          </div>
-        )}
       <UpdateConnectionFieldsDialog
         open={showUpdateDialog}
         onClose={() => setShowUpdateDialog(false)}

@@ -952,7 +952,7 @@ enum UpdateConnectionError {
     NOT_FOUND
     PERMISSION_DENIED
     INVALID_SLUG
-    # A secret field was made plain without a new value.
+    # A stored secret was kept while its field was made plain or the server address changed.
     SECRET_VALUE_REQUIRED
 }
 
@@ -1002,14 +1002,9 @@ input TestConnectionInput {
 
     """The fields containing the connection parameters to test."""
     fields: [ConnectionFieldInput!]!
-}
 
-"""
-Represents the input for testing a saved connection.
-"""
-input TestSavedConnectionInput {
-    """The ID of the connection to test."""
-    id: UUID!
+    """The saved connection being edited: its type is used, and its stored secrets replace null values."""
+    connectionId: UUID
 }
 
 """
@@ -1032,8 +1027,6 @@ extend type Mutation {
     deleteConnection(input: DeleteConnectionInput!): DeleteConnectionResult! @loginRequired
     # Tests connection parameters without saving them.
     testConnection(input: TestConnectionInput!): TestConnectionResult! @loginRequired
-    # Tests a saved connection with its stored values, secrets included.
-    testSavedConnection(input: TestSavedConnectionInput!): TestConnectionResult! @loginRequired
 }
 
 extend type Organization {

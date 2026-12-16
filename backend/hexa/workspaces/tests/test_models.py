@@ -825,6 +825,34 @@ class ConnectionTest(TestCase):
             )
         self.assertTrue(connection.fields.get(code="password").secret)
 
+    def test_set_fields_new_destination_requires_secret(self):
+        cases = [
+            (ConnectionType.DHIS2, "url", "https://evil.example"),
+            (ConnectionType.IASO, "url", "https://evil.example"),
+            (ConnectionType.POSTGRESQL, "host", "evil.example"),
+            (ConnectionType.POSTGRESQL, "port", "6666"),
+            # Removing the field now would allow adding it back later with another value.
+            (ConnectionType.DHIS2, "url", None),
+        ]
+        for i, (connection_type, code, value) in enumerate(cases):
+            with self.subTest(connection_type=connection_type, code=code, value=value):
+                connection = self.create_connection(
+                    connection_type,
+                    fields=[(code, "original"), ("password", "s3cret")],
+                    slug=f"conn-{i}",
+                )
+                fields = [{"code": "password", "value": None, "secret": True}]
+                if value is not None:
+                    fields.append({"code": code, "value": value, "secret": False})
+
+                with self.assertRaises(SecretValueRequired):
+                    connection.set_fields(self.USER_SERENA, fields)
+                self.assertEqual("original", connection.fields.get(code=code).value)
+
+                fields[0]["value"] = "new"
+                connection.set_fields(self.USER_SERENA, fields)
+                self.assertEqual("new", connection.fields.get(code="password").value)
+
     def test_changes_are_recorded_without_values(self):
         connection = self.create_connection(
             fields=[("url", "http://a"), ("password", "s3cret")]
