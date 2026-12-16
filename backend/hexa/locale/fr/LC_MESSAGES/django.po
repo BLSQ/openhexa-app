@@ -2180,7 +2180,7 @@ msgstr "Rendez-vous sur la page suivante pour choisir un mot de passe :"
 msgid "Your username is"
 msgstr "Votre nom d'utilisateur est"
 
-#: hexa/user_management/utils.py
+#: config/settings/base.py
 msgid "Your OpenHEXA verification code"
 msgstr "Votre code de vérification OpenHEXA"
 

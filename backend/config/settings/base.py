@@ -707,6 +707,9 @@ ASSISTANT_MANAGED_AGENT_MODELS = os.environ.get("ASSISTANT_MANAGED_AGENT_MODELS"
 ASSISTANT_MODEL_PRICES = os.environ.get("ASSISTANT_MODEL_PRICES", "")
 
 # Two Factor Authentication
+OTP_EMAIL_BODY_TEMPLATE_PATH = "user_management/mails/two_factor_code.txt"
+OTP_EMAIL_SENDER = DEFAULT_FROM_EMAIL
+OTP_EMAIL_SUBJECT = _("Your OpenHEXA verification code")
 OTP_EMAIL_TOKEN_VALIDITY = 5 * 60
 # Keep in sync with the countdown of the login page (OtpCodeFields.tsx)
 OTP_EMAIL_COOLDOWN_DURATION = 60

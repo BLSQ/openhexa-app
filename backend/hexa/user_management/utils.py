@@ -58,18 +58,24 @@ def send_two_factor_code(device):
     device.cooldown_set(commit=False)
     device.generate_token(valid_secs=settings.OTP_EMAIL_TOKEN_VALIDITY)
 
-    template = "user_management/mails/two_factor_code"
     variables = {
         "token": device.token,
         "validity_minutes": settings.OTP_EMAIL_TOKEN_VALIDITY // 60,
     }
     with override(device.user.language):
         build_email(
-            title=gettext("Your OpenHEXA verification code"),
+            title=str(settings.OTP_EMAIL_SUBJECT),
             recipient_list=[device.email or device.user.email],
-            text_message=render_to_string(f"{template}.txt", variables),
-            html_message=mjml2html(render_to_string(f"{template}.mjml", variables)),
+            text_message=render_to_string(
+                settings.OTP_EMAIL_BODY_TEMPLATE_PATH, variables
+            ),
+            html_message=mjml2html(
+                render_to_string(
+                    "user_management/mails/two_factor_code.mjml", variables
+                )
+            ),
             attachments=get_email_attachments(),
+            from_email=settings.OTP_EMAIL_SENDER,
         ).send()
 
 

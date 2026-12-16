@@ -107,6 +107,22 @@ class SuperuserTwoFactorTest(GraphQLTestCase):
             "<logo_with_text_white.png>", email.attachments[0]["Content-ID"]
         )
 
+    @override_settings(
+        OTP_EMAIL_SENDER="security@example.org",
+        OTP_EMAIL_SUBJECT="Custom subject",
+        OTP_EMAIL_BODY_TEMPLATE_PATH="otp/email/token.txt",
+    )
+    def test_code_email_follows_the_configured_settings(self):
+        self.client.force_login(self.SUPERUSER)
+
+        self.run_query(ENABLE_TWO_FACTOR_MUTATION)
+
+        token = next(devices_for_user(self.SUPERUSER, confirmed=False)).token
+        email = mail.outbox[0]
+        self.assertEqual("security@example.org", email.from_email)
+        self.assertEqual("Custom subject", email.subject)
+        self.assertEqual(token, email.body.strip())
+
     def test_wrong_code_keeps_superuser_blocked(self):
         self.client.force_login(self.SUPERUSER)
         self.run_query(ENABLE_TWO_FACTOR_MUTATION)

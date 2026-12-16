@@ -2137,7 +2137,7 @@ msgstr ""
 msgid "Your username is"
 msgstr ""
 
-#: hexa/user_management/utils.py
+#: config/settings/base.py
 msgid "Your OpenHEXA verification code"
 msgstr ""
 
