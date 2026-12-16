@@ -31,7 +31,7 @@ export type RegisterPageQuery = { __typename?: 'Query', config: { __typename?: '
 export type SignupPageQueryVariables = Types.Exact<{ [key: string]: never; }>;
 
 
-export type SignupPageQuery = { __typename?: 'Query', config: { __typename?: 'Config', allowSelfRegistration: boolean, passwordLoginEnabled: boolean, oidcProviders: Array<{ __typename?: 'OidcProvider', id: string, displayName: string, loginUrl: string }> }, me: { __typename?: 'Me', twoFactorPending: boolean } };
+export type SignupPageQuery = { __typename?: 'Query', config: { __typename?: 'Config', allowSelfRegistration: boolean, passwordLoginEnabled: boolean, oidcProviders: Array<{ __typename?: 'OidcProvider', id: string, displayName: string, loginUrl: string }> }, me: { __typename?: 'Me', twoFactorPending: boolean, hasTwoFactorEnabled: boolean } };
 
 
 export const GetUserDocument = gql`
@@ -270,6 +270,7 @@ export const SignupPageDocument = gql`
   }
   me {
     twoFactorPending
+    hasTwoFactorEnabled
   }
 }
     `;

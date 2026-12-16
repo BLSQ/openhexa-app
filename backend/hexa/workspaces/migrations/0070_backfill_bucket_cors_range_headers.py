@@ -31,13 +31,13 @@ def backfill_bucket_cors(apps, schema_editor):
             storage.set_bucket_cors(bucket_name)
         except Exception as exc:
             failed.append(bucket_name)
-            logger.warning("[0069] Skipping %s: %s", bucket_name, exc)
+            logger.warning("[0070] Skipping %s: %s", bucket_name, exc)
 
     # Same as 0064: a CORS policy is not a schema invariant, so a failure must never
     # block the upgrade.
     if failed:
         logger.warning(
-            "[0069] CORS backfill failed for %s/%s buckets. Check the storage "
+            "[0070] CORS backfill failed for %s/%s buckets. Check the storage "
             "credentials and that the role is allowed to update bucket "
             "configuration.",
             len(failed),
@@ -49,7 +49,7 @@ class Migration(migrations.Migration):
     atomic = False
 
     dependencies = [
-        ("workspaces", "0068_workspace_ai_enabled"),
+        ("workspaces", "0069_rotate_workspace_database_passwords"),
     ]
 
     operations = [

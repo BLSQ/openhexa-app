@@ -37,11 +37,12 @@ def build_email(
     text_message: str,
     html_message: str = None,
     attachments: typing.Sequence[typing.Tuple[str, bytes, str]] = None,
+    from_email: str | None = None,
 ) -> EmailMultiAlternatives:
     mail = EmailMultiAlternatives(
         subject=title,
         body=text_message,
-        from_email=settings.DEFAULT_FROM_EMAIL,
+        from_email=from_email or settings.DEFAULT_FROM_EMAIL,
         to=recipient_list,
     )
     if html_message:
