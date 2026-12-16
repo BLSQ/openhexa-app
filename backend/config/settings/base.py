@@ -73,6 +73,14 @@ SIGNUP_BLOCKED_EMAIL_DOMAINS = disposable_email_domains | {
     if domain.strip()
 }
 
+# When set, only these email domains and their subdomains can self-register. Invitations are not
+# affected.
+SIGNUP_ALLOWED_EMAIL_DOMAINS = {
+    domain.strip().lower()
+    for domain in os.environ.get("SIGNUP_ALLOWED_EMAIL_DOMAINS", "").split(",")
+    if domain.strip()
+}
+
 # Off by default so that existing buckets with a top-level "public" folder are never exposed
 # without an explicit opt-in from the instance operator.
 PUBLIC_FILES_ENABLED = os.environ.get("PUBLIC_FILES_ENABLED", "false") == "true"
@@ -242,8 +250,9 @@ if "CORS_ALLOWED_ORIGIN_REGEXES" in os.environ:
 CORS_PATTERNS = [
     r"^/graphql/(\w+/)?",
     r"^/analytics/track/",
-    # Public files set a wildcard origin themselves, incompatible with credentialed CORS
-    r"^/files/(?![-a-z0-9]+/public/)[\w/]+/?$",
+    # Public files and download links set a wildcard origin themselves, incompatible
+    # with credentialed CORS
+    r"^/files/(?![-a-z0-9]+/public/|dl/)[\w/]+/?$",
     r"^/mcp/",
     r"^/oauth/",
     r"^/\.well-known/",
@@ -255,6 +264,8 @@ CORS_ALLOW_CREDENTIALS = True
 
 CORS_ALLOW_HEADERS = list(default_headers) + [
     "sentry-trace",
+    # Web app pages read filesystem download links in slices
+    "range",
 ]
 
 # CSRF

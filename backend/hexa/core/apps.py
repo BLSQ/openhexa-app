@@ -1,4 +1,5 @@
 from hexa.app import CoreAppConfig
+from hexa.core.lookups import register_pattern_lookups
 
 
 class CoreConfig(CoreAppConfig):
@@ -11,3 +12,7 @@ class CoreConfig(CoreAppConfig):
         "core:jwks",
         "graphql",
     ]
+
+    def ready(self):
+        super().ready()
+        register_pattern_lookups()

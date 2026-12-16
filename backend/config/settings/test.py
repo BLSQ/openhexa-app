@@ -15,6 +15,9 @@ DEBUG = False
 # hash), which adds up since many tests create users in setUp/setUpTestData.
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 
+# An allowlist set in a developer's environment would otherwise refuse most test emails.
+SIGNUP_ALLOWED_EMAIL_DOMAINS = set()
+
 ALLOWED_HOSTS = ["*"]
 CORS_ALLOWED_ORIGINS = ["http://localhost:3000"]
 CORS_ALLOW_CREDENTIALS = True
