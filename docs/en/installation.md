@@ -101,7 +101,7 @@ The [openhexa-app](https://github.com/BLSQ/openhexa-app) component is a rather s
 
 1. Creating a Kubernetes `Deployment`, a `Service` and exposing it with an `Ingress`
 1. Creating a `Deployment` resources for the `datasources_worker` command
-1. Creating `CronJob` in Kubernetes for the `environment_sync` and `datasource_sync` commands
+1. Creating `CronJob` in Kubernetes for the `environment_sync` and `datasource_sync` commands, and a daily one for `prune_security_events`, which deletes security events older than 180 days (`--older-than-days` changes the retention)
 1. Creating a `Secret` and a `ConfigMap` for the values required by the app component (see `settings.py` for the parameter reference)
 
 To configure external OIDC login (e.g. Microsoft Entra ID / WHO CIAM), see **[Single Sign-On (SSO)](sso.md)**.

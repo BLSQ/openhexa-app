@@ -10,6 +10,7 @@ from django_otp.models import Device
 
 from hexa.core.test import GraphQLTestCase
 from hexa.core.test.utils import graphql_datetime_format
+from hexa.security_events.models import SecurityEvent, SecurityEventType
 from hexa.user_management.models import (
     AiSettings,
     Feature,
@@ -688,6 +689,11 @@ class SchemaTest(GraphQLTestCase):
         )
         self.USER_JIM.refresh_from_db()
         self.assertNotEqual(existing_pwd, self.USER_JIM.password)
+        event = SecurityEvent.objects.get(type=SecurityEventType.PASSWORD_RESET)
+        self.assertEqual(
+            (event.target_id, event.details["user"]),
+            (str(self.USER_JIM.id), self.USER_JIM.email),
+        )
 
     def test_set_password_invalid_token(self):
         uidb64, token = self._test_reset_start()
@@ -716,6 +722,9 @@ class SchemaTest(GraphQLTestCase):
         self.assertEqual(
             {"success": False, "error": "INVALID_TOKEN"},
             r["data"]["setPassword"],
+        )
+        self.assertFalse(
+            SecurityEvent.objects.filter(type=SecurityEventType.PASSWORD_RESET).exists()
         )
 
     def test_set_password_invalid_password(self):
@@ -1382,6 +1391,11 @@ class TwoFactorTest(GraphQLTestCase):
         )
 
         self.assertEqual({"success": True, "errors": []}, r["data"]["verifyDevice"])
+        event = SecurityEvent.objects.get(type=SecurityEventType.TWO_FACTOR_ENABLED)
+        self.assertEqual(
+            (event.actor_id, event.target_id),
+            (self.USER_WITHOUT_DEVICE.id, str(self.USER_WITHOUT_DEVICE.id)),
+        )
 
     def test_verify_existing_device_bad_token(self):
         self.client.force_login(self.USER_WITH_DEVICE)
@@ -1465,6 +1479,8 @@ class TwoFactorTest(GraphQLTestCase):
         self.assertEqual(
             r["data"]["disableTwoFactor"], {"success": True, "errors": None}
         )
+        event = SecurityEvent.objects.get(type=SecurityEventType.TWO_FACTOR_DISABLED)
+        self.assertEqual(event.actor_id, self.USER_WITH_DEVICE.id)
 
     def test_update_user(self):
         self.client.force_login(self.USER_REGULAR)
