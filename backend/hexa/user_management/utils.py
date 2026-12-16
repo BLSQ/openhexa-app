@@ -295,8 +295,8 @@ def _domain_matches(domain: str, domains: set[str]) -> bool:
 
 
 def is_signup_blocked(email: str) -> bool:
-    """Whether the domain of this email is barred from self-registration."""
-    domain = email.rpartition("@")[2].lower()
+    """Whether the domain of this email is barred from getting an account, invited or not."""
+    domain = email.strip().rpartition("@")[2].lower()
     if _domain_matches(domain, settings.SIGNUP_BLOCKED_EMAIL_DOMAINS):
         return True
     allowed = settings.SIGNUP_ALLOWED_EMAIL_DOMAINS

@@ -46,6 +46,10 @@ class IsSignupBlockedTest(SimpleTestCase):
     def test_other_domain(self):
         self.assertFalse(is_signup_blocked("someone@who.int"))
 
+    @override_settings(SIGNUP_BLOCKED_EMAIL_DOMAINS={"blocked.com"})
+    def test_surrounding_whitespace(self):
+        self.assertTrue(is_signup_blocked(" someone@blocked.com "))
+
     def test_no_allowlist_allows_any_domain(self):
         self.assertFalse(is_signup_blocked("someone@gmail.com"))
 
