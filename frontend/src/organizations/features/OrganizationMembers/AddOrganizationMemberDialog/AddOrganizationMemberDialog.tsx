@@ -124,6 +124,11 @@ const AddOrganizationMemberDialog = (
       if (errors.includes(InviteOrganizationMemberError.UsersLimitReached)) {
         throw new Error(t("Organization has reached its user limit"));
       }
+      if (
+        errors.includes(InviteOrganizationMemberError.EmailDomainNotAllowed)
+      ) {
+        throw new Error(t("This email domain is not allowed"));
+      }
       if (errors.length > 0) {
         throw new Error("An error occurred while inviting the member.");
       }

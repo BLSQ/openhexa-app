@@ -76,6 +76,13 @@ const InviteMemberDialog = (props: InviteMemberDialogProps) => {
       ) {
         throw new Error("You are not authorized to perform this action");
       }
+      if (
+        data.inviteWorkspaceMember.errors.includes(
+          InviteWorkspaceMembershipError.EmailDomainNotAllowed,
+        )
+      ) {
+        throw new Error(t("This email domain is not allowed"));
+      }
       toast.success(t("Member invited successfully"));
       clearCache();
       handleClose();

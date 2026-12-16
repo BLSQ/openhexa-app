@@ -1061,7 +1061,7 @@ export type CreateMembershipResult = {
 
 /** The CreateOrganizationError enum represents the possible errors that can occur during the createOrganization mutation. */
 export enum CreateOrganizationError {
-  /** Indicates that the provided email is invalid. */
+  /** Indicates that the provided email is invalid or that its domain is not allowed. */
   InvalidEmail = 'INVALID_EMAIL',
   /** Indicates that neither or both of owner and ownerEmail were given. */
   InvalidOwner = 'INVALID_OWNER',
@@ -2919,6 +2919,8 @@ export type IframeSourceInput = {
 export enum InviteOrganizationMemberError {
   /** Indicates that the user is already a member of the organization. */
   AlreadyMember = 'ALREADY_MEMBER',
+  /** Indicates that accounts cannot be created with this email domain. */
+  EmailDomainNotAllowed = 'EMAIL_DOMAIN_NOT_ALLOWED',
   /** Indicates that the provided language is not supported. */
   InvalidLanguage = 'INVALID_LANGUAGE',
   /** Indicates that the organization was not found. */
@@ -2973,6 +2975,7 @@ export type InviteWorkspaceMemberResult = {
 /** Enum representing the possible errors that can occur when inviting a user to a workspace. */
 export enum InviteWorkspaceMembershipError {
   AlreadyExists = 'ALREADY_EXISTS',
+  EmailDomainNotAllowed = 'EMAIL_DOMAIN_NOT_ALLOWED',
   InvalidLanguage = 'INVALID_LANGUAGE',
   PermissionDenied = 'PERMISSION_DENIED',
   UserNotFound = 'USER_NOT_FOUND',

@@ -1212,6 +1212,7 @@
   "This dataset has no versions yet.": "Ce jeu de données n'a pas encore de version.",
   "This dataset is already shared with this workspace": "Ce jeu de données est déjà partagé avec ce workspace",
   "This email address is already taken. Please login instead.": "Cette adresse e-mail est déjà prise. Veuillez vous connecter à la place.",
+  "This email domain is not allowed": "Ce domaine de messagerie n'est pas autorisé",
   "This feature may require a paying subscription to ChatGPT.": "Cette fonctionnalité peut nécessiter un abonnement payant à ChatGPT.",
   "This field is required": "Ce champ est obligatoire",
   "This field must contain only numbers": "Ce champ ne doit contenir que des chiffres",
