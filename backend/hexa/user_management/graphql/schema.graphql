@@ -2106,6 +2106,11 @@ enum InviteOrganizationMemberError {
     Indicates that the provided language is not supported.
     """
     INVALID_LANGUAGE
+
+    """
+    Indicates that accounts cannot be created with this email domain.
+    """
+    EMAIL_DOMAIN_NOT_ALLOWED
 }
 
 """
@@ -2397,7 +2402,7 @@ enum CreateOrganizationError {
     NAME_DUPLICATE
 
     """
-    Indicates that the provided email is invalid.
+    Indicates that the provided email is invalid or that its domain is not allowed.
     """
     INVALID_EMAIL
 

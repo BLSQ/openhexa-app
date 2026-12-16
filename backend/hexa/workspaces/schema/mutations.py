@@ -13,6 +13,7 @@ from hexa.security_events.api import record
 from hexa.security_events.models import SecurityEventType
 from hexa.tags.models import InvalidTag, Tag
 from hexa.user_management.models import Organization, User
+from hexa.user_management.utils import is_signup_blocked
 
 from ..authentication import WorkspaceToken
 from ..connection_utils import test_connection
@@ -200,6 +201,9 @@ def resolve_invite_workspace_member(_, info, **kwargs):
                     role=input["role"],
                 )
         else:
+            if is_signup_blocked(input["user_email"]):
+                return {"success": False, "errors": ["EMAIL_DOMAIN_NOT_ALLOWED"]}
+
             is_already_invited = WorkspaceInvitation.objects.filter(
                 workspace=workspace,
                 email=input["user_email"],

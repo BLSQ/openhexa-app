@@ -1188,6 +1188,35 @@ class WorkspaceTest(GraphQLTestCase):
         )
         self.assertIn(self.WORKSPACE, self.USER_SABRINA.workspace_set.all())
 
+    @override_settings(SIGNUP_BLOCKED_EMAIL_DOMAINS={"blocked.com"})
+    def test_invite_workspace_member_blocked_domain(self):
+        self.client.force_login(self.USER_WORKSPACE_ADMIN)
+        r = self.run_query(
+            """
+            mutation inviteWorkspaceMember($input: InviteWorkspaceMemberInput!) {
+                inviteWorkspaceMember(input: $input) {
+                    success
+                    errors
+                }
+            }
+            """,
+            {
+                "input": {
+                    "workspaceSlug": self.WORKSPACE.slug,
+                    "userEmail": "someone@blocked.com",
+                    "role": WorkspaceMembershipRole.EDITOR,
+                }
+            },
+        )
+        self.assertEqual(
+            {"success": False, "errors": ["EMAIL_DOMAIN_NOT_ALLOWED"]},
+            r["data"]["inviteWorkspaceMember"],
+        )
+        self.assertFalse(
+            WorkspaceInvitation.objects.filter(email="someone@blocked.com").exists()
+        )
+        self.assertEqual(0, len(mail.outbox))
+
     def test_invite_workspace_member_workspace_not_found(self):
         self.client.force_login(self.USER_WORKSPACE_ADMIN)
         r = self.run_query(

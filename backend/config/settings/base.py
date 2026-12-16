@@ -63,8 +63,8 @@ DEBUG = os.environ.get("DEBUG", "false") == "true"
 
 ALLOW_SELF_REGISTRATION = os.environ.get("ALLOW_SELF_REGISTRATION", "false") == "true"
 
-# Email domains that cannot self-register: disposable inbox providers, plus any listed in the
-# environment. Subdomains are blocked too. Invitations are not affected.
+# Email domains that cannot get an account, even when invited: disposable inbox providers, plus
+# any listed in the environment. Subdomains are blocked too. Existing accounts are not affected.
 SIGNUP_BLOCKED_EMAIL_DOMAINS = disposable_email_domains | {
     domain.strip().lower()
     for domain in os.environ.get(
@@ -73,8 +73,8 @@ SIGNUP_BLOCKED_EMAIL_DOMAINS = disposable_email_domains | {
     if domain.strip()
 }
 
-# When set, only these email domains and their subdomains can self-register. Invitations are not
-# affected.
+# When set, only these email domains and their subdomains can get an account, even when invited.
+# Existing accounts are not affected.
 SIGNUP_ALLOWED_EMAIL_DOMAINS = {
     domain.strip().lower()
     for domain in os.environ.get("SIGNUP_ALLOWED_EMAIL_DOMAINS", "").split(",")

@@ -383,16 +383,18 @@ class PreSocialLoginBlockedDomainTest(TestCase):
 
         sociallogin.connect.assert_called_once_with(self.request, user)
 
-    def test_allows_invited_user_on_blocked_domain(self):
+    def test_rejects_invited_user_on_blocked_domain(self):
         WorkspaceInvitation.objects.create(
             workspace=self.WORKSPACE,
             email="jane@blocked.com",
             role=WorkspaceMembershipRole.VIEWER,
         )
 
-        self.adapter.pre_social_login(
-            self.request, _make_sociallogin("jane@blocked.com", "google")
-        )
+        with self.assertRaises(ImmediateHttpResponse) as ctx:
+            self.adapter.pre_social_login(
+                self.request, _make_sociallogin("jane@blocked.com", "google")
+            )
+        self.assertIn("sso_error=not_allowed", ctx.exception.response.url)
 
 
 @override_settings(
@@ -430,16 +432,18 @@ class PreSocialLoginAllowedDomainTest(TestCase):
 
         sociallogin.connect.assert_called_once_with(self.request, user)
 
-    def test_allows_invited_user_outside_allowlist(self):
+    def test_rejects_invited_user_outside_allowlist(self):
         WorkspaceInvitation.objects.create(
             workspace=self.WORKSPACE,
             email="jane@gmail.com",
             role=WorkspaceMembershipRole.VIEWER,
         )
 
-        self.adapter.pre_social_login(
-            self.request, _make_sociallogin("jane@gmail.com", "google")
-        )
+        with self.assertRaises(ImmediateHttpResponse) as ctx:
+            self.adapter.pre_social_login(
+                self.request, _make_sociallogin("jane@gmail.com", "google")
+            )
+        self.assertIn("sso_error=not_allowed", ctx.exception.response.url)
 
 
 class IsAutoSignupAllowedTest(TestCase):

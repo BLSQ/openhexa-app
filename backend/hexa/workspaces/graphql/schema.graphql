@@ -294,6 +294,7 @@ Enum representing the possible errors that can occur when inviting a user to a w
 """
 enum InviteWorkspaceMembershipError {
     ALREADY_EXISTS
+    EMAIL_DOMAIN_NOT_ALLOWED
     INVALID_LANGUAGE
     PERMISSION_DENIED
     USER_NOT_FOUND

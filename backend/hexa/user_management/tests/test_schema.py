@@ -1750,7 +1750,7 @@ class RegisterTest(GraphQLTestCase):
 
     @override_settings(SIGNUP_ALLOWED_EMAIL_DOMAINS={"bluesquarehub.com"})
     def test_register_workspace_invitation_outside_allowlist(self):
-        """Invitations bypass the signup allowlist."""
+        """An invitation that predates the allowlist can no longer be used."""
         r = self.run_query(
             """
             mutation register($input: RegisterInput!) {
@@ -1771,14 +1771,16 @@ class RegisterTest(GraphQLTestCase):
             },
         )
 
-        self.assertEqual(r["data"]["register"], {"success": True, "errors": []})
-        self.assertTrue(
+        self.assertEqual(
+            r["data"]["register"], {"success": False, "errors": ["INVALID_TOKEN"]}
+        )
+        self.assertFalse(
             User.objects.filter(email=self.WORKSPACE_INVITATION.email).exists()
         )
 
     @override_settings(SIGNUP_ALLOWED_EMAIL_DOMAINS={"bluesquarehub.com"})
     def test_register_organization_invitation_outside_allowlist(self):
-        """Invitations bypass the signup allowlist."""
+        """An invitation that predates the allowlist can no longer be used."""
         r = self.run_query(
             """
             mutation register($input: RegisterInput!) {
@@ -1799,8 +1801,10 @@ class RegisterTest(GraphQLTestCase):
             },
         )
 
-        self.assertEqual(r["data"]["register"], {"success": True, "errors": []})
-        self.assertTrue(User.objects.filter(email=self.ORG_INVITATION.email).exists())
+        self.assertEqual(
+            r["data"]["register"], {"success": False, "errors": ["INVALID_TOKEN"]}
+        )
+        self.assertFalse(User.objects.filter(email=self.ORG_INVITATION.email).exists())
 
     def test_register_accepts_all_pending_invitations(self):
         """Registering with one invitation token also accepts the other pending

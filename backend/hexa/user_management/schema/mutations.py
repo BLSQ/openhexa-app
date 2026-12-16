@@ -243,8 +243,8 @@ def resolve_register(_, info, **kwargs):
     if not invitation:
         return {"success": False, "errors": ["INVALID_TOKEN"]}
 
-    # Signup requests made before their domain was blocked still hold a valid token.
-    if isinstance(invitation, SignupRequest) and is_signup_blocked(invitation.email):
+    # Invitations and signup requests made before their domain was blocked still hold a valid token.
+    if is_signup_blocked(invitation.email):
         return {"success": False, "errors": ["INVALID_TOKEN"]}
 
     if User.objects.filter(email=invitation.email).exists():
@@ -809,6 +809,9 @@ def resolve_invite_organization_member(_, info, **kwargs):
                     workspace_invitations=input["workspace_invitations"],
                 )
         else:
+            if is_signup_blocked(input["user_email"]):
+                return {"success": False, "errors": ["EMAIL_DOMAIN_NOT_ALLOWED"]}
+
             is_already_invited = OrganizationInvitation.objects.filter(
                 organization=organization,
                 email=input["user_email"],
@@ -1064,6 +1067,15 @@ def resolve_create_organization(_, info, **kwargs):
             "errors": ["INVALID_SHORT_NAME"],
         }
 
+    user = User.objects.filter(email__iexact=owner_email).first()
+    if not user and is_signup_blocked(owner_email):
+        return {
+            "success": False,
+            "organization": None,
+            "user": None,
+            "errors": ["INVALID_EMAIL"],
+        }
+
     organization = Organization.objects.create(
         name=name,
         short_name=short_name_input or generate_short_name(name),
@@ -1087,7 +1099,6 @@ def resolve_create_organization(_, info, **kwargs):
         notebook_profile=limits.get("notebook_profile"),
     )
 
-    user = User.objects.filter(email__iexact=owner_email).first()
     invitation_url = login_url = None
     if user:
         _add_existing_owner(user, organization, principal, send_invitation_email)
