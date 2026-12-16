@@ -250,8 +250,9 @@ if "CORS_ALLOWED_ORIGIN_REGEXES" in os.environ:
 CORS_PATTERNS = [
     r"^/graphql/(\w+/)?",
     r"^/analytics/track/",
-    # Public files set a wildcard origin themselves, incompatible with credentialed CORS
-    r"^/files/(?![-a-z0-9]+/public/)[\w/]+/?$",
+    # Public files and download links set a wildcard origin themselves, incompatible
+    # with credentialed CORS
+    r"^/files/(?![-a-z0-9]+/public/|dl/)[\w/]+/?$",
     r"^/mcp/",
     r"^/oauth/",
     r"^/\.well-known/",
@@ -263,6 +264,8 @@ CORS_ALLOW_CREDENTIALS = True
 
 CORS_ALLOW_HEADERS = list(default_headers) + [
     "sentry-trace",
+    # Web app pages read filesystem download links in slices
+    "range",
 ]
 
 # CSRF
@@ -394,6 +397,7 @@ INSTALLED_APPS = [
     "hexa.assistant",
     "hexa.mcp",
     "hexa.workspace_copier",
+    "hexa.security_events",
     "django_otp",
     "django_otp.plugins.otp_static",
     "django_otp.plugins.otp_email",
@@ -422,6 +426,7 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "hexa.core.middlewares.set_remote_addr_from_forwarded_for",
+    "hexa.security_events.middlewares.request_context_middleware",
     "hexa.user_management.middlewares.TwoFactorMiddleware",
     "hexa.user_management.middlewares.UserLanguageMiddleware",
     "hexa.plugins.connector_airflow.middlewares.dag_run_authentication_middleware",

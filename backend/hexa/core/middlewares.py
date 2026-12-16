@@ -73,7 +73,9 @@ def is_partial(response) -> bool:
 def should_skip_compression(request, response) -> bool:
     """Whether gzipping this response would break it or gain nothing."""
     content_type = response_content_type(response)
-    if is_bodyless(response):
+    # A HEAD response has no body to compress, and gzipping it would drop the
+    # Content-Length that range readers (DuckDB, hyparquet) use as the file size.
+    if request.method == "HEAD" or is_bodyless(response):
         return True
     if content_type in UNCOMPRESSIBLE_CONTENT_TYPES:
         return True
