@@ -43,3 +43,53 @@ Les connexions personnalisées sont utiles pour stocker des identifiants pour de
 
 Comme les connexions intégrées, les connexions personnalisées ont un nom et une description optionnelle. Vous pouvez ajouter autant de champs que vous le souhaitez à votre connexion personnalisée et les marquer comme secrets s'ils contiennent des informations sensibles (comme des mots de passe ou des jetons API).
 
+## Appeler une API depuis une application web sans partager son secret
+
+Une page web ne peut pas garder un secret : toute personne qui l'ouvre peut lire ce qu'elle charge. Pour une connexion personnalisée vers une API HTTP, OpenHEXA peut envoyer les requêtes à la place de votre application web et y ajouter lui-même le secret.
+
+Activez d'abord le proxy sur la connexion, via l'[API GraphQL](sdk.md). Indiquez à OpenHEXA quels champs contiennent l'URL et le secret :
+
+```graphql
+mutation {
+  updateConnection(input: {
+    id: "<id de la connexion>"
+    proxy: { urlField: "URL", secretField: "API_KEY", authScheme: BEARER }
+  }) { success errors }
+}
+```
+
+- `authScheme` vaut `BEARER`, `BASIC` (indiquez aussi `usernameField`) ou `HEADER` (indiquez aussi `headerName`, par exemple `X-API-Key`).
+- Le champ de l'URL ne peut pas être secret, et celui du secret doit l'être.
+- Ajoutez `readOnly: true` pour n'autoriser que les requêtes `GET` et `HEAD`.
+- Indiquez `proxy: null` pour désactiver le proxy.
+
+Ensuite, dans votre application web, demandez une URL et un jeton, et utilisez-les à la place de ceux de l'API :
+
+```js
+const query = `mutation {
+  generateConnectionProxyToken(input: {
+    workspaceSlug: "mon-espace", connectionSlug: "mon-api"
+  }) { success errors url token expiresAt }
+}`;
+const response = await fetch("https://app.openhexa.org/graphql/", {
+  method: "POST",
+  credentials: "include",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ query }),
+});
+const { url, token } = (await response.json()).data.generateConnectionProxyToken;
+
+await fetch(`${url}/items?page=1`, {
+  headers: { Authorization: `Bearer ${token}` },
+});
+```
+
+!!! warning "Qui peut l'utiliser"
+    Seuls les éditeurs et les administrateurs peuvent obtenir un jeton, qui leur permet d'envoyer toute requête autorisée par le secret. Le jeton ne fonctionne que pour cet utilisateur et cette connexion, pendant 8 heures par défaut, et cesse de fonctionner si l'utilisateur perd son accès ou si vous désactivez le proxy.
+
+Bon à savoir :
+
+- Cette fonction s'adresse aux applications web hébergées sur un domaine que votre instance OpenHEXA autorise à appeler son API. Les applications web hébergées par OpenHEXA ne peuvent pas encore l'utiliser.
+- L'URL doit commencer par `https://` et avoir une adresse publique. Les redirections ne sont pas suivies.
+- Les cookies et la plupart des en-têtes ne sont pas transmis, dans les deux sens.
+- Lorsque le proxy refuse lui-même une requête, il répond par un objet JSON avec un code `error`, comme `INVALID_TOKEN` ou `UNREACHABLE`. Les erreurs de l'API sont transmises telles quelles.

@@ -1,10 +1,13 @@
+import time
+from logging import getLogger
 from urllib.parse import quote
 
 from django.conf import settings
 from django.core.signing import BadSignature, Signer
 from django.http import HttpRequest, HttpResponse, JsonResponse
+from django.http.response import HttpResponseBase
 from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_http_methods, require_POST
 
 from hexa.databases.api import get_db_server_credentials
 from hexa.files import storage
@@ -12,6 +15,12 @@ from hexa.pipelines.models import PipelineRun, PipelineRunState
 from hexa.security_events.decorators import audit_credentials
 from hexa.user_management.utils import is_two_factor_pending
 from hexa.workspaces.authentication import WorkspaceToken
+from hexa.workspaces.connection_proxy import (
+    PROXIED_METHODS,
+    authenticate_proxy_token,
+    error_response,
+    forward_request,
+)
 from hexa.workspaces.models import (
     Workspace,
     WorkspaceMembership,
@@ -19,6 +28,8 @@ from hexa.workspaces.models import (
 )
 
 # ease patching
+
+logger = getLogger(__name__)
 
 
 @require_POST
@@ -140,3 +151,43 @@ def credentials(request: HttpRequest, workspace_slug: str = None) -> HttpRespons
         {"env": env, "notebooks_server_hash": server_hash, "image": image},
         status=200,
     )
+
+
+@require_http_methods(PROXIED_METHODS)
+@csrf_exempt  # Only the bearer token gives access, and browsers never send it on their own
+def connection_proxy(
+    request: HttpRequest, connection_id: str, path: str
+) -> HttpResponseBase:
+    """Forward a request to the API of a connection, see `connection_proxy.py`."""
+    scheme, _, raw_token = request.headers.get("Authorization", "").partition(" ")
+    access = (
+        authenticate_proxy_token(raw_token, connection_id)
+        if scheme.lower() == "bearer"
+        else None
+    )
+    if access is None:
+        return error_response(
+            "INVALID_TOKEN", "The proxy token is missing, expired or revoked.", 401
+        )
+
+    user, proxy = access
+    start = time.monotonic()
+    response = forward_request(request, proxy, path)
+    logger.info(
+        "connection proxy %s %s",
+        request.method,
+        response.status_code,
+        extra={
+            "connection_proxy": {
+                "workspace": proxy.connection.workspace.slug,
+                "connection": proxy.connection.slug,
+                "user": str(user.id),
+                "method": request.method,
+                # Without the query string, which can hold personal data
+                "path": path,
+                "status": response.status_code,
+                "duration_ms": round((time.monotonic() - start) * 1000),
+            }
+        },
+    )
+    return response

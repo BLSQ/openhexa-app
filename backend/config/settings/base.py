@@ -258,6 +258,7 @@ CORS_PATTERNS = [
     r"^/\.well-known/",
     r"^/pipelines/runs/[^/]+/messages/stream/",
     r"^/assistant/conversations/[^/]+/stream/",
+    r"^/workspaces/connections/[^/]+/proxy/",
 ]
 CORS_URLS_REGEX = "|".join(CORS_PATTERNS)
 CORS_ALLOW_CREDENTIALS = True
@@ -916,6 +917,16 @@ GIT_ACCESS_TOKEN_EXPIRE_SECONDS = int(
 # expiry is the only bound on a leaked one.
 WORKSPACE_IDENTITY_TOKEN_EXPIRE_SECONDS = int(
     os.environ.get("WORKSPACE_IDENTITY_TOKEN_EXPIRE_SECONDS", 24 * 60 * 60)
+)
+
+CONNECTION_PROXY_TOKEN_EXPIRE_SECONDS = int(
+    os.environ.get("CONNECTION_PROXY_TOKEN_EXPIRE_SECONDS", 8 * 60 * 60)
+)
+# Connection URLs are set by users: allowing private addresses and plain HTTP lets them
+# reach the internal services of the deployment. For local development, or deployments
+# that trust all their editors.
+CONNECTION_PROXY_ALLOW_PRIVATE_ADDRESSES = (
+    os.environ.get("CONNECTION_PROXY_ALLOW_PRIVATE_ADDRESSES", "false") == "true"
 )
 
 # Lifetime of the token a workspace copy run requested from the app acts with.

@@ -851,6 +851,45 @@ interface Connection {
     permissions: ConnectionPermissions!
 }
 
+enum ConnectionProxyAuthScheme {
+    # Authorization: Bearer <secret>
+    BEARER
+    # Authorization: Basic <username and secret>
+    BASIC
+    # <headerName>: <secret>
+    HEADER
+}
+
+"""
+How web apps can call the API of a custom connection without seeing its secret.
+"""
+type ConnectionProxy {
+    # The code of the field with the base URL of the API.
+    urlField: String!
+    # The code of the field with the secret to authenticate with.
+    secretField: String!
+    authScheme: ConnectionProxyAuthScheme!
+    # The code of the field with the username, for BASIC.
+    usernameField: String
+    # The header to send the secret in, for HEADER.
+    headerName: String
+    # Only GET and HEAD requests are allowed.
+    readOnly: Boolean!
+}
+
+input ConnectionProxyInput {
+    # The code of the field with the base URL of the API. It cannot be secret.
+    urlField: String!
+    # The code of the field with the secret to authenticate with. It must be secret.
+    secretField: String!
+    authScheme: ConnectionProxyAuthScheme!
+    # The code of the field with the username, for BASIC.
+    usernameField: String
+    # The header to send the secret in, for HEADER.
+    headerName: String
+    readOnly: Boolean
+}
+
 """
 Represents the input for a connection field.
 """
@@ -886,6 +925,9 @@ input CreateConnectionInput {
 
     # The fields of the connection.
     fields: [ConnectionFieldInput!]
+
+    # Lets web apps call the API of a custom connection. Off by default.
+    proxy: ConnectionProxyInput
 }
 
 """
@@ -909,6 +951,7 @@ enum CreateConnectionError {
     WORKSPACE_NOT_FOUND
     PERMISSION_DENIED
     INVALID_SLUG
+    INVALID_PROXY
 }
 
 """
@@ -929,6 +972,9 @@ input UpdateConnectionInput {
 
     # The new fields of the connection.
     fields: [ConnectionFieldInput!]
+
+    # The new proxy settings. They are kept when this is left out, and null turns the proxy off.
+    proxy: ConnectionProxyInput
 }
 
 """
@@ -952,6 +998,7 @@ enum UpdateConnectionError {
     NOT_FOUND
     PERMISSION_DENIED
     INVALID_SLUG
+    INVALID_PROXY
 }
 
 """
@@ -1013,6 +1060,27 @@ type TestConnectionResult {
     errors: String
 }
 
+input GenerateConnectionProxyTokenInput {
+    workspaceSlug: String!
+    connectionSlug: String!
+}
+
+type GenerateConnectionProxyTokenResult {
+    success: Boolean!
+    errors: [GenerateConnectionProxyTokenError!]!
+    # Replaces the URL of the API.
+    url: String
+    # Sent to `url` as "Authorization: Bearer <token>".
+    token: String
+    expiresAt: DateTime
+}
+
+enum GenerateConnectionProxyTokenError {
+    CONNECTION_NOT_FOUND
+    PERMISSION_DENIED
+    PROXY_NOT_ENABLED
+}
+
 extend type Mutation {
     # Creates a connection in a workspace.
     createConnection(input: CreateConnectionInput!): CreateConnectionResult!
@@ -1022,6 +1090,8 @@ extend type Mutation {
     deleteConnection(input: DeleteConnectionInput!): DeleteConnectionResult!
     # Tests connection parameters without saving them.
     testConnection(input: TestConnectionInput!): TestConnectionResult!
+    # Gives access to the API of a connection without giving its secret.
+    generateConnectionProxyToken(input: GenerateConnectionProxyTokenInput!): GenerateConnectionProxyTokenResult!
 }
 
 extend type Organization {
@@ -1222,4 +1292,5 @@ type CustomConnection implements Connection {
     user: User # User associated with the connection
     fields: [ConnectionField!]! # Fields of the connection
     permissions: ConnectionPermissions! # Permissions of the connection
+    proxy: ConnectionProxy # Null when web apps cannot call the API of the connection
 }

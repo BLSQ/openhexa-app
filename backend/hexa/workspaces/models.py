@@ -8,7 +8,7 @@ import uuid
 import stringcase
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.validators import RegexValidator, validate_slug
 from django.db import models
 from django.db.models import Count, Max, Q, Sum
@@ -631,6 +631,10 @@ class WorkspaceInvitation(Invitation):
         self.save()
 
 
+class InvalidConnectionProxy(ValidationError):
+    """The proxy settings do not match the fields of their connection."""
+
+
 class ConnectionQuerySet(BaseQuerySet):
     def filter_for_user(self, user: AnonymousUser | UserInterface) -> models.QuerySet:
         return self.filter(workspace__in=Workspace.objects.filter_for_user(user))
@@ -644,6 +648,7 @@ class ConnectionManager(models.Manager):
         name,
         fields=None,
         slug=None,
+        proxy=None,
         **kwargs,
     ):
         if not principal.has_perm("workspaces.create_connection", workspace):
@@ -664,6 +669,8 @@ class ConnectionManager(models.Manager):
         connection.save()
         if fields is not None:
             connection.set_fields(principal, fields)
+        if proxy is not None:
+            connection.set_proxy(proxy)
 
         return connection
 
@@ -732,15 +739,42 @@ class Connection(models.Model):
 
         return
 
+    def set_proxy(self, settings: dict | None):
+        """Replace the proxy settings, or turn the proxy off with `None`."""
+        if settings is None:
+            ConnectionProxy.objects.filter(connection=self).delete()
+            self.proxy = None
+            return
+
+        proxy = ConnectionProxy(
+            connection=self, **{k: v for k, v in settings.items() if v is not None}
+        )
+        self._validate_proxy(proxy)
+        proxy.save()
+
+    def _validate_proxy(self, proxy: "ConnectionProxy"):
+        try:
+            # The connection is the primary key: an existing row is about to be replaced.
+            proxy.full_clean(validate_unique=False)
+        except ValidationError as e:
+            raise InvalidConnectionProxy(e) from e
+
     def update_if_has_perm(self, principal: User, fields=None, **kwargs):
+        """Update the connection. Leaving out `proxy` keeps it, `None` turns it off."""
         if not principal.has_perm("workspaces.update_connection", self):
             raise PermissionDenied
 
+        has_proxy_settings = "proxy" in kwargs
+        proxy_settings = kwargs.pop("proxy", None)
         for key in kwargs:
             setattr(self, key, kwargs[key])
 
         if fields is not None:
             self.set_fields(principal, fields)
+        if has_proxy_settings:
+            self.set_proxy(proxy_settings)
+        elif fields is not None and hasattr(self, "proxy"):
+            self._validate_proxy(self.proxy)
 
         self.full_clean()
         return self.save()
@@ -811,6 +845,68 @@ class ConnectionField(models.Model):
     class Meta:
         unique_together = [["connection", "code"]]
         ordering = ("created_at",)
+
+
+class ConnectionProxy(models.Model):
+    """How to call the API of a custom connection on behalf of users, see `connection_proxy`.
+
+    A connection has no proxy until an editor says which of its fields hold the URL and
+    the secret: custom fields have free names, and guessing could send a secret anywhere.
+    """
+
+    class AuthScheme(models.TextChoices):
+        BEARER = "BEARER"
+        BASIC = "BASIC"
+        HEADER = "HEADER"
+
+    connection = models.OneToOneField(
+        Connection, on_delete=models.CASCADE, primary_key=True, related_name="proxy"
+    )
+    url_field = models.CharField(max_length=30)
+    secret_field = models.CharField(max_length=30)
+    auth_scheme = models.CharField(max_length=10, choices=AuthScheme.choices)
+    # Only for BASIC
+    username_field = models.CharField(max_length=30, blank=True)
+    # Only for HEADER
+    header_name = models.CharField(
+        max_length=100,
+        blank=True,
+        validators=[RegexValidator(r"^[A-Za-z0-9-]+\Z")],
+    )
+    read_only = models.BooleanField(default=False)
+
+    # They decide where the request goes or how it is framed
+    FORBIDDEN_HEADERS = {
+        "connection",
+        "content-length",
+        "content-type",
+        "cookie",
+        "host",
+        "te",
+        "trailer",
+        "transfer-encoding",
+        "upgrade",
+    }
+
+    def clean(self):
+        if self.connection.connection_type != ConnectionType.CUSTOM:
+            raise ValidationError("Only custom connections can have a proxy.")
+
+        is_secret = {f.code: f.secret for f in self.connection.fields.all()}
+        # Users can read the URL, so they can see where their requests go.
+        if is_secret.get(self.url_field) is not False:
+            raise ValidationError({"url_field": "It must be a non-secret field."})
+        if not is_secret.get(self.secret_field):
+            raise ValidationError({"secret_field": "It must be a secret field."})
+        if (
+            self.auth_scheme == self.AuthScheme.BASIC
+            and self.username_field not in is_secret
+        ):
+            raise ValidationError({"username_field": "It must be an existing field."})
+        if self.auth_scheme == self.AuthScheme.HEADER and (
+            not self.header_name or self.header_name.lower() in self.FORBIDDEN_HEADERS
+        ):
+            raise ValidationError({"header_name": "This header cannot be used."})
 
 
 DEFAULT_WORKSPACE_DESCRIPTION = """# {workspace_name}

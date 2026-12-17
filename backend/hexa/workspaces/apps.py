@@ -9,7 +9,10 @@ class WorkspacesConfig(CoreAppConfig):
     name = "hexa.workspaces"
     label = "workspaces"
 
-    ANONYMOUS_URLS = ["workspaces:credentials"]
+    ANONYMOUS_URLS = [
+        "workspaces:credentials",
+        "workspaces:connection_proxy",
+    ]
 
     def ready(self):
         super().ready()

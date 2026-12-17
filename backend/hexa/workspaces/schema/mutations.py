@@ -5,6 +5,7 @@ from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.http import HttpRequest
+from django.urls import reverse
 
 from hexa.analytics.api import track
 from hexa.countries.models import Country
@@ -12,10 +13,11 @@ from hexa.databases.utils import TableNotFound, delete_table
 from hexa.security_events.api import record
 from hexa.security_events.models import SecurityEventType
 from hexa.tags.models import InvalidTag, Tag
-from hexa.user_management.models import Organization, User
+from hexa.user_management.models import Organization, ServicePrincipal, User
 from hexa.user_management.utils import is_signup_blocked
 
 from ..authentication import WorkspaceToken
+from ..connection_proxy import issue_proxy_token
 from ..connection_utils import test_connection
 from ..jwt_utils import (
     JWTConfigurationError,
@@ -25,6 +27,7 @@ from ..jwt_utils import (
 from ..models import (
     AlreadyExists,
     Connection,
+    InvalidConnectionProxy,
     Workspace,
     WorkspaceInvitation,
     WorkspaceInvitationStatus,
@@ -427,6 +430,8 @@ def resolve_create_workspace_connection(_, info, **kwargs):
         )
 
         return {"success": True, "errors": [], "connection": connection}
+    except InvalidConnectionProxy:
+        return {"success": False, "errors": ["INVALID_PROXY"]}
     except ValidationError:
         return {"success": False, "errors": ["INVALID_SLUG"]}
     except Workspace.DoesNotExist:
@@ -446,8 +451,11 @@ def resolve_update_workspace_connection(_, info, **kwargs):
             id=connection_id
         )
 
-        connection.update_if_has_perm(request.user, **mutation_input)
+        with transaction.atomic():
+            connection.update_if_has_perm(request.user, **mutation_input)
         return {"success": True, "errors": [], "connection": connection}
+    except InvalidConnectionProxy:
+        return {"success": False, "errors": ["INVALID_PROXY"]}
     except ValidationError:
         return {"success": False, "errors": ["INVALID_SLUG"]}
     except Connection.DoesNotExist:
@@ -493,6 +501,51 @@ def resolve_test_connection(_, info, **kwargs):
 
     success, error = test_connection(connection_type, fields)
     return {"success": success, "errors": error}
+
+
+@workspace_mutations.field("generateConnectionProxyToken")
+def resolve_generate_connection_proxy_token(_, info, **kwargs):
+    request: HttpRequest = info.context["request"]
+    mutation_input = kwargs["input"]
+
+    connection = (
+        Connection.objects.filter_for_user(request.user)
+        .filter(
+            workspace__slug=mutation_input["workspace_slug"],
+            slug=mutation_input["connection_slug"],
+        )
+        .first()
+    )
+    if connection is None:
+        return {"success": False, "errors": ["CONNECTION_NOT_FOUND"]}
+
+    # The token acts as the user: principals with less access must not exchange theirs.
+    if isinstance(request.user, ServicePrincipal) or not request.user.has_perm(
+        "workspaces.use_connection_proxy", connection
+    ):
+        return {"success": False, "errors": ["PERMISSION_DENIED"]}
+    if not hasattr(connection, "proxy"):
+        return {"success": False, "errors": ["PROXY_NOT_ENABLED"]}
+
+    token, expires_at = issue_proxy_token(request.user, connection)
+    record(
+        SecurityEventType.WORKSPACE_TOKEN_ISSUED,
+        workspace=connection.workspace,
+        target=connection,
+        token_type="connection_proxy",
+        expires_at=expires_at,
+    )
+    path = reverse(
+        "workspaces:connection_proxy",
+        kwargs={"connection_id": connection.id, "path": ""},
+    )
+    return {
+        "success": True,
+        "errors": [],
+        "url": f"{settings.BASE_URL}{path.rstrip('/')}",
+        "token": token,
+        "expires_at": expires_at,
+    }
 
 
 bindables = [

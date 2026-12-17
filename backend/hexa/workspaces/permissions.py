@@ -49,6 +49,11 @@ def update_connection(principal: User, connection: Connection):
     )
 
 
+def use_connection_proxy(principal: User, connection: Connection):
+    """Those who can update a connection: the API behind it may accept writes."""
+    return update_connection(principal, connection)
+
+
 def delete_connection(principal: User, connection: Connection):
     """Only admin users of a workspace can delete a connection"""
     return connection.workspace.workspacemembership_set.filter(

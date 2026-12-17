@@ -661,6 +661,33 @@ type ConnectionPermissions {
   update: Boolean!
 }
 
+"""
+How web apps can call the API of a custom connection without seeing its secret.
+"""
+type ConnectionProxy {
+  authScheme: ConnectionProxyAuthScheme!
+  headerName: String
+  readOnly: Boolean!
+  secretField: String!
+  urlField: String!
+  usernameField: String
+}
+
+enum ConnectionProxyAuthScheme {
+  BASIC
+  BEARER
+  HEADER
+}
+
+input ConnectionProxyInput {
+  authScheme: ConnectionProxyAuthScheme!
+  headerName: String
+  readOnly: Boolean
+  secretField: String!
+  urlField: String!
+  usernameField: String
+}
+
 """Represents the types of connections."""
 enum ConnectionType {
   CUSTOM
@@ -895,6 +922,7 @@ type CreateBucketFolderResult {
 
 """Represents the error types for creating a connection."""
 enum CreateConnectionError {
+  INVALID_PROXY
   INVALID_SLUG
   PERMISSION_DENIED
   WORKSPACE_NOT_FOUND
@@ -905,6 +933,7 @@ input CreateConnectionInput {
   description: String
   fields: [ConnectionFieldInput!]
   name: String!
+  proxy: ConnectionProxyInput
   slug: String
   type: ConnectionType!
   workspaceSlug: String!
@@ -1415,6 +1444,7 @@ type CustomConnection implements Connection {
   id: String!
   name: String!
   permissions: ConnectionPermissions!
+  proxy: ConnectionProxy
   slug: String!
   type: ConnectionType!
   updatedAt: DateTime
@@ -2794,6 +2824,25 @@ type GenerateChallengeResult {
   success: Boolean!
 }
 
+enum GenerateConnectionProxyTokenError {
+  CONNECTION_NOT_FOUND
+  PERMISSION_DENIED
+  PROXY_NOT_ENABLED
+}
+
+input GenerateConnectionProxyTokenInput {
+  connectionSlug: String!
+  workspaceSlug: String!
+}
+
+type GenerateConnectionProxyTokenResult {
+  errors: [GenerateConnectionProxyTokenError!]!
+  expiresAt: DateTime
+  success: Boolean!
+  token: String
+  url: String
+}
+
 """Input for creating un upload link for the file"""
 input GenerateDatasetUploadUrlInput {
   contentType: String!
@@ -3504,6 +3553,7 @@ type Mutation {
 
   """Generates a challenge for two-factor authentication."""
   generateChallenge: GenerateChallengeResult!
+  generateConnectionProxyToken(input: GenerateConnectionProxyTokenInput!): GenerateConnectionProxyTokenResult!
 
   """Create dataset version file upload url."""
   generateDatasetUploadUrl(input: GenerateDatasetUploadUrlInput!): GenerateDatasetUploadUrlResult!
@@ -5556,6 +5606,7 @@ type UpdateAccessmodZonalStatisticsResult {
 
 """Represents the error types for updating a connection."""
 enum UpdateConnectionError {
+  INVALID_PROXY
   INVALID_SLUG
   NOT_FOUND
   PERMISSION_DENIED
@@ -5567,6 +5618,7 @@ input UpdateConnectionInput {
   fields: [ConnectionFieldInput!]
   id: String!
   name: String
+  proxy: ConnectionProxyInput
   slug: String
 }
 

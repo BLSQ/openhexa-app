@@ -707,6 +707,32 @@ export type ConnectionPermissions = {
   update: Scalars['Boolean']['output'];
 };
 
+/** How web apps can call the API of a custom connection without seeing its secret. */
+export type ConnectionProxy = {
+  __typename?: 'ConnectionProxy';
+  authScheme: ConnectionProxyAuthScheme;
+  headerName?: Maybe<Scalars['String']['output']>;
+  readOnly: Scalars['Boolean']['output'];
+  secretField: Scalars['String']['output'];
+  urlField: Scalars['String']['output'];
+  usernameField?: Maybe<Scalars['String']['output']>;
+};
+
+export enum ConnectionProxyAuthScheme {
+  Basic = 'BASIC',
+  Bearer = 'BEARER',
+  Header = 'HEADER'
+}
+
+export type ConnectionProxyInput = {
+  authScheme: ConnectionProxyAuthScheme;
+  headerName?: InputMaybe<Scalars['String']['input']>;
+  readOnly?: InputMaybe<Scalars['Boolean']['input']>;
+  secretField: Scalars['String']['input'];
+  urlField: Scalars['String']['input'];
+  usernameField?: InputMaybe<Scalars['String']['input']>;
+};
+
 /** Represents the types of connections. */
 export enum ConnectionType {
   Custom = 'CUSTOM',
@@ -927,6 +953,7 @@ export type CreateBucketFolderResult = {
 
 /** Represents the error types for creating a connection. */
 export enum CreateConnectionError {
+  InvalidProxy = 'INVALID_PROXY',
   InvalidSlug = 'INVALID_SLUG',
   PermissionDenied = 'PERMISSION_DENIED',
   WorkspaceNotFound = 'WORKSPACE_NOT_FOUND'
@@ -937,6 +964,7 @@ export type CreateConnectionInput = {
   description?: InputMaybe<Scalars['String']['input']>;
   fields?: InputMaybe<Array<ConnectionFieldInput>>;
   name: Scalars['String']['input'];
+  proxy?: InputMaybe<ConnectionProxyInput>;
   slug?: InputMaybe<Scalars['String']['input']>;
   type: ConnectionType;
   workspaceSlug: Scalars['String']['input'];
@@ -1390,6 +1418,7 @@ export type CustomConnection = Connection & {
   id: Scalars['String']['output'];
   name: Scalars['String']['output'];
   permissions: ConnectionPermissions;
+  proxy?: Maybe<ConnectionProxy>;
   slug: Scalars['String']['output'];
   type: ConnectionType;
   updatedAt?: Maybe<Scalars['DateTime']['output']>;
@@ -2734,6 +2763,26 @@ export type GenerateChallengeResult = {
   success: Scalars['Boolean']['output'];
 };
 
+export enum GenerateConnectionProxyTokenError {
+  ConnectionNotFound = 'CONNECTION_NOT_FOUND',
+  PermissionDenied = 'PERMISSION_DENIED',
+  ProxyNotEnabled = 'PROXY_NOT_ENABLED'
+}
+
+export type GenerateConnectionProxyTokenInput = {
+  connectionSlug: Scalars['String']['input'];
+  workspaceSlug: Scalars['String']['input'];
+};
+
+export type GenerateConnectionProxyTokenResult = {
+  __typename?: 'GenerateConnectionProxyTokenResult';
+  errors: Array<GenerateConnectionProxyTokenError>;
+  expiresAt?: Maybe<Scalars['DateTime']['output']>;
+  success: Scalars['Boolean']['output'];
+  token?: Maybe<Scalars['String']['output']>;
+  url?: Maybe<Scalars['String']['output']>;
+};
+
 /** Input for creating un upload link for the file */
 export type GenerateDatasetUploadUrlInput = {
   contentType: Scalars['String']['input'];
@@ -3384,6 +3433,7 @@ export type Mutation = {
   enableTwoFactor: EnableTwoFactorResult;
   /** Generates a challenge for two-factor authentication. */
   generateChallenge: GenerateChallengeResult;
+  generateConnectionProxyToken: GenerateConnectionProxyTokenResult;
   /** Create dataset version file upload url. */
   generateDatasetUploadUrl: GenerateDatasetUploadUrlResult;
   /** Generates a new password for a database. */
@@ -3816,6 +3866,11 @@ export type MutationEditWebappFileArgs = {
 
 export type MutationEnableTwoFactorArgs = {
   input?: InputMaybe<EnableTwoFactorInput>;
+};
+
+
+export type MutationGenerateConnectionProxyTokenArgs = {
+  input: GenerateConnectionProxyTokenInput;
 };
 
 
@@ -6424,6 +6479,7 @@ export type UpdateAccessmodZonalStatisticsResult = {
 
 /** Represents the error types for updating a connection. */
 export enum UpdateConnectionError {
+  InvalidProxy = 'INVALID_PROXY',
   InvalidSlug = 'INVALID_SLUG',
   NotFound = 'NOT_FOUND',
   PermissionDenied = 'PERMISSION_DENIED'
@@ -6435,6 +6491,7 @@ export type UpdateConnectionInput = {
   fields?: InputMaybe<Array<ConnectionFieldInput>>;
   id: Scalars['String']['input'];
   name?: InputMaybe<Scalars['String']['input']>;
+  proxy?: InputMaybe<ConnectionProxyInput>;
   slug?: InputMaybe<Scalars['String']['input']>;
 };
 
