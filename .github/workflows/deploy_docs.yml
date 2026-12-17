@@ -32,7 +32,8 @@ jobs:
           ref: ${{ steps.config.outputs.GIT_REFERENCE }}
           fetch-depth: 0
 
-      - name: Set up Python 3.9
+      - name: Set up Python
+        id: setup-python
         uses: actions/setup-python@v5
         with:
           python-version: 3.15
@@ -42,9 +43,8 @@ jobs:
         id: cache-venv
         with:
           path: ./venv/
-          key: ${{ runner.os }}-venv-${{ hashFiles('**/docs/requirements.txt') }}
-          restore-keys: |
-            ${{ runner.os }}-venv-
+          # A venv only works with the interpreter it was built with.
+          key: ${{ runner.os }}-venv-${{ steps.setup-python.outputs.python-version }}-${{ hashFiles('**/docs/requirements.txt') }}
 
       - run: python -V && python -m venv ./venv && . ./venv/bin/activate && pip install -U pip && pip install -r docs/requirements.txt
         if: steps.cache-venv.outputs.cache-hit != 'true'
