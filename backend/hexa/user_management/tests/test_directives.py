@@ -127,7 +127,12 @@ class OpenRootFieldsTest(TestCase):
         "Mutation.updatePipelineProgress",
         "Mutation.uploadPipelineRunProfile",
     }
-    WITHOUT_TWO_FACTOR = {"Mutation.generateChallenge", "Mutation.verifyTwoFactorLogin"}
+    WITHOUT_TWO_FACTOR = {
+        "Mutation.enableTwoFactor",
+        "Mutation.generateChallenge",
+        "Mutation.verifyDevice",
+        "Mutation.verifyTwoFactorLogin",
+    }
     PUBLIC_WEBAPP = {"Mutation.prepareObjectDownload"}
 
     def fields_where(self, predicate):

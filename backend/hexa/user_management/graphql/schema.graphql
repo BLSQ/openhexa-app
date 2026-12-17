@@ -551,7 +551,7 @@ extend type Mutation {
     """
     Verifies a device for two-factor authentication.
     """
-    verifyDevice(input: VerifyDeviceInput!): VerifyDeviceResult!
+    verifyDevice(input: VerifyDeviceInput!): VerifyDeviceResult! @loginRequired(withoutTwoFactor: true)
 
     """
     Completes two-factor authentication for a session opened through SSO.

@@ -63,7 +63,9 @@ def resolve_me_user(_, info):
 @me_object.field("hasTwoFactorEnabled")
 def resolve_me_has_two_factor_enabled(_, info):
     request = info.context["request"]
-    return has_configured_two_factor(request.user) or is_two_factor_pending(request)
+    # `me` is public, so a session waiting for its second factor has its user set aside.
+    user = getattr(request, "two_factor_pending_user", None) or request.user
+    return has_configured_two_factor(user)
 
 
 @me_object.field("twoFactorPending")
