@@ -20,7 +20,7 @@ from hexa.user_management.models import AiSettings
 _LOGGER = "hexa.assistant.ai_models"
 
 _HAIKU_ID = "anthropic:claude-haiku-4-5"
-_OPUS_ID = "anthropic:claude-opus-4-6"
+_OPUS_ID = "anthropic:claude-opus-5-5"
 _GEMINI_ID = "google-cloud:gemini-3-pro-preview"
 
 # Every logical model we ship, as (provider, logical model, model id).

@@ -72,7 +72,7 @@ class NamingAgentModelTest(SimpleTestCase):
         builder = FakeModelBuilder(_make_naming_model("Title"))
         self.assertEqual(builder.ai_settings.model, AiSettings.Model.OPUS)
         self.assertEqual(
-            NamingAgent(builder).built_model.api_name, "anthropic:claude-opus-4-6"
+            NamingAgent(builder).built_model.api_name, "anthropic:claude-opus-5-5"
         )
 
     @override_settings(
@@ -179,4 +179,4 @@ class NamingAgentRunTest(AgentTestCase):
             run_agent(agent, "Améliore ce tableau de bord")
         priced_models = [call.args[1] for call in calc_price.call_args_list]
         self.assertIn("anthropic:claude-haiku-4-5", priced_models)
-        self.assertIn("anthropic:claude-opus-4-6", priced_models)
+        self.assertIn("anthropic:claude-opus-5-5", priced_models)
