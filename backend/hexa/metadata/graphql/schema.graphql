@@ -75,9 +75,9 @@ extend type Query {
 
 extend type Mutation {
   "Set a custom metadata attribute to an object instance"
-  setMetadataAttribute(input: SetMetadataAttributeInput!): SetMetadataAttributeResult! @loginRequired
+  setMetadataAttribute(input: SetMetadataAttributeInput!): SetMetadataAttributeResult!
   "Delete an metadata attribute from an object instance"
-  deleteMetadataAttribute(input: DeleteMetadataAttributeInput!): DeleteMetadataAttributeResult! @loginRequired
+  deleteMetadataAttribute(input: DeleteMetadataAttributeInput!): DeleteMetadataAttributeResult!
 }
 
 

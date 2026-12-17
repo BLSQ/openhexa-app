@@ -1,8 +1,7 @@
-from ariadne import ObjectType, SchemaDirectiveVisitor
+from ariadne import ObjectType
 from django.db.models import Q
 from django.db.models.functions import Collate
 from django.http import HttpRequest
-from graphql import default_field_resolver
 
 from hexa.core.graphql import result_page
 from hexa.core.templatetags.colors import hash_color
@@ -21,39 +20,13 @@ from hexa.user_management.models import (
     User,
 )
 from hexa.utils.base64_image_encode_decode import encode_base64_image
-from hexa.webapps.models import PublicWebappUser
 from hexa.workspaces.models import (
     WorkspaceInvitation,
     WorkspaceInvitationStatus,
     WorkspaceMembership,
 )
 
-from ..errors import AuthenticationError
 from ..utils import has_configured_two_factor, is_two_factor_pending
-
-
-class LoginRequiredDirective(SchemaDirectiveVisitor):
-    def visit_field_definition(self, field, object_type):
-        withoutTwoFactor = self.args.get("withoutTwoFactor")
-        allowPublicWebapp = self.args.get("allowPublicWebapp")
-        original_resolver = field.resolve or default_field_resolver
-
-        def resolve(obj, info, **kwargs):
-            request = info.context["request"]
-            principal = request.user
-            if not principal.is_authenticated and not (
-                allowPublicWebapp and isinstance(principal, PublicWebappUser)
-            ):
-                raise AuthenticationError
-
-            if not withoutTwoFactor and is_two_factor_pending(request):
-                raise AuthenticationError
-
-            return original_resolver(obj, info, **kwargs)
-
-        field.resolve = resolve
-        return field
-
 
 me_permissions_object = ObjectType("MePermissions")
 
@@ -90,13 +63,15 @@ def resolve_me_user(_, info):
 @me_object.field("hasTwoFactorEnabled")
 def resolve_me_has_two_factor_enabled(_, info):
     request = info.context["request"]
-    return has_configured_two_factor(request.user)
+    # `me` is public, so a session waiting for its second factor has its user set aside.
+    user = getattr(request, "two_factor_pending_user", None) or request.user
+    return has_configured_two_factor(user)
 
 
 @me_object.field("twoFactorPending")
 def resolve_me_two_factor_pending(_, info):
     request = info.context["request"]
-    return request.user.is_authenticated and is_two_factor_pending(request)
+    return is_two_factor_pending(request)
 
 
 @me_object.field("features")

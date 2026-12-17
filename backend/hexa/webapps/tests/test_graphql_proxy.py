@@ -1899,6 +1899,27 @@ class PublicWebappGraphQLProxyTest(TestCase):
         self.assertIn("Query.me", message)
         self.assertNotIn("Enable scope", message)
 
+    def test_login_only_dataset_fields_are_refused(self):
+        for query, field in [
+            ("datasets { items { id } }", "Query.datasets"),
+            (
+                f'datasetVersion(id: "{self.DATASET.id}") {{ id }}',
+                "Query.datasetVersion",
+            ),
+            (f'datasetLink(id: "{self.DATASET.id}") {{ id }}', "Query.datasetLink"),
+            (
+                f'datasetLinkBySlug(workspaceSlug: "{self.WORKSPACE.slug}", '
+                'datasetSlug: "dataset") { id }',
+                "Query.datasetLinkBySlug",
+            ),
+        ]:
+            with self.subTest(field=field):
+                response = self._graphql_post(f"query {{ {query} }}")
+                self.assertEqual(response.status_code, 403)
+                self.assertIn(
+                    field, json.loads(response.content)["errors"][0]["message"]
+                )
+
     def test_users_are_not_exposed(self):
         response = self._graphql_post(
             f'query {{ dataset(id: "{self.DATASET.id}") {{ createdBy {{ email }} }} }}'

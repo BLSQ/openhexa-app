@@ -41,7 +41,9 @@ const renderPage = ({
   mockPageQuery.mockReturnValue({
     data: { publicSavedQuery, savedQueryBySlug },
   });
-  return render(<PublicSavedQueryPage querySlug="my-query" />);
+  return render(
+    <PublicSavedQueryPage querySlug="my-query" loggedIn={Boolean(user)} />,
+  );
 };
 
 describe("PublicSavedQueryPage", () => {

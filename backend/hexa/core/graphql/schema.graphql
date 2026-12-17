@@ -34,5 +34,5 @@ extend type Query {
     """
     Retrieves the configuration of the system.
     """
-    config: Config!
+    config: Config! @public
 }
