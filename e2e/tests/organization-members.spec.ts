@@ -1,4 +1,9 @@
-import { BASE_URL, credentials, organization } from "../config/environment";
+import {
+  BASE_URL,
+  credentials,
+  mailDomain,
+  organization,
+} from "../config/environment";
 import { expect, test } from "../fixtures/mailbox";
 import { uniqueName } from "../helpers/confirm";
 import { linkTo, mailboxAddress } from "../helpers/mailbox";
@@ -20,9 +25,10 @@ test.describe("Organization members", () => {
     cleanup,
   }) => {
     const members = new OrganizationMembersPage(page);
-    // A reserved domain: nothing is delivered, and nobody can accept it. The
-    // delivered, accepted variant lives in account-lifecycle.spec.ts.
-    const email = `${uniqueName("e2e-invite")}@example.com`;
+    // An address of the suite's mailbox domain, which environments limited to some
+    // email domains still accept. Its mail is never read, so no Mailgun key is
+    // needed. The delivered, accepted variant lives in account-lifecycle.spec.ts.
+    const email = `${uniqueName("e2e-invite")}@${mailDomain}`;
     cleanup.add(`invitation for ${email}`, () =>
       members.deleteInvitationIfPresent(email),
     );
