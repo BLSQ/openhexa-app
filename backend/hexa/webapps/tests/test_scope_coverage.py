@@ -142,6 +142,24 @@ class ScopeCoverageTest(SimpleTestCase):
         self.assertEqual(overlap, set())
 
 
+# Root fields granted to public web apps that still require login, so visitors are
+# refused by the guard. Any other login-only field must go in _REFUSED_TO_PUBLIC_WEBAPPS.
+LOGIN_ONLY_FOR_PUBLIC_WEBAPPS = {
+    # Until pipelines can be made public (docs: "cannot be made public yet").
+    "Query.pipelines",
+    "Query.pipeline",
+    "Query.pipelineByCode",
+    "Query.pipelineVersion",
+    "Query.pipelineRun",
+    "Query.pipelineParameterChoices",
+    "Mutation.runPipeline",
+    "Mutation.stopPipeline",
+    # Public web apps only read the `public/` folder, through prepareObjectDownload.
+    "Query.getFileByPath",
+    "Query.readFileContent",
+}
+
+
 class PublicWebappRootFieldsTest(SimpleTestCase):
     def test_public_webapps_are_only_allowed_root_fields_open_to_visitors(self):
         """A login-only root field must be refused at the proxy, by
@@ -156,4 +174,4 @@ class PublicWebappRootFieldsTest(SimpleTestCase):
             and not (access := get_root_field_access(field)).public
             and not access.allow_public_webapp
         }
-        self.assertEqual(set(), closed)
+        self.assertEqual(LOGIN_ONLY_FOR_PUBLIC_WEBAPPS, closed)
