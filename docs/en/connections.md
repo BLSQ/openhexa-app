@@ -85,7 +85,7 @@ await fetch(`${url}/items?page=1`, {
 ```
 
 !!! warning "Who can use it"
-    Only editors and admins can get a token, and it lets them send any request that the secret allows. The token works for that user and connection only, for 1 hour by default. It stops working earlier when the user loses access, when you change the fields or the proxy settings of the connection, when you turn the proxy off, or when you revoke it.
+    Only editors and admins can get a token, and it lets them send any request that the secret allows. The token works for that user and connection only, for 1 hour by default. It stops working earlier when the user loses access, when you change the fields or the proxy settings of the connection, when you turn the proxy off, or when you revoke it. Saving the same values again, for example from a script that syncs the connection, keeps them working.
 
 When the proxy answers `INVALID_TOKEN`, or before `expiresAt`, ask for a new token the same way.
 

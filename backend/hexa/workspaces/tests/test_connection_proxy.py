@@ -372,7 +372,9 @@ class RevokeConnectionProxyTokensTest(ConnectionProxyTestCase):
                 {"fields": [{**fields[0], "value": "https://b.example"}, *fields[1:]]},
                 False,
             ),
-            "proxy settings": ({"proxy": proxy}, False),
+            "same proxy settings": ({"proxy": proxy}, True),
+            "proxy settings": ({"proxy": {**proxy, "read_only": True}}, False),
+            "proxy turned off": ({"proxy": None}, False),
         }
         for name, (change, kept) in changes.items():
             with self.subTest(name):
@@ -643,6 +645,16 @@ class ConnectionProxyViewTest(ConnectionProxyTestCase):
         self.assertEqual(200, response.status_code)
         self.assertEqual(
             "http://localhost:3000", response["Access-Control-Allow-Origin"]
+        )
+
+    def test_headers_exposed_to_other_origins(self):
+        self.create_connection(self.API_URL)
+        response = self.call(headers={"Origin": "http://localhost:3000"})
+        self.read(response)
+        exposed = response["Access-Control-Expose-Headers"].split(",")
+        self.assertEqual(
+            {"content-disposition", "retry-after"},
+            {header.strip().lower() for header in exposed},
         )
 
 

@@ -752,8 +752,12 @@ class Connection(models.Model):
         self._validate_proxy(proxy)
         proxy.save()
 
-    def _field_values(self) -> dict[str, str]:
-        return {f.code: f.value for f in self.fields.all()}
+    def _proxy_target(self) -> tuple[dict[str, str], dict | None]:
+        """The field values and proxy settings, which decide where proxied requests go and with which secret."""
+        return (
+            {f.code: f.value for f in self.fields.all()},
+            ConnectionProxy.objects.filter(connection_id=self.id).values().first(),
+        )
 
     def _validate_proxy(self, proxy: "ConnectionProxy"):
         try:
@@ -772,15 +776,16 @@ class Connection(models.Model):
         for key in kwargs:
             setattr(self, key, kwargs[key])
 
-        values_before = self._field_values()
+        target_before = self._proxy_target()
         if fields is not None:
             self.set_fields(principal, fields)
         if has_proxy_settings:
             self.set_proxy(proxy_settings)
         elif fields is not None and hasattr(self, "proxy"):
             self._validate_proxy(self.proxy)
-        # Tokens were issued for where the requests went and with which secret
-        if has_proxy_settings or self._field_values() != values_before:
+        # Tokens are issued to reach one API with one secret, so they end when either
+        # changes. Saving the same values again, as sync scripts do on every run, keeps them.
+        if self._proxy_target() != target_before:
             ConnectionProxyToken.objects.filter(proxy_id=self.id).delete()
 
         self.full_clean()

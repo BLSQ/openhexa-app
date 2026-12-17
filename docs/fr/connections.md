@@ -85,7 +85,7 @@ await fetch(`${url}/items?page=1`, {
 ```
 
 !!! warning "Qui peut l'utiliser"
-    Seuls les éditeurs et les administrateurs peuvent obtenir un jeton, qui leur permet d'envoyer toute requête autorisée par le secret. Le jeton ne fonctionne que pour cet utilisateur et cette connexion, pendant 1 heure par défaut. Il cesse de fonctionner plus tôt si l'utilisateur perd son accès, si vous modifiez les champs ou les réglages du proxy de la connexion, si vous désactivez le proxy ou si vous le révoquez.
+    Seuls les éditeurs et les administrateurs peuvent obtenir un jeton, qui leur permet d'envoyer toute requête autorisée par le secret. Le jeton ne fonctionne que pour cet utilisateur et cette connexion, pendant 1 heure par défaut. Il cesse de fonctionner plus tôt si l'utilisateur perd son accès, si vous modifiez les champs ou les réglages du proxy de la connexion, si vous désactivez le proxy ou si vous le révoquez. Enregistrer à nouveau les mêmes valeurs, par exemple depuis un script qui synchronise la connexion, ne les arrête pas.
 
 Lorsque le proxy répond `INVALID_TOKEN`, ou avant `expiresAt`, demandez un nouveau jeton de la même façon.
 

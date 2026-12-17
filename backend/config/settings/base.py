@@ -268,6 +268,9 @@ CORS_ALLOW_HEADERS = list(default_headers) + [
     # Web app pages read filesystem download links in slices
     "range",
 ]
+# Browsers hide other headers from other origins, and apps calling an API through the
+# connection proxy need these to name downloads and to wait after a 429.
+CORS_EXPOSE_HEADERS = ["Content-Disposition", "Retry-After"]
 
 # CSRF
 if "CSRF_TRUSTED_ORIGINS" in os.environ:
