@@ -121,6 +121,7 @@ export type WorkspaceSavedQuerySlugByIdQuery = { __typename?: 'Query', savedQuer
 
 export type PublicSavedQueryPageQueryVariables = Types.Exact<{
   slug: Types.Scalars['String']['input'];
+  loggedIn: Types.Scalars['Boolean']['input'];
 }>;
 
 
@@ -821,13 +822,13 @@ export type WorkspaceSavedQuerySlugByIdLazyQueryHookResult = ReturnType<typeof u
 export type WorkspaceSavedQuerySlugByIdSuspenseQueryHookResult = ReturnType<typeof useWorkspaceSavedQuerySlugByIdSuspenseQuery>;
 export type WorkspaceSavedQuerySlugByIdQueryResult = Apollo.QueryResult<WorkspaceSavedQuerySlugByIdQuery, WorkspaceSavedQuerySlugByIdQueryVariables>;
 export const PublicSavedQueryPageDocument = gql`
-    query PublicSavedQueryPage($slug: String!) {
+    query PublicSavedQueryPage($slug: String!, $loggedIn: Boolean!) {
   publicSavedQuery(slug: $slug) {
     slug
     name
     description
   }
-  savedQueryBySlug(slug: $slug) {
+  savedQueryBySlug(slug: $slug) @include(if: $loggedIn) {
     id
     slug
     workspace {
@@ -850,6 +851,7 @@ export const PublicSavedQueryPageDocument = gql`
  * const { data, loading, error } = usePublicSavedQueryPageQuery({
  *   variables: {
  *      slug: // value for 'slug'
+ *      loggedIn: // value for 'loggedIn'
  *   },
  * });
  */

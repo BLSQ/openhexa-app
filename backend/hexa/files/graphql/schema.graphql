@@ -221,7 +221,7 @@ extend type Mutation {
   """
   Prepare to download an object from a workspace's bucket.
   """
-  prepareObjectDownload(input: PrepareObjectDownloadInput!): PrepareObjectDownloadResult!
+  prepareObjectDownload(input: PrepareObjectDownloadInput!): PrepareObjectDownloadResult! @loginRequired(allowPublicWebapp: true)
   
   """
   Prepare to upload an object to a workspace's bucket.
@@ -236,14 +236,14 @@ extend type Mutation {
   """
   Write text content to a file in a workspace's bucket. Use the overwrite flag to replace an existing file.
   """
-  writeFileContent(input: WriteFileContentInput!): WriteFileContentResult! @loginRequired
+  writeFileContent(input: WriteFileContentInput!): WriteFileContentResult!
 }
 
 extend type Query {
   """
   Get a file by its path within a workspace.
   """
-  getFileByPath(workspaceSlug: String!, path: String!): BucketObject @loginRequired
+  getFileByPath(workspaceSlug: String!, path: String!): BucketObject
 
   """
   Read the text content of a file from a workspace's bucket. startLine and endLine
@@ -252,14 +252,14 @@ extend type Query {
   limited to 1 MB files; a windowed read (a line range or lineNumbers) to 10 MB files,
   and without lineNumbers to a 1 MB window.
   """
-  readFileContent(workspaceSlug: String!, filePath: String!, startLine: Int, endLine: Int, lineNumbers: Boolean = false): ReadFileContentResult! @loginRequired
+  readFileContent(workspaceSlug: String!, filePath: String!, startLine: Int, endLine: Int, lineNumbers: Boolean = false): ReadFileContentResult!
 
   """
   Find files in a workspace's bucket by path pattern, e.g. `**/*.csv`: `*` stays within a
   directory and `**` spans any depth. prefix narrows the listing to one directory.
   Hidden files are skipped.
   """
-  globFiles(workspaceSlug: String!, pattern: String!, prefix: String): GlobFilesResult! @loginRequired
+  globFiles(workspaceSlug: String!, pattern: String!, prefix: String): GlobFilesResult!
 }
 
 extend type WorkspacePermissions {

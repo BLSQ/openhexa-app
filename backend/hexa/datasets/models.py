@@ -815,7 +815,7 @@ class DatasetLinkQuerySet(BaseQuerySet):
 
         permission_query = Q(workspace__id__in=workspace_ids) | Q(
             dataset__visibility__in=ORGANIZATION_WIDE_VISIBILITIES,
-            workspace__organization__workspaces__id__in=workspace_ids,
+            dataset__workspace__organization__workspaces__id__in=workspace_ids,
         )
 
         qs = self.filter(permission_query).exclude_ai_blocked(
@@ -851,7 +851,7 @@ class DatasetLinkQuerySet(BaseQuerySet):
                 Q(workspace__in=accessible_workspaces)
                 | Q(
                     dataset__visibility__in=ORGANIZATION_WIDE_VISIBILITIES,
-                    workspace__organization__in=accessible_organizations,
+                    dataset__workspace__organization__in=accessible_organizations,
                 )
             )
             .exclude_ai_blocked(user, "dataset__workspace")

@@ -111,11 +111,11 @@ extend type Query {
   """
   The MCP clients the current user has connected.
   """
-  mcpConnections: [MCPConnection!]! @loginRequired
+  mcpConnections: [MCPConnection!]!
   """
   The consent context for a pending authorization, by OAuth client id.
   """
-  mcpAuthorizationRequest(clientId: String!): MCPAuthorizationRequest @loginRequired
+  mcpAuthorizationRequest(clientId: String!): MCPAuthorizationRequest
   """
   Every tool the MCP server exposes, with the access each one needs. Lets the
   permission editor show which tools a resource family actually covers.
@@ -126,9 +126,9 @@ extend type Query {
 extend type Mutation {
   authorizeMCPConnection(
     input: AuthorizeMCPConnectionInput!
-  ): AuthorizeMCPConnectionResult! @loginRequired
+  ): AuthorizeMCPConnectionResult!
   updateMCPConnection(input: UpdateMCPConnectionInput!): UpdateMCPConnectionResult!
-    @loginRequired
+
   revokeMCPConnection(input: RevokeMCPConnectionInput!): RevokeMCPConnectionResult!
-    @loginRequired
+
 }

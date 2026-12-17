@@ -1,7 +1,6 @@
 import * as Types from '../../graphql/types';
 
 import { gql } from '@apollo/client';
-import { WorkspaceLayout_WorkspaceFragmentDoc } from '../../workspaces/layouts/WorkspaceLayout/WorkspaceLayout.generated';
 import { FilesEditor_FileFragmentDoc } from '../../workspaces/features/FilesEditor/FilesEditor.generated';
 import * as Apollo from '@apollo/client';
 const defaultOptions = {} as const;
@@ -20,7 +19,7 @@ export type WebappAccessQueryVariables = Types.Exact<{
 }>;
 
 
-export type WebappAccessQuery = { __typename?: 'Query', webapp?: { __typename?: 'Webapp', slug: string, url: string, serveUrl: string, pointsToOpenhexaWebapp: boolean, name: string, type: Types.WebappType, showPoweredBy: boolean, isPublic: boolean, workspace: { __typename?: 'Workspace', slug: string, webappsEnabled: boolean, name: string, organization: { __typename?: 'Organization', id: string, name: string, shortName?: string | null, logo?: string | null, permissions: { __typename?: 'OrganizationPermissions', manageMembers: boolean, createWorkspace: { __typename?: 'CreateWorkspacePermission', isAllowed: boolean } }, subscription?: { __typename?: 'Subscription', planCode: string, endDate: any, isExpired: boolean, isInGracePeriod: boolean, isExpiringSoon: boolean } | null }, permissions: { __typename?: 'WorkspacePermissions', manageMembers: boolean, update: boolean, launchNotebookServer: boolean }, shortcuts: Array<{ __typename?: 'ShortcutItem', id: string, name: string, url: string, order: number }>, countries: Array<{ __typename?: 'Country', flag: string, code: string }> } } | null };
+export type WebappAccessQuery = { __typename?: 'Query', webapp?: { __typename?: 'Webapp', slug: string, url: string, serveUrl: string, pointsToOpenhexaWebapp: boolean, name: string, type: Types.WebappType, showPoweredBy: boolean, isPublic: boolean } | null };
 
 export type WebappVersion_VersionFragment = { __typename?: 'WebappVersion', id: string, message: string, authorName: string, authorEmail: string, date: any };
 
@@ -119,13 +118,9 @@ export const WebappAccessDocument = gql`
     query WebappAccess($workspaceSlug: String!, $webappSlug: String!) {
   webapp(workspaceSlug: $workspaceSlug, slug: $webappSlug) {
     ...WebappPlay_webapp
-    workspace {
-      ...WorkspaceLayout_workspace
-    }
   }
 }
-    ${WebappPlay_WebappFragmentDoc}
-${WorkspaceLayout_WorkspaceFragmentDoc}`;
+    ${WebappPlay_WebappFragmentDoc}`;
 
 /**
  * __useWebappAccessQuery__

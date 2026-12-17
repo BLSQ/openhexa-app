@@ -5,6 +5,7 @@ from urllib.parse import urlencode
 
 from django.conf import settings
 from django.contrib.auth.hashers import identify_hasher
+from django.contrib.auth.models import AnonymousUser
 from django.core import signing
 from django.template.loader import render_to_string
 from django.urls import reverse
@@ -98,10 +99,46 @@ def is_two_factor_pending(request):
     if getattr(request, "bypass_two_factor", False):
         return False
     user = request.user
+    if not user.is_authenticated:
+        return getattr(request, "two_factor_pending_user", None) is not None
     if not has_configured_two_factor(user):
         return is_two_factor_required(user)
     is_verified = getattr(user, "is_verified", None)
     return is_verified is None or not is_verified()
+
+
+def set_aside_two_factor_pending_user(request):
+    """Make a session still waiting for its second factor anonymous for the rest of the request.
+
+    Fields open to anonymous callers give more to a logged-in user, and that user is not
+    yet proven to be who the session says. `is_two_factor_pending` stays true, and
+    `restore_two_factor_pending_user` brings the user back for the fields that complete
+    the login.
+    """
+    if request.user.is_authenticated and is_two_factor_pending(request):
+        request.two_factor_pending_user = request.user
+        request.user = AnonymousUser()
+
+
+def restore_two_factor_pending_user(request):
+    user = getattr(request, "two_factor_pending_user", None)
+    if user is not None:
+        request.two_factor_pending_user = None
+        if not request.user.is_authenticated:
+            request.user = user
+
+
+def is_two_factor_pending_for_request(request) -> bool:
+    """`is_two_factor_pending`, looked up once per request.
+
+    For checks that run on every field of a response: looking for the devices of the
+    user costs a query each time.
+    """
+    pending = getattr(request, "_two_factor_pending", None)
+    if pending is None:
+        pending = is_two_factor_pending(request)
+        request._two_factor_pending = pending
+    return pending
 
 
 def get_organization_invite_url(

@@ -1189,26 +1189,25 @@ class GitWebappQueryTest(GraphQLTestCase):
 
         self.assertEqual(first, second)
 
-    @patch("hexa.git.mixins.get_forgejo_client")
-    def test_preview_url_unauthenticated_returns_serve_url(self, mock_get_client):
-        mock_client = MagicMock()
-        mock_client.get_commits.return_value = []
-        mock_client.get_repository_files.return_value = []
-        mock_get_client.return_value = mock_client
-
+    def test_preview_url_is_not_given_to_anonymous_visitors(self):
         self.GIT_WEBAPP.is_public = True
         self.GIT_WEBAPP.save()
 
+        # A preview URL carries a session: only the workspace gets one.
         response = self.run_query(
-            WEBAPP_QUERY,
+            """
+            query ($workspaceSlug: String!, $slug: String!) {
+                webapp(workspaceSlug: $workspaceSlug, slug: $slug) { previewUrl }
+            }
+            """,
             {
                 "workspaceSlug": self.WS.slug,
                 "slug": "query-test-app",
             },
         )
 
-        webapp = response["data"]["webapp"]
-        self.assertEqual(webapp["previewUrl"], self.GIT_WEBAPP.serve_url)
+        self.assertIn("errors", response)
+        self.assertIsNone(response["data"]["webapp"])
 
         self.GIT_WEBAPP.is_public = False
         self.GIT_WEBAPP.save()

@@ -2,28 +2,28 @@ extend type Mutation {
   """
   Creates a new pipeline template version.
   """
-  createPipelineTemplateVersion(input: CreatePipelineTemplateVersionInput!): CreatePipelineTemplateVersionResult! @loginRequired
-  createPipelineFromTemplateVersion(input: CreatePipelineFromTemplateVersionInput!): CreatePipelineFromTemplateVersionResult! @loginRequired
+  createPipelineTemplateVersion(input: CreatePipelineTemplateVersionInput!): CreatePipelineTemplateVersionResult!
+  createPipelineFromTemplateVersion(input: CreatePipelineFromTemplateVersionInput!): CreatePipelineFromTemplateVersionResult!
 
   """
   Deletes a pipeline template.
   """
-  deletePipelineTemplate(input: DeletePipelineTemplateInput): DeletePipelineTemplateResult! @loginRequired
+  deletePipelineTemplate(input: DeletePipelineTemplateInput): DeletePipelineTemplateResult!
 
   """
   Updates an existing template.
   """
-  updatePipelineTemplate(input: UpdateTemplateInput!): UpdateTemplateResult! @loginRequired
+  updatePipelineTemplate(input: UpdateTemplateInput!): UpdateTemplateResult!
 
   """
   Deletes a template version.
   """
-  deleteTemplateVersion(input: DeleteTemplateVersionInput!): DeleteTemplateVersionResult! @loginRequired
+  deleteTemplateVersion(input: DeleteTemplateVersionInput!): DeleteTemplateVersionResult!
 
   """
   Updates a template version.
   """
-  updateTemplateVersion(input: UpdateTemplateVersionInput!): UpdateTemplateVersionResult! @loginRequired
+  updateTemplateVersion(input: UpdateTemplateVersionInput!): UpdateTemplateVersionResult!
 }
 
 """
@@ -42,17 +42,17 @@ extend type Query {
   """
   Retrieves a page of pipeline templates.
   """
-  pipelineTemplates(page: Int = 1, perPage: Int = 15, search: String, workspaceSlug: String, tags: [String!], functionalType: PipelineFunctionalType, isValidated: Boolean, orderBy: PipelineTemplateOrderBy): PipelineTemplatePage!  @loginRequired
+  pipelineTemplates(page: Int = 1, perPage: Int = 15, search: String, workspaceSlug: String, tags: [String!], functionalType: PipelineFunctionalType, isValidated: Boolean, orderBy: PipelineTemplateOrderBy): PipelineTemplatePage!
 
   """
   Retrieves a template by workspace slug and code.
   """
-  templateByCode(code: String!): PipelineTemplate @loginRequired
+  templateByCode(code: String!): PipelineTemplate
 
   """
   Retrieves a pipeline template version by ID.
   """
-  pipelineTemplateVersion(id: UUID!): PipelineTemplateVersion @loginRequired
+  pipelineTemplateVersion(id: UUID!): PipelineTemplateVersion
 }
 
 """
