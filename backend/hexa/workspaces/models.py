@@ -752,6 +752,9 @@ class Connection(models.Model):
         self._validate_proxy(proxy)
         proxy.save()
 
+    def _field_values(self) -> dict[str, str]:
+        return {f.code: f.value for f in self.fields.all()}
+
     def _validate_proxy(self, proxy: "ConnectionProxy"):
         try:
             # The connection is the primary key: an existing row is about to be replaced.
@@ -769,12 +772,16 @@ class Connection(models.Model):
         for key in kwargs:
             setattr(self, key, kwargs[key])
 
+        values_before = self._field_values()
         if fields is not None:
             self.set_fields(principal, fields)
         if has_proxy_settings:
             self.set_proxy(proxy_settings)
         elif fields is not None and hasattr(self, "proxy"):
             self._validate_proxy(self.proxy)
+        # Tokens were issued for where the requests went and with which secret
+        if has_proxy_settings or self._field_values() != values_before:
+            ConnectionProxyToken.objects.filter(proxy_id=self.id).delete()
 
         self.full_clean()
         return self.save()
@@ -907,6 +914,53 @@ class ConnectionProxy(models.Model):
             not self.header_name or self.header_name.lower() in self.FORBIDDEN_HEADERS
         ):
             raise ValidationError({"header_name": "This header cannot be used."})
+
+
+class ConnectionProxyToken(models.Model):
+    """A token to call the proxy of a connection as a user. Only its hash is stored.
+
+    Revoking a token deletes it, and so does turning the proxy off. Expired tokens are
+    deleted when new ones are issued.
+    """
+
+    class Meta:
+        indexes = [models.Index(fields=["expires_at"])]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    proxy = models.ForeignKey(
+        ConnectionProxy, on_delete=models.CASCADE, related_name="tokens"
+    )
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="+")
+    token_hash = models.CharField(max_length=64, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+
+    @staticmethod
+    def hash_token(raw_token: str) -> str:
+        return hashlib.sha256(raw_token.encode()).hexdigest()
+
+
+class ConnectionProxyUsage(models.Model):
+    """The calls a user made through the proxy of a connection in the current minute.
+
+    One row per user and connection, reset when a new minute starts, so the table does
+    not grow with the number of calls.
+    """
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["proxy", "user"], name="unique_connection_proxy_usage"
+            )
+        ]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    proxy = models.ForeignKey(
+        ConnectionProxy, on_delete=models.CASCADE, related_name="usages"
+    )
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="+")
+    window_start = models.DateTimeField()
+    count = models.PositiveIntegerField()
 
 
 DEFAULT_WORKSPACE_DESCRIPTION = """# {workspace_name}

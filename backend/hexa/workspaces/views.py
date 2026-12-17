@@ -18,6 +18,7 @@ from hexa.workspaces.authentication import WorkspaceToken
 from hexa.workspaces.connection_proxy import (
     PROXIED_METHODS,
     authenticate_proxy_token,
+    check_rate_limit,
     error_response,
     forward_request,
 )
@@ -172,7 +173,13 @@ def connection_proxy(
 
     user, proxy = access
     start = time.monotonic()
-    response = forward_request(request, proxy, path)
+    if retry_after := check_rate_limit(user, proxy):
+        response = error_response(
+            "RATE_LIMITED", "Too many requests, try again later.", 429
+        )
+        response["Retry-After"] = str(retry_after)
+    else:
+        response = forward_request(request, proxy, path)
     logger.info(
         "connection proxy %s %s",
         request.method,

@@ -1081,6 +1081,24 @@ enum GenerateConnectionProxyTokenError {
     PROXY_NOT_ENABLED
 }
 
+input RevokeConnectionProxyTokensInput {
+    workspaceSlug: String!
+    connectionSlug: String!
+    # Only revoke the tokens of this user. All tokens of the connection are revoked otherwise.
+    userId: UUID
+}
+
+type RevokeConnectionProxyTokensResult {
+    success: Boolean!
+    errors: [RevokeConnectionProxyTokensError!]!
+    revokedCount: Int
+}
+
+enum RevokeConnectionProxyTokensError {
+    CONNECTION_NOT_FOUND
+    PERMISSION_DENIED
+}
+
 extend type Mutation {
     # Creates a connection in a workspace.
     createConnection(input: CreateConnectionInput!): CreateConnectionResult!
@@ -1092,6 +1110,8 @@ extend type Mutation {
     testConnection(input: TestConnectionInput!): TestConnectionResult!
     # Gives access to the API of a connection without giving its secret.
     generateConnectionProxyToken(input: GenerateConnectionProxyTokenInput!): GenerateConnectionProxyTokenResult!
+    # Stops proxy tokens from working before they expire, for example after a leak.
+    revokeConnectionProxyTokens(input: RevokeConnectionProxyTokensInput!): RevokeConnectionProxyTokensResult!
 }
 
 extend type Organization {

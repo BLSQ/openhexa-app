@@ -919,8 +919,12 @@ WORKSPACE_IDENTITY_TOKEN_EXPIRE_SECONDS = int(
     os.environ.get("WORKSPACE_IDENTITY_TOKEN_EXPIRE_SECONDS", 24 * 60 * 60)
 )
 
+# Short, because the token sits in the browser: web apps get a new one when it expires.
 CONNECTION_PROXY_TOKEN_EXPIRE_SECONDS = int(
-    os.environ.get("CONNECTION_PROXY_TOKEN_EXPIRE_SECONDS", 8 * 60 * 60)
+    os.environ.get("CONNECTION_PROXY_TOKEN_EXPIRE_SECONDS", 60 * 60)
+)
+CONNECTION_PROXY_RATE_LIMIT_PER_MINUTE = int(
+    os.environ.get("CONNECTION_PROXY_RATE_LIMIT_PER_MINUTE", 600)
 )
 # Connection URLs are set by users: allowing private addresses and plain HTTP lets them
 # reach the internal services of the deployment. For local development, or deployments

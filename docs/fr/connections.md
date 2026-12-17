@@ -85,11 +85,24 @@ await fetch(`${url}/items?page=1`, {
 ```
 
 !!! warning "Qui peut l'utiliser"
-    Seuls les éditeurs et les administrateurs peuvent obtenir un jeton, qui leur permet d'envoyer toute requête autorisée par le secret. Le jeton ne fonctionne que pour cet utilisateur et cette connexion, pendant 8 heures par défaut, et cesse de fonctionner si l'utilisateur perd son accès ou si vous désactivez le proxy.
+    Seuls les éditeurs et les administrateurs peuvent obtenir un jeton, qui leur permet d'envoyer toute requête autorisée par le secret. Le jeton ne fonctionne que pour cet utilisateur et cette connexion, pendant 1 heure par défaut. Il cesse de fonctionner plus tôt si l'utilisateur perd son accès, si vous modifiez les champs ou les réglages du proxy de la connexion, si vous désactivez le proxy ou si vous le révoquez.
+
+Lorsque le proxy répond `INVALID_TOKEN`, ou avant `expiresAt`, demandez un nouveau jeton de la même façon.
+
+Pour révoquer les jetons d'une connexion, par exemple après une fuite, utilisez `revokeConnectionProxyTokens`. Ajoutez `userId` pour ne révoquer que ceux d'un utilisateur :
+
+```graphql
+mutation {
+  revokeConnectionProxyTokens(input: {
+    workspaceSlug: "mon-espace", connectionSlug: "mon-api"
+  }) { success errors revokedCount }
+}
+```
 
 Bon à savoir :
 
 - Cette fonction s'adresse aux applications web hébergées sur un domaine que votre instance OpenHEXA autorise à appeler son API. Les applications web hébergées par OpenHEXA ne peuvent pas encore l'utiliser.
 - L'URL doit commencer par `https://` et avoir une adresse publique. Les redirections ne sont pas suivies.
 - Les cookies et la plupart des en-têtes ne sont pas transmis, dans les deux sens.
-- Lorsque le proxy refuse lui-même une requête, il répond par un objet JSON avec un code `error`, comme `INVALID_TOKEN` ou `UNREACHABLE`. Les erreurs de l'API sont transmises telles quelles.
+- Chaque utilisateur peut envoyer jusqu'à 600 requêtes par minute à une connexion par défaut. Au-delà, le proxy répond `429` avec un en-tête `Retry-After` indiquant le nombre de secondes à attendre.
+- Lorsque le proxy refuse lui-même une requête, il répond par un objet JSON avec un code `error`, comme `INVALID_TOKEN`, `RATE_LIMITED` ou `UNREACHABLE`. Les erreurs de l'API sont transmises telles quelles.

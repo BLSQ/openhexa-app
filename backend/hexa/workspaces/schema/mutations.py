@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from uuid import UUID
 
 from ariadne import MutationType
 from django.conf import settings
@@ -27,6 +28,7 @@ from ..jwt_utils import (
 from ..models import (
     AlreadyExists,
     Connection,
+    ConnectionProxyToken,
     InvalidConnectionProxy,
     Workspace,
     WorkspaceInvitation,
@@ -546,6 +548,41 @@ def resolve_generate_connection_proxy_token(_, info, **kwargs):
         "token": token,
         "expires_at": expires_at,
     }
+
+
+@workspace_mutations.field("revokeConnectionProxyTokens")
+def resolve_revoke_connection_proxy_tokens(_, info, **kwargs):
+    request: HttpRequest = info.context["request"]
+    mutation_input = kwargs["input"]
+
+    connection = (
+        Connection.objects.filter_for_user(request.user)
+        .filter(
+            workspace__slug=mutation_input["workspace_slug"],
+            slug=mutation_input["connection_slug"],
+        )
+        .first()
+    )
+    if connection is None:
+        return {"success": False, "errors": ["CONNECTION_NOT_FOUND"]}
+    if not request.user.has_perm("workspaces.update_connection", connection):
+        return {"success": False, "errors": ["PERMISSION_DENIED"]}
+
+    tokens = ConnectionProxyToken.objects.filter(proxy_id=connection.id)
+    user_id = mutation_input.get("user_id")
+    if user_id:
+        user_id = UUID(user_id)
+        tokens = tokens.filter(user_id=user_id)
+    revoked_count, _ = tokens.delete()
+    record(
+        SecurityEventType.WORKSPACE_TOKEN_REVOKED,
+        workspace=connection.workspace,
+        target=connection,
+        token_type="connection_proxy",
+        user_id=str(user_id) if user_id else None,
+        revoked_count=revoked_count,
+    )
+    return {"success": True, "errors": [], "revoked_count": revoked_count}
 
 
 bindables = [

@@ -3479,6 +3479,7 @@ export type Mutation = {
   /** Sends a password reset email to the user. */
   resetPassword: ResetPasswordResult;
   resolveAssistantProposal: ResolveAssistantProposalResult;
+  revokeConnectionProxyTokens: RevokeConnectionProxyTokensResult;
   revokeMCPConnection: RevokeMcpConnectionResult;
   runDAG: RunDagResult;
   /** Runs a pipeline. */
@@ -4021,6 +4022,11 @@ export type MutationResetPasswordArgs = {
 
 export type MutationResolveAssistantProposalArgs = {
   toolInvocationId: Scalars['UUID']['input'];
+};
+
+
+export type MutationRevokeConnectionProxyTokensArgs = {
+  input: RevokeConnectionProxyTokensInput;
 };
 
 
@@ -5915,6 +5921,24 @@ export type ResourceCountsInput = {
   users: Scalars['Int']['input'];
   /** Number of workspaces. */
   workspaces: Scalars['Int']['input'];
+};
+
+export enum RevokeConnectionProxyTokensError {
+  ConnectionNotFound = 'CONNECTION_NOT_FOUND',
+  PermissionDenied = 'PERMISSION_DENIED'
+}
+
+export type RevokeConnectionProxyTokensInput = {
+  connectionSlug: Scalars['String']['input'];
+  userId?: InputMaybe<Scalars['UUID']['input']>;
+  workspaceSlug: Scalars['String']['input'];
+};
+
+export type RevokeConnectionProxyTokensResult = {
+  __typename?: 'RevokeConnectionProxyTokensResult';
+  errors: Array<RevokeConnectionProxyTokensError>;
+  revokedCount?: Maybe<Scalars['Int']['output']>;
+  success: Scalars['Boolean']['output'];
 };
 
 export enum RevokeMcpConnectionError {

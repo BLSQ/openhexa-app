@@ -3615,6 +3615,7 @@ type Mutation {
   """Sends a password reset email to the user."""
   resetPassword(input: ResetPasswordInput!): ResetPasswordResult!
   resolveAssistantProposal(toolInvocationId: UUID!): ResolveAssistantProposalResult!
+  revokeConnectionProxyTokens(input: RevokeConnectionProxyTokensInput!): RevokeConnectionProxyTokensResult!
   revokeMCPConnection(input: RevokeMCPConnectionInput!): RevokeMCPConnectionResult!
   runDAG(input: RunDAGInput!): RunDAGResult!
 
@@ -5017,6 +5018,23 @@ input ResourceCountsInput {
 
   """Number of workspaces."""
   workspaces: Int!
+}
+
+enum RevokeConnectionProxyTokensError {
+  CONNECTION_NOT_FOUND
+  PERMISSION_DENIED
+}
+
+input RevokeConnectionProxyTokensInput {
+  connectionSlug: String!
+  userId: UUID
+  workspaceSlug: String!
+}
+
+type RevokeConnectionProxyTokensResult {
+  errors: [RevokeConnectionProxyTokensError!]!
+  revokedCount: Int
+  success: Boolean!
 }
 
 enum RevokeMCPConnectionError {

@@ -85,11 +85,24 @@ await fetch(`${url}/items?page=1`, {
 ```
 
 !!! warning "Who can use it"
-    Only editors and admins can get a token, and it lets them send any request that the secret allows. The token works for that user and connection only, for 8 hours by default, and stops working when the user loses access or when you turn the proxy off.
+    Only editors and admins can get a token, and it lets them send any request that the secret allows. The token works for that user and connection only, for 1 hour by default. It stops working earlier when the user loses access, when you change the fields or the proxy settings of the connection, when you turn the proxy off, or when you revoke it.
+
+When the proxy answers `INVALID_TOKEN`, or before `expiresAt`, ask for a new token the same way.
+
+To revoke the tokens of a connection, for example after a leak, ask with `revokeConnectionProxyTokens`. Add `userId` to only revoke those of one user:
+
+```graphql
+mutation {
+  revokeConnectionProxyTokens(input: {
+    workspaceSlug: "my-workspace", connectionSlug: "my-api"
+  }) { success errors revokedCount }
+}
+```
 
 Good to know:
 
 - This is for web apps hosted on a domain that your OpenHEXA instance allows to call its API. Web apps hosted by OpenHEXA cannot use it yet.
 - The URL must start with `https://` and have a public address. Redirects are not followed.
 - Cookies and most headers are not passed on, in either direction.
-- When the proxy itself refuses a request, it answers with a JSON object with an `error` code, such as `INVALID_TOKEN` or `UNREACHABLE`. Errors of the API are passed on unchanged.
+- Each user can send up to 600 requests per minute to a connection by default. Beyond that, the proxy answers `429` with a `Retry-After` header giving the seconds to wait.
+- When the proxy itself refuses a request, it answers with a JSON object with an `error` code, such as `INVALID_TOKEN`, `RATE_LIMITED` or `UNREACHABLE`. Errors of the API are passed on unchanged.

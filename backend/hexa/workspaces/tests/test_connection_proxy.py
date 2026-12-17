@@ -1,13 +1,13 @@
 import json
 import threading
+from datetime import timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest.mock import patch
 from urllib.parse import urlsplit
 
 from asgiref.sync import async_to_sync
-from django.core import signing
-from django.core.signing import Signer
 from django.test import override_settings
+from django.utils import timezone
 
 from hexa.core.test import GraphQLTestCase
 from hexa.security_events.models import SecurityEvent
@@ -16,6 +16,8 @@ from hexa.workspaces.authentication import WorkspaceToken
 from hexa.workspaces.models import (
     Connection,
     ConnectionProxy,
+    ConnectionProxyToken,
+    ConnectionProxyUsage,
     ConnectionType,
     InvalidConnectionProxy,
     WorkspaceMembership,
@@ -282,6 +284,104 @@ class GenerateConnectionProxyTokenTest(ConnectionProxyTestCase):
             ["PROXY_NOT_ENABLED"], self.generate_token(self.EDITOR)["errors"]
         )
 
+    def test_only_the_hash_is_stored(self):
+        connection = self.create_connection()
+        result = self.generate_token(self.EDITOR)
+        token = ConnectionProxyToken.objects.get()
+        self.assertEqual(connection.id, token.proxy_id)
+        self.assertEqual(self.EDITOR, token.user)
+        self.assertEqual(
+            ConnectionProxyToken.hash_token(result["token"]), token.token_hash
+        )
+        self.assertNotIn(result["token"], token.token_hash)
+        self.assertAlmostEqual(
+            timezone.now() + timedelta(hours=1),
+            token.expires_at,
+            delta=timedelta(minutes=1),
+        )
+
+    def test_expired_tokens_are_deleted(self):
+        self.create_connection()
+        self.generate_token(self.EDITOR)
+        ConnectionProxyToken.objects.update(expires_at=timezone.now())
+        self.generate_token(self.EDITOR)
+        self.assertEqual(1, ConnectionProxyToken.objects.count())
+
+
+class RevokeConnectionProxyTokensTest(ConnectionProxyTestCase):
+    def revoke(self, user, **values):
+        self.client.force_login(user)
+        response = self.run_query(
+            """
+            mutation ($input: RevokeConnectionProxyTokensInput!) {
+                revokeConnectionProxyTokens(input: $input) {
+                    success errors revokedCount
+                }
+            }
+            """,
+            {
+                "input": {
+                    "workspaceSlug": self.WORKSPACE.slug,
+                    "connectionSlug": "strapi",
+                    **values,
+                }
+            },
+        )
+        self.client.logout()
+        return response["data"]["revokeConnectionProxyTokens"]
+
+    def test_revoke(self):
+        connection = self.create_connection()
+        self.generate_token(self.EDITOR)
+        self.generate_token(self.ADMIN)
+
+        result = self.revoke(self.ADMIN, userId=str(self.EDITOR.id))
+        self.assertEqual({"success": True, "errors": [], "revokedCount": 1}, result)
+        self.assertEqual(
+            [self.ADMIN.id],
+            list(ConnectionProxyToken.objects.values_list("user_id", flat=True)),
+        )
+        self.assertEqual(1, self.revoke(self.EDITOR)["revokedCount"])
+        self.assertFalse(ConnectionProxyToken.objects.exists())
+
+        event = SecurityEvent.objects.filter(
+            type="WORKSPACE_TOKEN_REVOKED", target_id=str(connection.id)
+        ).first()
+        self.assertEqual("connection_proxy", event.details["token_type"])
+        self.assertEqual(str(self.EDITOR.id), event.details["user_id"])
+
+    def test_refused(self):
+        self.create_connection()
+        self.generate_token(self.EDITOR)
+        self.assertEqual(["PERMISSION_DENIED"], self.revoke(self.VIEWER)["errors"])
+        self.assertEqual(["CONNECTION_NOT_FOUND"], self.revoke(self.OUTSIDER)["errors"])
+        self.assertEqual(1, ConnectionProxyToken.objects.count())
+
+    def test_changes_to_the_connection(self):
+        connection = self.create_connection()
+        fields = [
+            {"code": "URL", "value": "https://api.example", "secret": False},
+            {"code": "USER", "value": "jane", "secret": False},
+            {"code": "API_KEY", "value": SECRET, "secret": True},
+        ]
+        proxy = {"url_field": "URL", "secret_field": "API_KEY", "auth_scheme": "BEARER"}
+        changes = {
+            "name": ({"name": "New name", "fields": fields}, True),
+            "secret": ({"fields": fields[:2] + [{**fields[2], "value": "new"}]}, False),
+            "url": (
+                {"fields": [{**fields[0], "value": "https://b.example"}, *fields[1:]]},
+                False,
+            ),
+            "proxy settings": ({"proxy": proxy}, False),
+        }
+        for name, (change, kept) in changes.items():
+            with self.subTest(name):
+                self.generate_token(self.EDITOR)
+                connection.refresh_from_db()
+                connection.update_if_has_perm(self.EDITOR, **change)
+                self.assertEqual(kept, ConnectionProxyToken.objects.exists())
+                ConnectionProxyToken.objects.all().delete()
+
 
 @override_settings(CONNECTION_PROXY_ALLOW_PRIVATE_ADDRESSES=True)
 class ConnectionProxyViewTest(ConnectionProxyTestCase):
@@ -438,9 +538,15 @@ class ConnectionProxyViewTest(ConnectionProxyTestCase):
         self.assertEqual(200, self.client.get(path, headers=headers).status_code)
 
         with self.subTest("expired"):
-            with override_settings(CONNECTION_PROXY_TOKEN_EXPIRE_SECONDS=-1):
-                response = self.client.get(path, headers=headers)
-                self.assertEqual(401, response.status_code)
+            token_row = ConnectionProxyToken.objects.get()
+            ConnectionProxyToken.objects.update(expires_at=timezone.now())
+            self.assertEqual(401, self.client.get(path, headers=headers).status_code)
+            ConnectionProxyToken.objects.update(expires_at=token_row.expires_at)
+        with self.subTest("revoked"):
+            ConnectionProxyToken.objects.all().delete()
+            self.assertEqual(401, self.client.get(path, headers=headers).status_code)
+            token = self.generate_token(self.EDITOR)
+            headers = {"Authorization": f"Bearer {token['token']}"}
         with self.subTest("demoted"):
             self.MEMBERSHIP.role = WorkspaceMembershipRole.VIEWER
             self.MEMBERSHIP.save()
@@ -458,16 +564,16 @@ class ConnectionProxyViewTest(ConnectionProxyTestCase):
     def test_other_credentials_are_refused(self):
         connection = self.create_connection(self.API_URL)
         path = f"/workspaces/connections/{connection.id}/proxy/items"
-        payload = {
-            "user_id": str(self.EDITOR.id),
-            "connection_id": str(connection.id),
-        }
+        stored = ConnectionProxyToken.objects.filter(
+            token_hash=ConnectionProxyToken.hash_token(
+                self.generate_token(self.EDITOR)["token"]
+            )
+        ).get()
         tokens = {
             "workspace token": WorkspaceToken.issue(
                 user=self.EDITOR, workspace=self.WORKSPACE, membership=self.MEMBERSHIP
             ).sign(),
-            "other salt": signing.dumps(payload),
-            "default signer": Signer().sign_object(payload),
+            "stored hash": stored.token_hash,
             "garbage": "é",
         }
         # A session is not enough: it would expose the API to cross-site requests
@@ -491,6 +597,38 @@ class ConnectionProxyViewTest(ConnectionProxyTestCase):
         self.create_connection(self.API_URL)
         token = self.generate_token(self.EDITOR)["token"]
         self.assertIsNone(WorkspaceToken.authenticate(token))
+
+    @override_settings(CONNECTION_PROXY_RATE_LIMIT_PER_MINUTE=2)
+    def test_rate_limit(self):
+        self.create_connection(self.API_URL)
+        token = self.generate_token(self.EDITOR)
+        path = urlsplit(token["url"]).path + "/items"
+        headers = {"Authorization": f"Bearer {token['token']}"}
+        self.assertEqual(200, self.client.get(path, headers=headers).status_code)
+        self.assertEqual(200, self.client.get(path, headers=headers).status_code)
+
+        response = self.client.get(path, headers=headers)
+        self.assertEqual(429, response.status_code)
+        self.assertEqual("RATE_LIMITED", response.json()["error"])
+        self.assertIn(int(response["Retry-After"]), range(1, 61))
+
+        with self.subTest("other users have their own limit"):
+            admin_token = self.generate_token(self.ADMIN)["token"]
+            response = self.client.get(
+                path, headers={"Authorization": f"Bearer {admin_token}"}
+            )
+            self.assertEqual(200, response.status_code)
+        with self.subTest("next minute"):
+            ConnectionProxyUsage.objects.update(
+                window_start=timezone.now() - timedelta(minutes=1)
+            )
+            self.assertEqual(200, self.client.get(path, headers=headers).status_code)
+            self.assertEqual(
+                1, ConnectionProxyUsage.objects.get(user=self.EDITOR).count
+            )
+        with self.subTest("invalid tokens are not counted"):
+            self.client.get(path, headers={"Authorization": "Bearer nope"})
+            self.assertEqual(2, ConnectionProxyUsage.objects.count())
 
     def test_preflight(self):
         connection = self.create_connection(self.API_URL)

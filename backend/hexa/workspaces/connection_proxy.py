@@ -2,33 +2,39 @@
 
 `issue_proxy_token` gives a user a short-lived token for one connection. The caller sends
 it as a bearer token to `views.connection_proxy`, which checks it with
-`authenticate_proxy_token` and hands the request to `forward_request`. Only there is the
-secret read, and it only leaves in the request to the URL of the connection.
+`authenticate_proxy_token`, counts the call with `check_rate_limit` and hands the request
+to `forward_request`. Only there is the secret read, and it only leaves in the request to
+the URL of the connection.
 
 That URL is written by users, so requests go to public addresses only and redirects are
 not followed: both could otherwise reach internal services or move the secret elsewhere.
 """
 
 import base64
+import secrets
 import socket
 from collections.abc import AsyncIterator
 from datetime import datetime, timedelta, timezone
 from ipaddress import ip_address
 from urllib.parse import SplitResult, quote, urlsplit
+from uuid import uuid4
 
 import certifi
 import urllib3
 from asgiref.sync import sync_to_async
 from django.conf import settings
-from django.core import signing
+from django.db import connection as db_connection
 from django.http import HttpRequest, JsonResponse, StreamingHttpResponse
 from django.http.response import HttpResponseBase
 
 from hexa.user_management.models import User
 
-from .models import Connection, ConnectionProxy
-
-TOKEN_SALT = "hexa.workspaces.connection_proxy"
+from .models import (
+    Connection,
+    ConnectionProxy,
+    ConnectionProxyToken,
+    ConnectionProxyUsage,
+)
 
 PROXIED_METHODS = ("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE")
 READ_ONLY_METHODS = ("GET", "HEAD")
@@ -66,11 +72,18 @@ class InvalidDestination(Exception):
 
 def issue_proxy_token(user: User, connection: Connection) -> tuple[str, datetime]:
     """Return a token for `connection` acting as `user`, and when it expires."""
-    token = signing.dumps(
-        {"user_id": str(user.id), "connection_id": str(connection.id)}, salt=TOKEN_SALT
+    now = datetime.now(timezone.utc)
+    ConnectionProxyToken.objects.filter(expires_at__lte=now).delete()
+
+    raw_token = secrets.token_urlsafe(32)
+    expires_at = now + timedelta(seconds=settings.CONNECTION_PROXY_TOKEN_EXPIRE_SECONDS)
+    ConnectionProxyToken.objects.create(
+        proxy=connection.proxy,
+        user=user,
+        token_hash=ConnectionProxyToken.hash_token(raw_token),
+        expires_at=expires_at,
     )
-    lifetime = timedelta(seconds=settings.CONNECTION_PROXY_TOKEN_EXPIRE_SECONDS)
-    return token, datetime.now(timezone.utc) + lifetime
+    return raw_token, expires_at
 
 
 def authenticate_proxy_token(
@@ -78,23 +91,23 @@ def authenticate_proxy_token(
 ) -> tuple[User, ConnectionProxy] | None:
     """Resolve a token, or return `None` if it does not give access to the connection.
 
-    Access is checked again on each call, so that removing a member or turning the proxy
-    off does not have to wait for the tokens to expire.
+    Access is checked again on each call, so that removing a member does not have to wait
+    for the tokens to expire.
     """
-    try:
-        payload = signing.loads(
-            raw_token,
-            salt=TOKEN_SALT,
-            max_age=settings.CONNECTION_PROXY_TOKEN_EXPIRE_SECONDS,
+    token = (
+        ConnectionProxyToken.objects.select_related("user")
+        .filter(
+            token_hash=ConnectionProxyToken.hash_token(raw_token),
+            proxy_id=connection_id,
+            expires_at__gt=datetime.now(timezone.utc),
+            user__is_active=True,
         )
-    except signing.BadSignature:
-        return None
-    if payload["connection_id"] != str(connection_id):
+        .first()
+    )
+    if token is None:
         return None
 
-    user = User.objects.filter(id=payload["user_id"], is_active=True).first()
-    if user is None:
-        return None
+    user = token.user
     proxy = (
         ConnectionProxy.objects.select_related("connection__workspace__organization")
         .filter(
@@ -108,6 +121,36 @@ def authenticate_proxy_token(
     ):
         return None
     return user, proxy
+
+
+def check_rate_limit(user: User, proxy: ConnectionProxy) -> int | None:
+    """Count a call, and return in how many seconds to retry if it goes over the limit.
+
+    The limit is per user and connection, in calls per minute. Counted in the database so
+    that it holds across servers.
+    """
+    now = datetime.now(timezone.utc)
+    window_start = now.replace(second=0, microsecond=0)
+    table = ConnectionProxyUsage._meta.db_table
+    with db_connection.cursor() as cursor:
+        # A single statement, so that concurrent calls cannot both see the old count
+        cursor.execute(
+            f"""
+            INSERT INTO {table} (id, proxy_id, user_id, window_start, count)
+            VALUES (%s, %s, %s, %s, 1)
+            ON CONFLICT (proxy_id, user_id) DO UPDATE SET
+                count = CASE WHEN {table}.window_start = EXCLUDED.window_start
+                    THEN {table}.count + 1 ELSE 1 END,
+                window_start = EXCLUDED.window_start
+            RETURNING count
+            """,
+            [uuid4(), proxy.connection_id, user.id, window_start],
+        )
+        (count,) = cursor.fetchone()
+
+    if count <= settings.CONNECTION_PROXY_RATE_LIMIT_PER_MINUTE:
+        return None
+    return 60 - now.second
 
 
 def forward_request(
