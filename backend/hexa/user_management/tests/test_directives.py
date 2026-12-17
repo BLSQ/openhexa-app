@@ -2,12 +2,19 @@ from types import SimpleNamespace
 
 from ariadne import QueryType, make_executable_schema
 from django.contrib.auth.models import AnonymousUser
-from django.test import Client
+from django.core.signing import Signer
+from django.test import Client, override_settings
 from graphql import graphql_sync
 
 from config.schema import schema
 from hexa.core.test import GraphQLTestCase, TestCase
 from hexa.datasets.models import Dataset
+from hexa.pipelines.models import (
+    Pipeline,
+    PipelineRunState,
+    PipelineRunTrigger,
+    PipelineType,
+)
 from hexa.user_management.models import User
 from hexa.user_management.schema.directives import (
     LoginRequiredDirective,
@@ -16,6 +23,8 @@ from hexa.user_management.schema.directives import (
     guard_root_fields,
 )
 from hexa.webapps.models import PublicWebappUser, Webapp
+from hexa.workspaces.authentication import WorkspaceToken
+from hexa.workspaces.models import WorkspaceMembership
 from hexa.workspaces.tests.testutils import create_workspace
 
 DIRECTIVES = {"loginRequired": LoginRequiredDirective, "public": PublicDirective}
@@ -231,3 +240,76 @@ class TwoFactorPendingSessionTest(GraphQLTestCase):
             {"id": str(self.DATASET.id)},
         )
         self.assertEqual({"dataset": {"name": "Private dataset"}}, r["data"])
+
+
+class TokenCallerTest(GraphQLTestCase):
+    """The SDKs, notebooks and pipeline runs call closed fields with a token, never a session."""
+
+    CLOSED_QUERY = "query ($id: ID!) { datasetVersion(id: $id) { id } }"
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.USER = User.objects.create_user("jane@bluesquarehub.com", "password")
+        cls.SUPERUSER = User.objects.create_user(
+            "root@bluesquarehub.com", "password", is_superuser=True
+        )
+        cls.WORKSPACE = create_workspace(
+            cls.SUPERUSER, name="Workspace", description=""
+        )
+        cls.PIPELINE = Pipeline.objects.create(
+            workspace=cls.WORKSPACE,
+            name="Pipeline",
+            code="pipeline",
+            type=PipelineType.ZIPFILE,
+        )
+
+    def query_closed_field(self, token):
+        return self.run_query(
+            self.CLOSED_QUERY,
+            {"id": str(self.WORKSPACE.id)},
+            headers={"HTTP_AUTHORIZATION": f"Bearer {token}"},
+        )
+
+    def assert_accepted(self, r):
+        self.assertNotIn("errors", r)
+        self.assertEqual({"datasetVersion": None}, r["data"])
+
+    def pipeline_run_token(self, state):
+        run = self.PIPELINE.run(
+            user=self.USER,
+            pipeline_version=None,
+            trigger_mode=PipelineRunTrigger.MANUAL,
+            config={},
+        )
+        run.state = state
+        run.save()
+        return Signer().sign_object(run.access_token)
+
+    def workspace_token(self, user):
+        membership, _ = WorkspaceMembership.objects.get_or_create(
+            workspace=self.WORKSPACE, user=user
+        )
+        return WorkspaceToken.issue(
+            user=user, workspace=self.WORKSPACE, membership=membership
+        ).sign()
+
+    def test_running_pipeline_run_is_accepted(self):
+        self.assert_accepted(
+            self.query_closed_field(self.pipeline_run_token(PipelineRunState.RUNNING))
+        )
+
+    def test_finished_pipeline_run_is_refused(self):
+        r = self.query_closed_field(self.pipeline_run_token(PipelineRunState.SUCCESS))
+        self.assertEqual("UNAUTHENTICATED", r["errors"][0]["extensions"]["code"])
+
+    def test_workspace_token_of_a_user_with_two_factor_is_accepted(self):
+        self.USER.emaildevice_set.create(name="default", user=self.USER)
+        self.assert_accepted(self.query_closed_field(self.workspace_token(self.USER)))
+
+    @override_settings(SUPERUSER_TWO_FACTOR_REQUIRED=True)
+    def test_workspace_token_of_a_superuser_required_to_use_two_factor_is_accepted(
+        self,
+    ):
+        self.assert_accepted(
+            self.query_closed_field(self.workspace_token(self.SUPERUSER))
+        )
