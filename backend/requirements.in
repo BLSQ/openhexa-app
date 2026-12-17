@@ -8,12 +8,9 @@ django-cors-headers
 django-countries
 django-debug-toolbar
 django-ltree
-django-model-utils
 django-postgres-queue
 django-storages[google]
 django_otp
-fiona
-geopandas
 jinja2
 markdown
 pandas
@@ -53,11 +50,6 @@ pip-tools==7.7.0
 # development
 coverage[toml]
 docker==7.2.0
-
-# Data worker
-# (unpin or update with great caution, subtle issues can arise with new versions)
-rasterio
-rio-cogeo
 
 # need to pin requests to < 2.32 to avoid breaking docker-py
 requests==2.33.0
