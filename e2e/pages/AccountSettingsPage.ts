@@ -120,13 +120,13 @@ export class AccountSettingsPage {
       .getByRole("button", { name: "Disable" })
       .click();
     await expect(
-      this.disableTwoFactorDialog.getByPlaceholder("123456"),
+      this.disableTwoFactorDialog.getByRole("spinbutton"),
     ).toBeVisible();
   }
 
   /** Enters the emailed code; the page reloads with 2FA off. */
   async confirmDisableTwoFactorCode(code: string) {
-    await this.disableTwoFactorDialog.getByPlaceholder("123456").fill(code);
+    await this.disableTwoFactorDialog.getByRole("spinbutton").fill(code);
     await this.disableTwoFactorDialog
       .getByRole("button", { name: "Disable" })
       .click();
