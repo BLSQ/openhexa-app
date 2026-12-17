@@ -2,8 +2,9 @@ from ariadne import ObjectType
 from django.db.models import Q
 from django.db.models.functions import Collate
 from django.http import HttpRequest
+from graphql import GraphQLSchema
 
-from hexa.core.graphql import result_page
+from hexa.core.graphql import guard_type_fields, is_visible_to_request, result_page
 from hexa.core.templatetags.colors import hash_color
 from hexa.datasets.models import Dataset, DatasetLink
 from hexa.tags.models import Tag
@@ -21,12 +22,17 @@ from hexa.user_management.models import (
 )
 from hexa.utils.base64_image_encode_decode import encode_base64_image
 from hexa.workspaces.models import (
+    Workspace,
     WorkspaceInvitation,
     WorkspaceInvitationStatus,
     WorkspaceMembership,
 )
 
-from ..utils import has_configured_two_factor, is_two_factor_pending
+from ..utils import (
+    has_configured_two_factor,
+    is_two_factor_pending,
+    is_two_factor_pending_for_request,
+)
 
 me_permissions_object = ObjectType("MePermissions")
 
@@ -183,6 +189,41 @@ def resolve_last_login(obj: User, info, **kwargs):
 
 
 organization_object = ObjectType("Organization")
+
+# What anyone holding an Organization may read. Pipeline templates and shared datasets
+# name the organization they come from to users outside it.
+ORGANIZATION_OPEN_FIELDS = {"id", "name", "shortName", "logo"}
+
+
+def can_view_organization(request: HttpRequest, organization_id) -> bool:
+    """Whether the user of the request belongs to this organization or one of its workspaces.
+
+    A session still waiting for its second factor sees none.
+    """
+    if is_two_factor_pending_for_request(request):
+        return False
+    return is_visible_to_request(
+        request,
+        "_visible_organizations",
+        lambda: Organization.objects.filter_for_user(request.user),
+        organization_id,
+    )
+
+
+def guard_organization_type(schema: GraphQLSchema):
+    """Close the fields of Organization to callers outside the organization.
+
+    Its plan, usage and AI settings are not checked by their resolvers, while pipeline
+    templates hand out their organization to every user.
+    """
+    guard_type_fields(
+        schema,
+        "Organization",
+        open_fields=ORGANIZATION_OPEN_FIELDS,
+        can_view=lambda info, organization: can_view_organization(
+            info.context["request"], organization.pk
+        ),
+    )
 
 
 @organization_object.field("type")
@@ -578,11 +619,22 @@ def resolve_organization_membership_role(
 def resolve_organization_membership_workspace_memberships(
     membership: OrganizationMembership, info, **kwargs
 ):
-    """Return workspace memberships for this user within the organization"""
+    return _visible_workspace_memberships(
+        info, membership.user_id, membership.organization
+    )
+
+
+def _visible_workspace_memberships(info, user_id, organization: Organization):
+    """Memberships of a user in the workspaces of an organization that the caller sees.
+
+    A workspace admin reads the organization membership of their members, which must
+    not list the other workspaces those members belong to.
+    """
+    request: HttpRequest = info.context["request"]
     return WorkspaceMembership.objects.filter(
-        user=membership.user,
-        workspace__organization=membership.organization,
-        workspace__archived=False,
+        user_id=user_id,
+        workspace__organization=organization,
+        workspace__in=Workspace.objects.filter_for_user(request.user),
     ).select_related("workspace")
 
 
@@ -602,12 +654,9 @@ def resolve_external_collaborator_user(collaborator, info, **kwargs):
 
 @external_collaborator_object.field("workspaceMemberships")
 def resolve_external_collaborator_workspace_memberships(collaborator, info, **kwargs):
-    """Return workspace memberships for this user within the organization"""
-    return WorkspaceMembership.objects.filter(
-        user_id=collaborator.user_id,
-        workspace__organization=collaborator.organization,
-        workspace__archived=False,
-    ).select_related("workspace")
+    return _visible_workspace_memberships(
+        info, collaborator.user_id, collaborator.organization
+    )
 
 
 organization_invitation_object = ObjectType("OrganizationInvitation")

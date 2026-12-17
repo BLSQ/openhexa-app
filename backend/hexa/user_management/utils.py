@@ -128,6 +128,19 @@ def restore_two_factor_pending_user(request):
             request.user = user
 
 
+def is_two_factor_pending_for_request(request) -> bool:
+    """`is_two_factor_pending`, looked up once per request.
+
+    For checks that run on every field of a response: looking for the devices of the
+    user costs a query each time.
+    """
+    pending = getattr(request, "_two_factor_pending", None)
+    if pending is None:
+        pending = is_two_factor_pending(request)
+        request._two_factor_pending = pending
+    return pending
+
+
 def get_organization_invite_url(
     invitation: OrganizationInvitation, first_name: str = "", last_name: str = ""
 ) -> str:

@@ -14,6 +14,7 @@ from ..models import (
     DatasetVersion,
     DatasetVersionFile,
     FileUploadError,
+    check_principal_perm,
 )
 from .types import reaches_public_datasets
 
@@ -296,6 +297,14 @@ def resolve_create_version_file(_, info, **kwargs):
                 file = version.get_file_by_name(mutation_input["uri"])
                 if get_blob(file.uri) is not None:
                     return {"success": False, "errors": ["ALREADY_EXISTS"]}
+                # Resuming a pending upload hands out a signed upload URL, so it
+                # needs the same permission as creating the file.
+                check_principal_perm(
+                    request.user,
+                    version.dataset.workspace_id,
+                    "datasets.create_dataset_version_file",
+                    version,
+                )
             except DatasetVersionFile.DoesNotExist:
                 file = DatasetVersionFile.objects.create_if_has_perm(
                     principal=request.user,

@@ -53,7 +53,6 @@ const WEBAPP = {
   type: "IFRAME",
   pointsToOpenhexaWebapp: false,
   showPoweredBy: true,
-  workspace: { slug: "test-workspace" },
 };
 
 describe("WebappPlayPage getServerSideProps", () => {

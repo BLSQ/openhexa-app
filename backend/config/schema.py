@@ -43,15 +43,18 @@ from hexa.user_management.schema import (
     identity_type_defs,
 )
 from hexa.user_management.schema.directives import guard_root_fields
+from hexa.user_management.schema.types import guard_organization_type
 from hexa.webapps.schema import (
     webapps_bindables,
     webapps_type_defs,
 )
+from hexa.webapps.schema.types import guard_webapp_type
 from hexa.workspace_copier.schema import (
     workspace_copier_bindables,
     workspace_copier_type_defs,
 )
 from hexa.workspaces.schema import workspaces_bindables, workspaces_type_def
+from hexa.workspaces.schema.types import guard_workspace_type
 
 uuid_scalar = ScalarType("UUID")
 opaque_id_scalar = ScalarType("OpaqueID")
@@ -148,4 +151,7 @@ schema = make_executable_schema(
     convert_names_case=True,
     directives=identity_directives,
 )
+guard_workspace_type(schema)
+guard_webapp_type(schema)
+guard_organization_type(schema)
 guard_root_fields(schema)

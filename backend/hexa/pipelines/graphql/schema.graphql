@@ -907,12 +907,12 @@ extend type Mutation {
   """
   Uploads a pipeline.
   """
-  uploadPipeline(input: UploadPipelineInput!): UploadPipelineResult!
+  uploadPipeline(input: UploadPipelineInput!): UploadPipelineResult! @loginRequired
 
   """
   Updates a pipeline version.
   """
-  updatePipelineVersion(input: UpdatePipelineVersionInput!): UpdatePipelineVersionResult!
+  updatePipelineVersion(input: UpdatePipelineVersionInput!): UpdatePipelineVersionResult! @loginRequired
 
   # The five mutations below are called by a run with its token and check for it
   # themselves. They are open so that a run whose token is no longer accepted keeps
@@ -952,7 +952,7 @@ extend type Mutation {
   """
   Generates a webhook URL for a pipeline.
   """
-  generatePipelineWebhookUrl(input: GeneratePipelineWebhookUrlInput!): GeneratePipelineWebhookUrlResult!
+  generatePipelineWebhookUrl(input: GeneratePipelineWebhookUrlInput!): GeneratePipelineWebhookUrlResult! @loginRequired
 
   """
   Adds a recipient to a pipeline.
