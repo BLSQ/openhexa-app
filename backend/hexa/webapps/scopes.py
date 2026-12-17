@@ -145,9 +145,7 @@ SCOPE_GRANTS: dict[str, ScopeGrant] = {
                 "FeatureFlag": {"code", "config"},
                 "MePermissions": {
                     "adminPanel",
-                    "createAccessmodProject",
                     "createTeam",
-                    "manageAccessmodAccessRequests",
                     "superUser",
                 },
                 "Workspace": {
@@ -199,13 +197,6 @@ SCOPE_GRANTS: dict[str, ScopeGrant] = {
                 },
                 "Organization": {"id", "name", "shortName", "type", "url", "logo"},
             },
-        ),
-        # Read by the `me.permissions` flags; no AccessMod mutation is reachable.
-        permissions=frozenset(
-            {
-                "connector_accessmod.create_project",
-                "connector_accessmod.manage_access_requests",
-            }
         ),
     ),
     Scope.PIPELINES_READ: ScopeGrant(

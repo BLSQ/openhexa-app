@@ -189,7 +189,7 @@ class Cluster(Environment):
                 # Delete runs not in Airflow
                 run_ids = [x["dag_run_id"] for x in dag_runs_data]
                 DAGRun.objects.filter(dag=hexa_dag).exclude(run_id__in=run_ids)
-                # Do not delete them, AccessMod dag_run cannot be deleted
+                # Runs that no longer exist in Airflow are kept
                 # orphans.delete()
 
                 for run_info in dag_runs_data:
