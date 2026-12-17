@@ -37,6 +37,8 @@ jobs:
       E2E_OUTSIDER_EMAIL: ${{ secrets.E2E_OUTSIDER_EMAIL }}
       E2E_OUTSIDER_PASSWORD: ${{ secrets.E2E_OUTSIDER_PASSWORD }}
       E2E_MAILGUN_API_KEY: ${{ secrets.E2E_MAILGUN_API_KEY }}
+      # Demo and production both run with ALLOW_SELF_REGISTRATION=false.
+      E2E_SERVER_CONFIGURATION_SELF_REGISTRATION_ENABLED: false
     steps:
       - uses: actions/checkout@v5
       - name: Use Node.js v22

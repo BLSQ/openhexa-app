@@ -207,7 +207,7 @@ test.describe("Account lifecycle by email", () => {
   }) => {
     const login = new LoginPage(anonymousPage);
     const account = new AccountSettingsPage(anonymousPage);
-    const subject = "OpenHEXA Verification Token";
+    const subject = "Your OpenHEXA verification code";
     let lastChallenge = 0;
     const codeSentAfter = async (since: Date) => {
       lastChallenge = Date.now();
