@@ -18,6 +18,14 @@
 * block disposable emails in invitations ([#2368](https://github.com/BLSQ/openhexa-app/issues/2368)) ([28f523a](https://github.com/BLSQ/openhexa-app/commit/28f523aee09383a93478909c78fc112b297b7eef))
 * **ci:** rebuild the docs venv when Python changes ([#2369](https://github.com/BLSQ/openhexa-app/issues/2369)) ([1dc3694](https://github.com/BLSQ/openhexa-app/commit/1dc369423ae0292de7725f936a1cb30f38f5872b))
 * workspacetoken usage admin page (HEXA-1994) ([#2363](https://github.com/BLSQ/openhexa-app/issues/2363)) ([c27809c](https://github.com/BLSQ/openhexa-app/commit/c27809cf43a198602d1aad4934c5a2563f780a75))
+* **graphql:** check access on workspace, web app and organization fields ([6a8f4e2](https://github.com/BLSQ/openhexa-app/commit/6a8f4e2ceaeec2a139005321034ac30f414ee9dc))
+* **user_management:** list a member's workspaces only to those who can see them ([6a8f4e2](https://github.com/BLSQ/openhexa-app/commit/6a8f4e2ceaeec2a139005321034ac30f414ee9dc))
+* **webapps:** answer 404 on web app pages outside the user's workspaces ([6a8f4e2](https://github.com/BLSQ/openhexa-app/commit/6a8f4e2ceaeec2a139005321034ac30f414ee9dc))
+* **webapps:** keep preview URLs for the workspace of the web app ([6a8f4e2](https://github.com/BLSQ/openhexa-app/commit/6a8f4e2ceaeec2a139005321034ac30f414ee9dc))
+* dataset sharing bug ([6a8f4e2](https://github.com/BLSQ/openhexa-app/commit/6a8f4e2ceaeec2a139005321034ac30f414ee9dc))
+* require 2FA for pipeline updates ([6a8f4e2](https://github.com/BLSQ/openhexa-app/commit/6a8f4e2ceaeec2a139005321034ac30f414ee9dc))
+* require 2FA for saved queries ([6a8f4e2](https://github.com/BLSQ/openhexa-app/commit/6a8f4e2ceaeec2a139005321034ac30f414ee9dc))
+* resuming file uploads ([6a8f4e2](https://github.com/BLSQ/openhexa-app/commit/6a8f4e2ceaeec2a139005321034ac30f414ee9dc))
 
 ## [5.25.0](https://github.com/BLSQ/openhexa-app/compare/5.24.2...5.25.0) (2026-12-08)
 
