@@ -7,7 +7,9 @@ from graphql import (
 )
 
 from config.schema import schema
-from hexa.webapps.scopes import SCOPE_GRANTS, _merge
+from hexa.user_management.schema.directives import get_root_field_access
+from hexa.webapps.models import Webapp
+from hexa.webapps.scopes import SCOPE_GRANTS, WebappScopePolicy, _merge
 
 # Fields deliberately kept out of every scope, on types a web app can reach. This
 # list is never read at runtime (anything outside SCOPE_GRANTS is refused anyway):
@@ -138,3 +140,20 @@ class ScopeCoverageTest(SimpleTestCase):
             for field_name in fields & self.allowed.get(type_name, set())
         }
         self.assertEqual(overlap, set())
+
+
+class PublicWebappRootFieldsTest(SimpleTestCase):
+    def test_public_webapps_are_only_allowed_root_fields_open_to_visitors(self):
+        """A login-only root field must be refused at the proxy, by
+        `_REFUSED_TO_PUBLIC_WEBAPPS`: the guard's error would void the whole response.
+        """
+        policy = WebappScopePolicy(Webapp(is_public=True))
+        closed = {
+            f"{root.name}.{name}"
+            for root in (schema.query_type, schema.mutation_type)
+            for name, field in root.fields.items()
+            if policy.allows(root.name, name)
+            and not (access := get_root_field_access(field)).public
+            and not access.allow_public_webapp
+        }
+        self.assertEqual(set(), closed)
