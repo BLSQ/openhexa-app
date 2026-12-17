@@ -1,6 +1,8 @@
 """Who may call the fields of Query and Mutation.
 
-Every root field requires a logged-in user who has completed two-factor authentication.
+Every root field requires a logged-in user. A user who has set up two-factor
+authentication, or must (like superusers), must also have entered their code in this
+session.
 A field opens up in its schema definition, with `@public` or with an argument of
 `@loginRequired`. `guard_root_fields` enforces this once the schema is built, so a field
 added without a directive is closed rather than open.

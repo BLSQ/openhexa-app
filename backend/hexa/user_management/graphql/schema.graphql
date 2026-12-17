@@ -1502,8 +1502,9 @@ extend type Query {
 }
 
 """
-The fields of Query and Mutation require a logged-in user who has completed two-factor
-authentication, unless one of these directives says otherwise.
+The fields of Query and Mutation require a logged-in user, unless one of these directives
+says otherwise. A user who has set up two-factor authentication, or must (like superusers),
+must also have entered their code in this session.
 """
 directive @loginRequired(withoutTwoFactor: Boolean, allowPublicWebapp: Boolean) on FIELD_DEFINITION
 
