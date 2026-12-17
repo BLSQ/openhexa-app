@@ -9,8 +9,11 @@ from django.http import HttpRequest
 from hexa.analytics.api import track
 from hexa.countries.models import Country
 from hexa.databases.utils import TableNotFound, delete_table
+from hexa.security_events.api import record
+from hexa.security_events.models import SecurityEventType
 from hexa.tags.models import InvalidTag, Tag
 from hexa.user_management.models import Organization, User
+from hexa.user_management.utils import is_signup_blocked
 
 from ..authentication import WorkspaceToken
 from ..connection_utils import test_connection
@@ -198,6 +201,9 @@ def resolve_invite_workspace_member(_, info, **kwargs):
                     role=input["role"],
                 )
         else:
+            if is_signup_blocked(input["user_email"]):
+                return {"success": False, "errors": ["EMAIL_DOMAIN_NOT_ALLOWED"]}
+
             is_already_invited = WorkspaceInvitation.objects.filter(
                 workspace=workspace,
                 email=input["user_email"],
@@ -515,8 +521,14 @@ def resolve_generate_workspace_token(_, info, **kwargs):
     ).first()
     token = WorkspaceToken.issue(
         user=request.user, workspace=workspace, membership=membership
-    ).sign()
-    return {"success": True, "errors": [], "token": token}
+    )
+    record(
+        SecurityEventType.WORKSPACE_TOKEN_ISSUED,
+        workspace=workspace,
+        token_type=token.TYPE,
+        token_fingerprint=token.fingerprint,
+    )
+    return {"success": True, "errors": [], "token": token.sign()}
 
 
 @workspace_mutations.field("deleteWorkspaceInvitation")
@@ -634,6 +646,12 @@ def resolve_issue_workspace_token(_, info, **kwargs):
             workspace_id=str(membership.workspace.id),
             workspace_slug=membership.workspace.slug,
             role=membership.role,
+        )
+        record(
+            SecurityEventType.WORKSPACE_TOKEN_ISSUED,
+            workspace=membership.workspace,
+            token_type="jwt",
+            expires_at=jwt_data["expires_at"],
         )
 
         return {

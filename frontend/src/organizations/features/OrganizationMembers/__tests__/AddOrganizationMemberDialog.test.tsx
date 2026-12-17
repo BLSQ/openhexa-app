@@ -394,6 +394,47 @@ describe("AddOrganizationMemberDialog", () => {
     expect(mockOnClose).not.toHaveBeenCalled();
   });
 
+  it("tells the inviter when the email domain is not allowed", async () => {
+    const mockInviteMutation = jest.fn().mockResolvedValue({
+      data: {
+        inviteOrganizationMember: {
+          success: false,
+          errors: [InviteOrganizationMemberError.EmailDomainNotAllowed],
+        },
+      },
+    });
+
+    useInviteOrganizationMemberMutationMock.mockReturnValue([
+      mockInviteMutation,
+      {},
+    ]);
+    const user = userEvent.setup();
+
+    render(
+      <TestApp mocks={[]}>
+        <AddOrganizationMemberDialog
+          open={true}
+          onClose={mockOnClose}
+          organization={MOCK_ORGANIZATION}
+        />
+      </TestApp>,
+    );
+
+    const emailInput = screen.getByPlaceholderText("Enter email address");
+    await user.type(emailInput, MOCK_USER.email);
+
+    const submitButton = screen.getByRole("button", { name: "Invite Member" });
+    await user.click(submitButton);
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("This email domain is not allowed"),
+      ).toBeInTheDocument();
+    });
+
+    expect(mockOnClose).not.toHaveBeenCalled();
+  });
+
   it("closes dialog when cancel is clicked", async () => {
     useInviteOrganizationMemberMutationMock.mockReturnValue([jest.fn(), {}]);
     const user = userEvent.setup();

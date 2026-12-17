@@ -38,7 +38,7 @@ uvicorn
 dhis2.py
 
 # connector_s3
-boto3==1.44.15
+boto3==1.44.19
 moto[s3]
 
 # connector_airflow
@@ -80,7 +80,7 @@ regex
 openhexa-toolbox==2.11.4
 
 #sdk
-openhexa-sdk==2.23.2
+openhexa-sdk==2.23.3
 
 # email templating
 mjml-python
@@ -102,3 +102,6 @@ vcrpy
 # OAuth
 django-oauth-toolkit>=3.0.0
 django-allauth[socialaccount]
+
+# signup email domain rules
+disposable-email-domains

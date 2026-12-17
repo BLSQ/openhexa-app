@@ -58,7 +58,7 @@ describe("DisableTwoFactorDialog", () => {
         "Check your inbox and type the token you received to disable the two-factor authentication.",
       ),
     ).toBeInTheDocument();
-    const inputElement = await screen.getByPlaceholderText("123456");
+    const inputElement = await screen.getByPlaceholderText("••••••");
     await user.type(inputElement, "999999");
     await user.click(screen.getByText("Disable", { selector: "button" }));
 

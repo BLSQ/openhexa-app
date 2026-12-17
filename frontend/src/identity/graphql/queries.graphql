@@ -102,5 +102,6 @@ query SignupPage {
   }
   me {
     twoFactorPending
+    hasTwoFactorEnabled
   }
 }

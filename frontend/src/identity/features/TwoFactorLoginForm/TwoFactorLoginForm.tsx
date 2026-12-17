@@ -5,42 +5,81 @@ import { getSafeRedirectPath } from "core/helpers/redirect";
 import useForm from "core/hooks/useForm";
 import OtpCodeFields from "identity/features/OtpCodeFields";
 import {
+  useEnableTwoFactorMutation,
   useGenerateChallengeMutation,
+  useVerifyDeviceMutation,
   useVerifyTwoFactorLoginMutation,
 } from "identity/graphql/mutations.generated";
 import { logout } from "identity/helpers/auth";
 import { useTranslation } from "next-i18next";
 import { useRouter } from "next/router";
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "react-toastify";
 
 interface TwoFactorLoginFormValues {
   token: string;
 }
 
-const TwoFactorLoginForm = () => {
+type TwoFactorLoginFormProps = {
+  /** The user has no 2FA yet but must have it: the code they enter enables it. */
+  isSetup?: boolean;
+};
+
+const TwoFactorLoginForm = ({ isSetup = false }: TwoFactorLoginFormProps) => {
   const router = useRouter();
   const { t } = useTranslation();
   const [generateChallenge] = useGenerateChallengeMutation();
   const [verifyTwoFactorLogin] = useVerifyTwoFactorLoginMutation();
+  const [enableTwoFactor] = useEnableTwoFactorMutation();
+  const [verifyDevice] = useVerifyDeviceMutation();
   const client = useApolloClient();
   // Guards against React strict mode running the effect twice, which would
   // send two emails with different codes.
-  const codeSent = useRef(false);
+  const codeRequested = useRef(false);
+  const [sendFailed, setSendFailed] = useState(false);
+  const [codeRequestedAt, setCodeRequestedAt] = useState(() => Date.now());
+
+  const requestCode = useCallback(async () => {
+    setCodeRequestedAt(Date.now());
+    let success: boolean | undefined;
+    try {
+      if (isSetup) {
+        const { data } = await enableTwoFactor();
+        success = data?.enableTwoFactor.success;
+      } else {
+        const { data } = await generateChallenge();
+        success = data?.generateChallenge.success;
+      }
+    } catch {
+      success = false;
+    }
+    setSendFailed(!success);
+    // Again, as the delay runs from when the backend handled the request.
+    setCodeRequestedAt(Date.now());
+    return Boolean(success);
+  }, [isSetup, enableTwoFactor, generateChallenge]);
 
   useEffect(() => {
-    if (!codeSent.current) {
-      codeSent.current = true;
-      generateChallenge();
+    if (!codeRequested.current) {
+      codeRequested.current = true;
+      requestCode();
     }
-  }, [generateChallenge]);
+  }, [requestCode]);
+
+  const verifyToken = async (token: string) => {
+    const variables = { input: { token } };
+    if (isSetup) {
+      const { data } = await verifyDevice({ variables });
+      return data?.verifyDevice.success;
+    }
+    const { data } = await verifyTwoFactorLogin({ variables });
+    return data?.verifyTwoFactorLogin.success;
+  };
 
   const form = useForm<TwoFactorLoginFormValues>({
     onSubmit: async (values) => {
-      const { data } = await verifyTwoFactorLogin({
-        variables: { input: { token: values.token } },
-      });
-      if (data?.verifyTwoFactorLogin.success) {
+      setSendFailed(false);
+      if (await verifyToken(values.token)) {
         await router.push(getSafeRedirectPath(router.query.next));
         return;
       }
@@ -66,8 +105,9 @@ const TwoFactorLoginForm = () => {
 
   const sendNewCode = async () => {
     form.setFieldValue("token", "");
-    await generateChallenge();
-    toast.success(t("A new code has been sent to your mailbox."));
+    if (await requestCode()) {
+      toast.success(t("A new code has been sent to your mailbox."));
+    }
   };
 
   return (
@@ -76,10 +116,19 @@ const TwoFactorLoginForm = () => {
       data-testid="two-factor-login-form"
       onSubmit={form.handleSubmit}
     >
+      {isSetup && (
+        <p className="text-gray-600">
+          {t(
+            "Your account requires two-factor authentication, using codes sent to your email address.",
+          )}
+        </p>
+      )}
       <OtpCodeFields
         value={form.formData.token}
         onChange={form.handleInputChange}
         error={form.submitError}
+        sendFailed={sendFailed}
+        codeRequestedAt={codeRequestedAt}
         onSendNewCode={sendNewCode}
       />
       <div className="space-y-2">

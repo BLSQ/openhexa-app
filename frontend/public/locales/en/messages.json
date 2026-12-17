@@ -1004,6 +1004,7 @@
   "selected": "selected",
   "Self-registration is currently disabled.": "Self-registration is currently disabled.",
   "Send a new code": "Send a new code",
+  "Send a new code in {{seconds}}s": "Send a new code in {{seconds}}s",
   "Send notifications": "Send notifications",
   "Separate values with a new line": "Separate values with a new line",
   "Service Account Key": "Service Account Key",
@@ -1190,6 +1191,7 @@
   "This dataset has no versions yet.": "This dataset has no versions yet.",
   "This dataset is already shared with this workspace": "This dataset is already shared with this workspace",
   "This email address is already taken. Please login instead.": "This email address is already taken. Please login instead.",
+  "This email domain is not allowed": "This email domain is not allowed",
   "This feature may require a paying subscription to ChatGPT.": "This feature may require a paying subscription to ChatGPT.",
   "This field is required": "This field is required",
   "This field must contain only numbers": "This field must contain only numbers",
@@ -1333,6 +1335,7 @@
   "Waiting for the copy to start…": "Waiting for the copy to start…",
   "Warning: This will permanently delete": "Warning: This will permanently delete",
   "We cannot preview this file type.": "We cannot preview this file type.",
+  "We could not send you a code. Please try again.": "We could not send you a code. Please try again.",
   "We were not able to add this run to your favorites": "We were not able to add this run to your favorites",
   "We were not able to generate a download url for this file": "We were not able to generate a download url for this file",
   "We were not able to generate a sample for this file.": "We were not able to generate a sample for this file.",
@@ -1432,6 +1435,7 @@
   "Your {{plan}} plan for {{organization}} expired on {{date}}. New members, workspaces, pipeline runs and the AI assistant are paused until you renew.": "Your {{plan}} plan for {{organization}} expired on {{date}}. New members, workspaces, pipeline runs and the AI assistant are paused until you renew.",
   "Your {{plan}} plan for {{organization}} expired on {{date}}. Renew soon to avoid restrictions.": "Your {{plan}} plan for {{organization}} expired on {{date}}. Renew soon to avoid restrictions.",
   "Your account": "Your account",
+  "Your account requires two-factor authentication, using codes sent to your email address.": "Your account requires two-factor authentication, using codes sent to your email address.",
   "Your tokens for all workspaces are available in your <2>account settings</2>.": "Your tokens for all workspaces are available in your <2>account settings</2>.",
   "Your web app can query the OpenHEXA GraphQL API on behalf of the connected user. Requests are scoped to the permissions you enable below.": "Your web app can query the OpenHEXA GraphQL API on behalf of the connected user. Requests are scoped to the permissions you enable below."
 }

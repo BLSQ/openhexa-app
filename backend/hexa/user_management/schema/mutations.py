@@ -18,6 +18,8 @@ from django_otp.plugins.otp_email.models import EmailDevice
 
 from hexa.analytics.api import track
 from hexa.core.string import generate_short_name, remove_whitespace
+from hexa.security_events.api import record
+from hexa.security_events.models import SecurityEventType
 from hexa.user_management.models import (
     AiSettings,
     AlreadyExists,
@@ -60,6 +62,7 @@ from ..utils import (
     send_organization_add_user_email,
     send_organization_invite,
     send_signup_email,
+    send_two_factor_code,
 )
 
 identity_mutations = MutationType()
@@ -173,7 +176,7 @@ def resolve_login(_, info, **kwargs):
     if has_configured_two_factor(user_candidate):
         device = default_device(user_candidate)
         if not mutation_input.get("token"):
-            device.generate_challenge()
+            send_two_factor_code(device)
             return {"success": False, "errors": ["OTP_REQUIRED"]}
         if not device.verify_token(mutation_input["token"]):
             return {"success": False, "errors": ["INVALID_OTP"]}
@@ -243,8 +246,8 @@ def resolve_register(_, info, **kwargs):
     if not invitation:
         return {"success": False, "errors": ["INVALID_TOKEN"]}
 
-    # Signup requests made before their domain was blocked still hold a valid token.
-    if isinstance(invitation, SignupRequest) and is_signup_blocked(invitation.email):
+    # Invitations and signup requests made before their domain was blocked still hold a valid token.
+    if is_signup_blocked(invitation.email):
         return {"success": False, "errors": ["INVALID_TOKEN"]}
 
     if User.objects.filter(email=invitation.email).exists():
@@ -323,6 +326,7 @@ def resolve_set_password(_, info, input, **kwargs):
 
         user.set_password(password1)
         user.save()
+        record(SecurityEventType.PASSWORD_RESET, target=user, user=user.email)
         return {"success": True}
     else:
         return {"success": False, "error": "INVALID_TOKEN"}
@@ -443,6 +447,11 @@ def resolve_verify_token(_, info, **kwargs):
     elif user_device.verify_token(token):
         user_device.confirmed = True
         user_device.save()
+        record(
+            SecurityEventType.TWO_FACTOR_ENABLED,
+            target=request.user,
+            device=type(user_device).__name__,
+        )
         django_otp.login(request, user_device)
         return {"success": True, "errors": []}
 
@@ -458,7 +467,7 @@ def resolve_generate_challenge(_, info, **kwargs):
         return {"success": False, "errors": ["DEVICE_NOT_FOUND"]}
 
     try:
-        device.generate_challenge()
+        send_two_factor_code(device)
     except Exception:
         return {"success": False, "errors": ["CHALLENGE_ERROR"]}
 
@@ -480,6 +489,7 @@ def resolve_disable_two_factor(_, info, **kwargs):
 
     for device in devices:
         device.delete()
+    record(SecurityEventType.TWO_FACTOR_DISABLED, target=request.user)
 
     return {"success": True}
 
@@ -503,8 +513,7 @@ def resolve_enable_two_factor(_, info, **kwargs):
             name=DEVICE_DEFAULT_NAME,
             confirmed=False,  # Do not confirm the device yet as user has to verify it.
         )
-    device.generate_challenge()
-    device.save()
+    send_two_factor_code(device)
 
     return {"success": True, "verified": False, "errors": []}
 
@@ -802,6 +811,9 @@ def resolve_invite_organization_member(_, info, **kwargs):
                     workspace_invitations=input["workspace_invitations"],
                 )
         else:
+            if is_signup_blocked(input["user_email"]):
+                return {"success": False, "errors": ["EMAIL_DOMAIN_NOT_ALLOWED"]}
+
             is_already_invited = OrganizationInvitation.objects.filter(
                 organization=organization,
                 email=input["user_email"],
@@ -1057,6 +1069,15 @@ def resolve_create_organization(_, info, **kwargs):
             "errors": ["INVALID_SHORT_NAME"],
         }
 
+    user = User.objects.filter(email__iexact=owner_email).first()
+    if not user and is_signup_blocked(owner_email):
+        return {
+            "success": False,
+            "organization": None,
+            "user": None,
+            "errors": ["INVALID_EMAIL"],
+        }
+
     organization = Organization.objects.create(
         name=name,
         short_name=short_name_input or generate_short_name(name),
@@ -1080,7 +1101,6 @@ def resolve_create_organization(_, info, **kwargs):
         notebook_profile=limits.get("notebook_profile"),
     )
 
-    user = User.objects.filter(email__iexact=owner_email).first()
     invitation_url = login_url = None
     if user:
         _add_existing_owner(user, organization, principal, send_invitation_email)

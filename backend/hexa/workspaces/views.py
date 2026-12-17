@@ -9,6 +9,7 @@ from django.views.decorators.http import require_POST
 from hexa.databases.api import get_db_server_credentials
 from hexa.files import storage
 from hexa.pipelines.models import PipelineRun, PipelineRunState
+from hexa.security_events.decorators import audit_credentials
 from hexa.user_management.utils import is_two_factor_pending
 from hexa.workspaces.authentication import WorkspaceToken
 from hexa.workspaces.models import (
@@ -22,6 +23,10 @@ from hexa.workspaces.models import (
 
 @require_POST
 @csrf_exempt
+# Successful fetches by pipeline runs are routine and already traced by PipelineRun.
+@audit_credentials(
+    record_success=lambda request: not request.headers.get("Authorization")
+)
 def credentials(request: HttpRequest, workspace_slug: str = None) -> HttpResponse:
     """This API endpoint is called by the notebooks component to get credentials for Jupyterhub.
     In addition to basic user information, every connector plugin can provide its own set of credentials (environment

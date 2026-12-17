@@ -74,17 +74,17 @@ class OpenHexaSocialAccountAdapter(DefaultSocialAccountAdapter):
     def _signup_allowed(provider_id: str, email: str) -> bool:
         """Whether a first SSO login may create an account.
 
-        Invited users can always sign up, so invitations work on providers with
-        signup turned off and for addresses on a blocked email domain.
+        Invited users can sign up even on providers with signup turned off, but
+        not with an address on a blocked email domain.
         """
+        if is_signup_blocked(email):
+            return False
         if has_pending_invitation(email):
             return True
         provider_config = next(
             (p for p in settings.OIDC_PROVIDERS if p["id"] == provider_id), {}
         )
-        return provider_config.get("allow_signup", True) and not is_signup_blocked(
-            email
-        )
+        return provider_config.get("allow_signup", True)
 
     def is_auto_signup_allowed(
         self, request: HttpRequest, sociallogin: SocialLogin

@@ -15,6 +15,9 @@ DEBUG = False
 # hash), which adds up since many tests create users in setUp/setUpTestData.
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 
+# An allowlist set in a developer's environment would otherwise refuse most test emails.
+SIGNUP_ALLOWED_EMAIL_DOMAINS = set()
+
 ALLOWED_HOSTS = ["*"]
 CORS_ALLOWED_ORIGINS = ["http://localhost:3000"]
 CORS_ALLOW_CREDENTIALS = True
@@ -49,3 +52,7 @@ AZURITE_TEST_SERVER = os.getenv(
 # Django's test client logs in without a request, which django-axes refuses. Tests of
 # the login lockout turn it back on.
 AXES_ENABLED = False
+
+# Many tests log in as a superuser without a 2FA device. Tests of the enforcement turn
+# it back on.
+SUPERUSER_TWO_FACTOR_REQUIRED = False

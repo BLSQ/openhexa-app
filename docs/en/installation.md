@@ -79,6 +79,8 @@ npm run dev
 The web app is then served locally on the port `3000`. You can browse and login at `http://localhost:3000`. The default credentials are
 `root@openhexa.org`/`root`.
 
+Superusers, including this default one, must set up two-factor authentication when they first log in. The code is sent by email: locally, read it in MailHog at `http://localhost:8025`. If your instance cannot send emails, set `SUPERUSER_TWO_FACTOR_REQUIRED=false` in the backend environment.
+
 ## Deploying OpenHEXA
 
 [Kubernetes](https://kubernetes.io/) is the recommended way to deploy OpenHEXA.
@@ -101,7 +103,7 @@ The [openhexa-app](https://github.com/BLSQ/openhexa-app) component is a rather s
 
 1. Creating a Kubernetes `Deployment`, a `Service` and exposing it with an `Ingress`
 1. Creating a `Deployment` resources for the `datasources_worker` command
-1. Creating `CronJob` in Kubernetes for the `environment_sync` and `datasource_sync` commands
+1. Creating `CronJob` in Kubernetes for the `environment_sync` and `datasource_sync` commands, and a daily one for `prune_security_events`, which deletes security events older than 180 days (`--older-than-days` changes the retention)
 1. Creating a `Secret` and a `ConfigMap` for the values required by the app component (see `settings.py` for the parameter reference)
 
 To configure external OIDC login (e.g. Microsoft Entra ID / WHO CIAM), see **[Single Sign-On (SSO)](sso.md)**.

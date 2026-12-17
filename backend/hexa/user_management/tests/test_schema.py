@@ -10,6 +10,7 @@ from django_otp.models import Device
 
 from hexa.core.test import GraphQLTestCase
 from hexa.core.test.utils import graphql_datetime_format
+from hexa.security_events.models import SecurityEvent, SecurityEventType
 from hexa.user_management.models import (
     AiSettings,
     Feature,
@@ -688,6 +689,11 @@ class SchemaTest(GraphQLTestCase):
         )
         self.USER_JIM.refresh_from_db()
         self.assertNotEqual(existing_pwd, self.USER_JIM.password)
+        event = SecurityEvent.objects.get(type=SecurityEventType.PASSWORD_RESET)
+        self.assertEqual(
+            (event.target_id, event.details["user"]),
+            (str(self.USER_JIM.id), self.USER_JIM.email),
+        )
 
     def test_set_password_invalid_token(self):
         uidb64, token = self._test_reset_start()
@@ -716,6 +722,9 @@ class SchemaTest(GraphQLTestCase):
         self.assertEqual(
             {"success": False, "error": "INVALID_TOKEN"},
             r["data"]["setPassword"],
+        )
+        self.assertFalse(
+            SecurityEvent.objects.filter(type=SecurityEventType.PASSWORD_RESET).exists()
         )
 
     def test_set_password_invalid_password(self):
@@ -1382,6 +1391,11 @@ class TwoFactorTest(GraphQLTestCase):
         )
 
         self.assertEqual({"success": True, "errors": []}, r["data"]["verifyDevice"])
+        event = SecurityEvent.objects.get(type=SecurityEventType.TWO_FACTOR_ENABLED)
+        self.assertEqual(
+            (event.actor_id, event.target_id),
+            (self.USER_WITHOUT_DEVICE.id, str(self.USER_WITHOUT_DEVICE.id)),
+        )
 
     def test_verify_existing_device_bad_token(self):
         self.client.force_login(self.USER_WITH_DEVICE)
@@ -1465,6 +1479,8 @@ class TwoFactorTest(GraphQLTestCase):
         self.assertEqual(
             r["data"]["disableTwoFactor"], {"success": True, "errors": None}
         )
+        event = SecurityEvent.objects.get(type=SecurityEventType.TWO_FACTOR_DISABLED)
+        self.assertEqual(event.actor_id, self.USER_WITH_DEVICE.id)
 
     def test_update_user(self):
         self.client.force_login(self.USER_REGULAR)
@@ -1731,6 +1747,64 @@ class RegisterTest(GraphQLTestCase):
         self.assertEqual(
             self.ORG_INVITATION.status, OrganizationInvitationStatus.ACCEPTED
         )
+
+    @override_settings(SIGNUP_ALLOWED_EMAIL_DOMAINS={"bluesquarehub.com"})
+    def test_register_workspace_invitation_outside_allowlist(self):
+        """An invitation that predates the allowlist can no longer be used."""
+        r = self.run_query(
+            """
+            mutation register($input: RegisterInput!) {
+                register(input: $input) {
+                    success
+                    errors
+                }
+            }
+            """,
+            {
+                "input": {
+                    "password1": "Pa$$Word1",
+                    "password2": "Pa$$Word1",
+                    "firstName": "John",
+                    "lastName": "Doe",
+                    "invitationToken": self.WORKSPACE_INVITATION.generate_token(),
+                }
+            },
+        )
+
+        self.assertEqual(
+            r["data"]["register"], {"success": False, "errors": ["INVALID_TOKEN"]}
+        )
+        self.assertFalse(
+            User.objects.filter(email=self.WORKSPACE_INVITATION.email).exists()
+        )
+
+    @override_settings(SIGNUP_ALLOWED_EMAIL_DOMAINS={"bluesquarehub.com"})
+    def test_register_organization_invitation_outside_allowlist(self):
+        """An invitation that predates the allowlist can no longer be used."""
+        r = self.run_query(
+            """
+            mutation register($input: RegisterInput!) {
+                register(input: $input) {
+                    success
+                    errors
+                }
+            }
+            """,
+            {
+                "input": {
+                    "password1": "Pa$$Word1",
+                    "password2": "Pa$$Word1",
+                    "firstName": "Org",
+                    "lastName": "Invitee",
+                    "invitationToken": self.ORG_INVITATION.generate_token(),
+                }
+            },
+        )
+
+        self.assertEqual(
+            r["data"]["register"], {"success": False, "errors": ["INVALID_TOKEN"]}
+        )
+        self.assertFalse(User.objects.filter(email=self.ORG_INVITATION.email).exists())
 
     def test_register_accepts_all_pending_invitations(self):
         """Registering with one invitation token also accepts the other pending
@@ -2060,6 +2134,83 @@ class SignupTest(GraphQLTestCase):
         self.assertEqual(r["data"]["signup"], {"success": True, "errors": []})
         self.assertFalse(SignupRequest.objects.exists())
         mock_send_email.assert_not_called()
+
+    @override_settings(
+        ALLOW_SELF_REGISTRATION=True,
+        SIGNUP_ALLOWED_EMAIL_DOMAINS={"bluesquarehub.com"},
+    )
+    @patch("hexa.user_management.schema.mutations.send_signup_email")
+    def test_signup_domain_not_allowed(self, mock_send_email):
+        """A domain outside the allowlist gets the usual answer, but no request and no email."""
+        r = self.run_query(
+            """
+            mutation signup($input: SignupInput!) {
+                signup(input: $input) {
+                    success
+                    errors
+                }
+            }
+            """,
+            {"input": {"email": "someone@gmail.com"}},
+        )
+
+        self.assertEqual(r["data"]["signup"], {"success": True, "errors": []})
+        self.assertFalse(SignupRequest.objects.exists())
+        mock_send_email.assert_not_called()
+
+    @override_settings(
+        ALLOW_SELF_REGISTRATION=True,
+        SIGNUP_ALLOWED_EMAIL_DOMAINS={"bluesquarehub.com"},
+    )
+    @patch("hexa.user_management.schema.mutations.send_signup_email")
+    def test_signup_allowed_domain(self, mock_send_email):
+        r = self.run_query(
+            """
+            mutation signup($input: SignupInput!) {
+                signup(input: $input) {
+                    success
+                    errors
+                }
+            }
+            """,
+            {"input": {"email": "someone@bluesquarehub.com"}},
+        )
+
+        self.assertEqual(r["data"]["signup"], {"success": True, "errors": []})
+        self.assertTrue(
+            SignupRequest.objects.filter(email="someone@bluesquarehub.com").exists()
+        )
+        mock_send_email.assert_called_once()
+
+    @override_settings(SIGNUP_ALLOWED_EMAIL_DOMAINS={"bluesquarehub.com"})
+    def test_register_signup_request_domain_not_allowed(self):
+        """A signup request that predates the allowlist can no longer be completed."""
+        signup_request = SignupRequest.objects.create(email="someone@gmail.com")
+
+        r = self.run_query(
+            """
+            mutation register($input: RegisterInput!) {
+                register(input: $input) {
+                    success
+                    errors
+                }
+            }
+            """,
+            {
+                "input": {
+                    "invitationToken": signup_request.generate_token(),
+                    "password1": "Sup3rS3cr3t-pass!",
+                    "password2": "Sup3rS3cr3t-pass!",
+                    "firstName": "Some",
+                    "lastName": "One",
+                }
+            },
+        )
+
+        self.assertEqual(
+            r["data"]["register"], {"success": False, "errors": ["INVALID_TOKEN"]}
+        )
+        self.assertFalse(User.objects.filter(email="someone@gmail.com").exists())
 
     @override_settings(SIGNUP_BLOCKED_EMAIL_DOMAINS={"blocked.com"})
     def test_register_blocked_domain_signup_request(self):

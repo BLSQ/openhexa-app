@@ -7,13 +7,15 @@ from django.conf import settings
 from django.contrib.auth.hashers import identify_hasher
 from django.contrib.auth.models import AnonymousUser
 from django.core import signing
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils.crypto import constant_time_compare, salted_hmac
 from django.utils.translation import gettext, gettext_lazy, override
 from django_otp import devices_for_user, user_has_device
+from mjml import mjml2html
 
 from hexa.analytics.api import track
-from hexa.core.utils import get_email_attachments, send_mail
+from hexa.core.utils import build_email, get_email_attachments, send_mail
 from hexa.user_management.models import (
     Organization,
     OrganizationInvitation,
@@ -43,18 +45,64 @@ def default_device(user, confirmed=True):
             return device
 
 
+def send_two_factor_code(device):
+    """Replaces EmailDevice.generate_challenge(), whose email can't embed our logo.
+
+    Like the original, it sends nothing if the previous code was requested less than
+    OTP_EMAIL_COOLDOWN_DURATION ago. It doesn't use send_mail, which would store the code
+    in a FailedEmail when the email can't be sent.
+    """
+    allowed, _ = device.generate_is_allowed()
+    if not allowed:
+        return
+
+    device.cooldown_set(commit=False)
+    device.generate_token(valid_secs=settings.OTP_EMAIL_TOKEN_VALIDITY)
+
+    variables = {
+        "token": device.token,
+        "validity_minutes": settings.OTP_EMAIL_TOKEN_VALIDITY // 60,
+    }
+    with override(device.user.language):
+        build_email(
+            title=str(settings.OTP_EMAIL_SUBJECT),
+            recipient_list=[device.email or device.user.email],
+            text_message=render_to_string(
+                settings.OTP_EMAIL_BODY_TEMPLATE_PATH, variables
+            ),
+            html_message=mjml2html(
+                render_to_string(
+                    "user_management/mails/two_factor_code.mjml", variables
+                )
+            ),
+            attachments=get_email_attachments(),
+            from_email=settings.OTP_EMAIL_SENDER,
+        ).send()
+
+
 def has_configured_two_factor(user):
     return user.is_authenticated and user_has_device(user)
 
 
+def is_two_factor_required(user):
+    """Service accounts are exempt: they use a token and can't enter an emailed code."""
+    return (
+        settings.SUPERUSER_TWO_FACTOR_REQUIRED
+        and user.is_authenticated
+        and user.is_superuser
+        and not isinstance(user, ServiceAccount)
+    )
+
+
 def is_two_factor_pending(request):
+    """Whether the user must still enter their code, or set up 2FA if it is required for them."""
     if getattr(request, "bypass_two_factor", False):
         return False
     user = request.user
     if not user.is_authenticated:
         return getattr(request, "two_factor_pending_user", None) is not None
     if not has_configured_two_factor(user):
-        return False
+        return is_two_factor_required(user)
     is_verified = getattr(user, "is_verified", None)
     return is_verified is None or not is_verified()
 
@@ -264,9 +312,19 @@ def send_signup_email(signup_request):
     )
 
 
+def _domain_matches(domain: str, domains: set[str]) -> bool:
+    """Whether ``domain`` is one of ``domains`` or a subdomain of one of them."""
+    labels = domain.split(".")
+    return any(".".join(labels[i:]) in domains for i in range(len(labels)))
+
+
 def is_signup_blocked(email: str) -> bool:
-    """Whether the domain of this email is barred from self-registration."""
-    return email.rpartition("@")[2].lower() in settings.SIGNUP_BLOCKED_EMAIL_DOMAINS
+    """Whether the domain of this email is barred from getting an account, invited or not."""
+    domain = email.strip().rpartition("@")[2].lower()
+    if _domain_matches(domain, settings.SIGNUP_BLOCKED_EMAIL_DOMAINS):
+        return True
+    allowed = settings.SIGNUP_ALLOWED_EMAIL_DOMAINS
+    return bool(allowed) and not _domain_matches(domain, allowed)
 
 
 def has_pending_invitation(email: str) -> bool:

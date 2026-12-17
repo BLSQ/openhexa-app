@@ -5,6 +5,7 @@ from oauth2_provider.models import AccessToken, Application
 
 from hexa.core.test import GraphQLTestCase
 from hexa.mcp.models import MCPConnection, MCPUser
+from hexa.security_events.models import SecurityEvent, SecurityEventType
 from hexa.user_management.models import (
     Organization,
     OrganizationMembership,
@@ -187,6 +188,11 @@ class MCPConnectionSchemaTest(GraphQLTestCase):
         )
         self.CONNECTION.refresh_from_db()
         self.assertEqual(["list_files", "write_file"], self.CONNECTION.tools)
+        event = SecurityEvent.objects.get(type=SecurityEventType.MCP_CONNECTION_CHANGED)
+        self.assertEqual(
+            (event.details["action"], event.details["tools"]),
+            ("updated", ["list_files", "write_file"]),
+        )
 
     def test_saved_workspaces_come_back_in_a_stable_order(self):
         self.live_token()
@@ -311,6 +317,11 @@ class MCPConnectionSchemaTest(GraphQLTestCase):
         self.assertFalse(
             AccessToken.objects.filter(application=self.APPLICATION).exists()
         )
+        event = SecurityEvent.objects.get(type=SecurityEventType.MCP_CONNECTION_CHANGED)
+        self.assertEqual(
+            (event.target_id, event.details["action"], event.details["application"]),
+            (str(self.CONNECTION.id), "revoked", "Claude"),
+        )
 
 
 class AuthorizeMCPConnectionTest(GraphQLTestCase):
@@ -353,6 +364,21 @@ class AuthorizeMCPConnectionTest(GraphQLTestCase):
         )
         self.assertEqual(["list_files"], connection.tools)
         self.assertEqual([self.WORKSPACE], list(connection.workspaces.all()))
+        event = SecurityEvent.objects.get(type=SecurityEventType.MCP_CONNECTION_CHANGED)
+        self.assertEqual(
+            (event.actor_id, event.target_id, event.details),
+            (
+                self.USER.id,
+                str(connection.id),
+                {
+                    "action": "authorized",
+                    "application": "Claude",
+                    "workspaces": [self.WORKSPACE.slug],
+                    "organizations": [],
+                    "tools": ["list_files"],
+                },
+            ),
+        )
 
     def test_authorizing_again_replaces_the_grant(self):
         self.client.force_login(self.USER)
