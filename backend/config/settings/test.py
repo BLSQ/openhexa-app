@@ -27,12 +27,6 @@ CSRF_TRUSTED_ORIGINS = ["http://localhost:3000"]
 TEST_RUNNER = "hexa.core.test.runner.DiscoverRunner"
 WORKSPACE_STORAGE_BACKEND = {"engine": "hexa.files.backends.dummy.DummyStorageClient"}
 
-if "hexa.plugins.connector_accessmod" in INSTALLED_APPS:  # noqa: F405
-    # Accessmod settings
-    ACCESSMOD_BUCKET_NAME = "s3://hexa-demo-accessmod"
-    ACCESSMOD_MANAGE_REQUESTS_URL = "http://localhost:3000/admin/access-requests"
-    ACCESSMOD_SET_PASSWORD_URL = "http://localhost:3000/account/set-password"
-
 ASSISTANT_MANAGED_AGENT_MODELS = ""
 ASSISTANT_MODEL_PRICES = ""
 

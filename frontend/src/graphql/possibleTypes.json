@@ -1,21 +1,5 @@
 {
   "possibleTypes": {
-    "AccessmodAnalysis": [
-      "AccessmodAccessibilityAnalysis",
-      "AccessmodGeographicCoverageAnalysis",
-      "AccessmodZonalStatistics"
-    ],
-    "AccessmodOwner": [
-      "Team",
-      "User"
-    ],
-    "AccessmodOwnership": [
-      "AccessmodAccessibilityAnalysis",
-      "AccessmodFileset",
-      "AccessmodGeographicCoverageAnalysis",
-      "AccessmodProject",
-      "AccessmodZonalStatistics"
-    ],
     "AssistantMessageSegment": [
       "AssistantTextSegment",
       "AssistantToolSegment"

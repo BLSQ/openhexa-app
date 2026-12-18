@@ -1040,7 +1040,6 @@ class SchemaTest(GraphQLTestCase):
                 permissions {
                     createTeam
                     adminPanel
-                    createAccessmodProject
                 }
               }
             }
@@ -1055,7 +1054,6 @@ class SchemaTest(GraphQLTestCase):
                 "permissions": {
                     "createTeam": True,
                     "adminPanel": True,
-                    "createAccessmodProject": True,
                 },
             },
             r["data"]["me"],
@@ -1074,8 +1072,6 @@ class SchemaTest(GraphQLTestCase):
                     createTeam
                     adminPanel
                     superUser
-                    createAccessmodProject
-                    manageAccessmodAccessRequests
                 }
               }
             }
@@ -1091,8 +1087,6 @@ class SchemaTest(GraphQLTestCase):
                     "createTeam": True,
                     "adminPanel": True,
                     "superUser": True,
-                    "createAccessmodProject": True,
-                    "manageAccessmodAccessRequests": True,
                 },
             },
             r["data"]["me"],
