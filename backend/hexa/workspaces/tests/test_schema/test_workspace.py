@@ -1698,10 +1698,10 @@ class WorkspaceTest(GraphQLTestCase):
         )
 
     def test_generate_workspace_token_denied_to_notebooks(self):
-        session = NotebookSession.objects.start(
+        session, key = NotebookSession.objects.start(
             user=self.USER_JULIA, workspace=self.WORKSPACE_2
         )
-        token = NotebookToken(session).sign()
+        token = NotebookToken(session, key).sign()
 
         r = self.run_query(
             self.GENERATE_TOKEN_MUTATION,

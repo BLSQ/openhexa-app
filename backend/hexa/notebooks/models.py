@@ -1,4 +1,5 @@
-import uuid
+import hashlib
+import secrets
 
 from django.db import models
 from django.utils import timezone
@@ -8,20 +9,35 @@ from hexa.core.models.base import BaseQuerySet
 
 
 class NotebookSessionManager(models.Manager.from_queryset(BaseQuerySet)):
-    def start(self, *, user, workspace) -> "NotebookSession":
-        """Open the session of a starting server, which ends the previous one."""
+    def start(self, *, user, workspace) -> tuple["NotebookSession", str]:
+        """Open the session of a starting server, which ends the previous one.
+
+        Return the session and its key, which is only stored hashed: this is the only
+        time it can be read.
+        """
+        key = secrets.token_urlsafe(32)
         session, _ = self.update_or_create(
             user=user,
             workspace=workspace,
-            defaults={"key": uuid.uuid4(), "started_at": timezone.now()},
+            defaults={
+                "key_hash": NotebookSession.hash_key(key),
+                "started_at": timezone.now(),
+            },
         )
-        return session
+        return session, key
+
+    def get_by_key(self, key: str) -> "NotebookSession | None":
+        return (
+            self.select_related("user", "workspace")
+            .filter(key_hash=NotebookSession.hash_key(key))
+            .first()
+        )
 
 
 class NotebookSession(Base):
     """The last start of a user's notebook server in a workspace.
 
-    `key` identifies that start: the server's token carries it, so tokens given to
+    Its key identifies that start: the server's token carries it, so tokens given to
     earlier starts stop working.
     """
 
@@ -39,10 +55,15 @@ class NotebookSession(Base):
     workspace = models.ForeignKey(
         "workspaces.Workspace", on_delete=models.CASCADE, related_name="+"
     )
-    key = models.UUIDField(unique=True)
+    key_hash = models.CharField(max_length=64, unique=True)
     started_at = models.DateTimeField()
 
     objects = NotebookSessionManager()
+
+    @staticmethod
+    def hash_key(key: str) -> str:
+        # The key is random and long, so a fast unsalted hash cannot be brute-forced.
+        return hashlib.sha256(key.encode()).hexdigest()
 
     def __str__(self):
         return f"{self.user_id} in {self.workspace_id}"

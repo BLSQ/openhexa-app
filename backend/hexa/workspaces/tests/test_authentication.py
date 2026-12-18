@@ -220,10 +220,10 @@ class NotebookTokenTest(TestCase):
         )
 
     def start_server(self):
-        session = NotebookSession.objects.start(
+        session, key = NotebookSession.objects.start(
             user=self.EDITOR, workspace=self.WORKSPACE
         )
-        return NotebookToken(session).sign()
+        return NotebookToken(session, key).sign()
 
     def test_round_trip(self):
         token = WorkspaceToken.authenticate(self.start_server())
@@ -243,3 +243,27 @@ class NotebookTokenTest(TestCase):
         self.MEMBERSHIP.delete()
 
         self.assertIsNone(WorkspaceToken.authenticate(signed))
+
+    def test_key_is_stored_hashed(self):
+        session, key = NotebookSession.objects.start(
+            user=self.EDITOR, workspace=self.WORKSPACE
+        )
+        session.refresh_from_db()
+
+        self.assertNotIn(key, session.key_hash)
+        self.assertEqual(NotebookSession.hash_key(key), session.key_hash)
+
+    def test_rejected_with_the_stored_hash_as_key(self):
+        session, _ = NotebookSession.objects.start(
+            user=self.EDITOR, workspace=self.WORKSPACE
+        )
+        forged = Signer().sign_object({"type": "notebook", "key": session.key_hash})
+
+        self.assertIsNone(WorkspaceToken.authenticate(forged))
+
+    def test_rejected_without_a_string_key(self):
+        self.start_server()
+        for key in (None, 1, ["x"]):
+            with self.subTest(key=key):
+                forged = Signer().sign_object({"type": "notebook", "key": key})
+                self.assertIsNone(WorkspaceToken.authenticate(forged))

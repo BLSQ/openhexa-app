@@ -83,10 +83,10 @@ def credentials(request: HttpRequest, workspace_slug: str = None) -> HttpRespons
 
         server_hash = build_notebooks_server_hash(workspace.id, request.user.id)
         if is_hub_request(request):
-            session = NotebookSession.objects.start(
+            session, key = NotebookSession.objects.start(
                 user=request.user, workspace=workspace
             )
-            token = NotebookToken(session).sign()
+            token = NotebookToken(session, key).sign()
         else:
             # The session alone does not prove a server is starting: a script in the
             # user's browser could send it to get a token that reads secrets.

@@ -149,19 +149,19 @@ class NotebookToken(WorkspaceToken):
     # A copied token could otherwise be exchanged for one that outlives the server.
     CAN_GENERATE_TOKENS = False
 
-    def __init__(self, session: NotebookSession):
+    def __init__(self, session: NotebookSession, key: str):
         self.session = session
+        self.key = key
         super().__init__(session.user, session.workspace)
 
     def payload(self) -> dict:
-        return {"type": self.TYPE, "key": str(self.session.key)}
+        return {"type": self.TYPE, "key": self.key}
 
     @classmethod
     def from_payload(cls, payload: dict) -> "NotebookToken | None":
+        key = payload.get("key")
         session = (
-            NotebookSession.objects.select_related("user", "workspace")
-            .filter(key=payload.get("key"))
-            .first()
+            NotebookSession.objects.get_by_key(key) if isinstance(key, str) else None
         )
         if session is None:
             return None
@@ -170,4 +170,4 @@ class NotebookToken(WorkspaceToken):
             .filter(id=session.workspace_id)
             .exists()
         )
-        return cls(session) if has_access else None
+        return cls(session, key) if has_access else None
