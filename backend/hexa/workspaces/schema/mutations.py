@@ -25,6 +25,7 @@ from ..jwt_utils import (
 from ..models import (
     AlreadyExists,
     Connection,
+    SecretValueRequired,
     Workspace,
     WorkspaceInvitation,
     WorkspaceInvitationStatus,
@@ -446,12 +447,15 @@ def resolve_update_workspace_connection(_, info, **kwargs):
             id=connection_id
         )
 
-        connection.update_if_has_perm(request.user, **mutation_input)
+        with transaction.atomic():
+            connection.update_if_has_perm(request.user, **mutation_input)
         return {"success": True, "errors": [], "connection": connection}
+    except SecretValueRequired:
+        return {"success": False, "errors": ["SECRET_VALUE_REQUIRED"]}
     except ValidationError:
         return {"success": False, "errors": ["INVALID_SLUG"]}
     except Connection.DoesNotExist:
-        return {"success": False, "errors": ["WORKSPACE_CONNECTION_NOT_FOUND"]}
+        return {"success": False, "errors": ["NOT_FOUND"]}
     except PermissionDenied:
         return {"success": False, "errors": ["PERMISSION_DENIED"]}
 
@@ -488,8 +492,23 @@ def resolve_test_connection(_, info, **kwargs):
     if not request.user.has_perm("workspaces.create_connection", workspace):
         return {"success": False, "errors": "PERMISSION_DENIED"}
 
-    fields = {f["code"]: f["value"] for f in mutation_input["fields"]}
-    connection_type = mutation_input["type"]
+    connection_id = mutation_input.get("connection_id")
+    if connection_id is None:
+        fields = {f["code"]: f["value"] for f in mutation_input["fields"]}
+        connection_type = mutation_input["type"]
+    else:
+        try:
+            connection = workspace.connections.get(id=connection_id)
+        except Connection.DoesNotExist:
+            return {"success": False, "errors": "NOT_FOUND"}
+        if not request.user.has_perm("workspaces.update_connection", connection):
+            return {"success": False, "errors": "PERMISSION_DENIED"}
+        try:
+            fields = connection.resolve_field_values(mutation_input["fields"])
+        except SecretValueRequired as e:
+            return {"success": False, "errors": str(e.message)}
+        # The submitted type could pick a tester that the destination check ignores.
+        connection_type = connection.connection_type
 
     success, error = test_connection(connection_type, fields)
     return {"success": success, "errors": error}

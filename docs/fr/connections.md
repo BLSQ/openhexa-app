@@ -43,3 +43,11 @@ Les connexions personnalisées sont utiles pour stocker des identifiants pour de
 
 Comme les connexions intégrées, les connexions personnalisées ont un nom et une description optionnelle. Vous pouvez ajouter autant de champs que vous le souhaitez à votre connexion personnalisée et les marquer comme secrets s'ils contiennent des informations sensibles (comme des mots de passe ou des jetons API).
 
+## Champs secrets
+
+Les valeurs secrètes peuvent être écrites mais jamais relues dans l'interface web :
+
+- Lorsque vous modifiez une connexion, les champs secrets sont vides. Laissez-les vides pour conserver la valeur actuelle, ou saisissez une nouvelle valeur pour la remplacer.
+- Pour rendre un champ secret à nouveau visible, vous devez saisir une nouvelle valeur.
+- Pour changer l'URL, l'hôte ou le port d'une connexion DHIS2, Iaso ou PostgreSQL, vous devez saisir à nouveau ses valeurs secrètes. Cela évite que les secrets enregistrés soient envoyés à un autre serveur.
+- Utilisez **Tester la connexion** lorsque vous créez ou modifiez une connexion pour vérifier vos valeurs avant de les enregistrer. Les champs secrets laissés vides sont testés avec leur valeur actuelle.

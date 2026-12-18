@@ -1,7 +1,6 @@
 import { Cog6ToothIcon } from "@heroicons/react/24/outline";
 import Button from "core/components/Button";
 import Dialog from "core/components/Dialog";
-import Link from "core/components/Link";
 import Spinner from "core/components/Spinner";
 import Field from "core/components/forms/Field";
 import useForm from "core/hooks/useForm";
@@ -203,23 +202,14 @@ export default function CreateConnectionDialog({
           <Dialog.Content>
             <p className="mb-5">
               You can create a connection based on our supported integrations or
-              create a custom connection. Please note that connections are not
-              available in already running Jupyter instances. Follow{" "}
-              <Link
-                href="https://docs.openhexa.com/notebooks-advanced/#restarting-your-jupyter-server"
-                target="_blank"
-              >
-                this guide
-              </Link>{" "}
-              to learn how to restart your Jupyter instance.
+              create a custom connection.
             </p>
             {connectionType === ConnectionType.Custom && (
               <p className="mb-5">
                 The custom connection is a way to pass configuration data to the
                 pipelines or the notebooks. You can add as many fields as you
-                want. The fields will be available in the pipelines and the
-                notebooks as environment variables and can be accessed using the
-                SDK as well.
+                want. The fields can be accessed in the pipelines and the
+                notebooks using the SDK.
               </p>
             )}
 

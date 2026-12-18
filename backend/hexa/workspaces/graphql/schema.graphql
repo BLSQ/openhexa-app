@@ -952,6 +952,8 @@ enum UpdateConnectionError {
     NOT_FOUND
     PERMISSION_DENIED
     INVALID_SLUG
+    # A stored secret was kept while its field was made plain or the server address changed.
+    SECRET_VALUE_REQUIRED
 }
 
 """
@@ -1000,6 +1002,9 @@ input TestConnectionInput {
 
     """The fields containing the connection parameters to test."""
     fields: [ConnectionFieldInput!]!
+
+    """The saved connection being edited: its type is used, and its stored secrets replace null values."""
+    connectionId: UUID
 }
 
 """

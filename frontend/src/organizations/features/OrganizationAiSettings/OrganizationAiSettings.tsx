@@ -128,7 +128,9 @@ const OrganizationAiSettings = ({
           accessor="..."
           defaultValue={settings?.hasApiKey ? "••••••" : undefined}
           placeholder={
-            settings?.hasApiKey ? t("Leave blank to keep current API key") : ""
+            settings?.hasApiKey
+              ? t("Leave blank to keep the current value")
+              : ""
           }
           label={t("API Key")}
           visible={(_, __, values) => showByok(values)}

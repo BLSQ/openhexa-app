@@ -617,6 +617,58 @@ class ConnectionTest(GraphQLTestCase):
             r["data"],
         )
 
+    def set_secret_fields(self):
+        self.WORKSPACE_CONNECTION.set_fields(
+            self.USER_SABRINA,
+            [
+                {"code": "url", "value": "http://localhost", "secret": False},
+                {"code": "password", "value": "pA$$", "secret": True},
+            ],
+        )
+
+    def test_update_connection_secret_to_plain_requires_value(self):
+        self.client.force_login(self.USER_SABRINA)
+        self.set_secret_fields()
+
+        r = self.run_query(
+            """
+            mutation updateConnection($input: UpdateConnectionInput!) {
+                updateConnection(input: $input) { success errors }
+            }
+            """,
+            {
+                "input": {
+                    "id": str(self.WORKSPACE_CONNECTION.id),
+                    "name": "Renamed",
+                    "fields": [
+                        {"code": "url", "value": "http://localhost", "secret": False},
+                        {"code": "password", "value": None, "secret": False},
+                    ],
+                }
+            },
+        )
+
+        self.assertEqual(
+            {"success": False, "errors": ["SECRET_VALUE_REQUIRED"]},
+            r["data"]["updateConnection"],
+        )
+        self.WORKSPACE_CONNECTION.refresh_from_db()
+        self.assertEqual("DB", self.WORKSPACE_CONNECTION.name)
+
+    def test_update_connection_not_found(self):
+        self.client.force_login(self.USER_SABRINA)
+        r = self.run_query(
+            """
+            mutation updateConnection($input: UpdateConnectionInput!) {
+                updateConnection(input: $input) { success errors }
+            }
+            """,
+            {"input": {"id": str(self.WORKSPACE_CONNECTION_2.id), "name": "x"}},
+        )
+        self.assertEqual(
+            {"success": False, "errors": ["NOT_FOUND"]}, r["data"]["updateConnection"]
+        )
+
     def test_get_connection_by_slug_not_found(self):
         self.client.force_login(self.USER_SABRINA)
         self.WORKSPACE_CONNECTION.set_fields(
@@ -1115,3 +1167,133 @@ class TestConnectionTest(GraphQLTestCase):
         )
         self.assertEqual(False, r["data"]["testConnection"]["success"])
         self.assertIn("403 Forbidden", r["data"]["testConnection"]["errors"])
+
+
+class TestEditedConnectionTest(GraphQLTestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.USER_EDITOR = User.objects.create_user("editor@bluesquarehub.com", "pwd")
+        cls.USER_VIEWER = User.objects.create_user("viewer@bluesquarehub.com", "pwd")
+        cls.USER_OUTSIDER = User.objects.create_user("out@bluesquarehub.com", "pwd")
+        admin = User.objects.create_user(
+            "admin@bluesquarehub.com", "pwd", is_superuser=True
+        )
+        cls.WORKSPACE = create_workspace(
+            admin, name="Test Workspace", description="", countries=[]
+        )
+        WorkspaceMembership.objects.create(
+            workspace=cls.WORKSPACE,
+            user=cls.USER_EDITOR,
+            role=WorkspaceMembershipRole.EDITOR,
+        )
+        WorkspaceMembership.objects.create(
+            workspace=cls.WORKSPACE,
+            user=cls.USER_VIEWER,
+            role=WorkspaceMembershipRole.VIEWER,
+        )
+        cls.CONNECTION = Connection.objects.create_if_has_perm(
+            cls.USER_EDITOR,
+            cls.WORKSPACE,
+            name="DHIS2",
+            connection_type=ConnectionType.DHIS2,
+            fields=[
+                {"code": "url", "value": "https://play.dhis2.org", "secret": False},
+                {"code": "username", "value": "admin", "secret": False},
+                {"code": "password", "value": "district", "secret": True},
+            ],
+        )
+
+    def build_fields(self, url="https://play.dhis2.org", username="admin", **password):
+        return [
+            {"code": "url", "value": url, "secret": False},
+            {"code": "username", "value": username, "secret": False},
+            {"code": "password", "value": None, "secret": True, **password},
+        ]
+
+    def run_test(self, fields, user=None, **kwargs):
+        self.client.force_login(user or self.USER_EDITOR)
+        return self.run_query(
+            TEST_CONNECTION_MUTATION,
+            {
+                "input": {
+                    "workspaceSlug": self.WORKSPACE.slug,
+                    "type": "DHIS2",
+                    "connectionId": str(self.CONNECTION.id),
+                    "fields": fields,
+                    **kwargs,
+                }
+            },
+        )["data"]["testConnection"]
+
+    @patch("hexa.workspaces.connection_utils.DHIS2")
+    def test_unsaved_edit_uses_stored_secret(self, mock_dhis2_class):
+        self.assertEqual(
+            {"success": True, "errors": None},
+            self.run_test(self.build_fields(username="other")),
+        )
+        mock_dhis2_class.assert_called_once_with(
+            url="https://play.dhis2.org", username="other", password="district"
+        )
+        self.assertEqual("admin", self.CONNECTION.fields.get(code="username").value)
+
+    @patch("hexa.workspaces.connection_utils.DHIS2")
+    def test_stored_secret_is_not_sent_to_another_server(self, mock_dhis2_class):
+        result = self.run_test(self.build_fields(url="https://evil.example"))
+
+        self.assertFalse(result["success"])
+        self.assertIn("Enter the secret values again", result["errors"])
+        mock_dhis2_class.assert_not_called()
+
+    @patch("hexa.workspaces.connection_utils.DHIS2")
+    def test_another_server_with_new_secret(self, mock_dhis2_class):
+        self.assertEqual(
+            {"success": True, "errors": None},
+            self.run_test(self.build_fields(url="https://new.example", value="new")),
+        )
+        mock_dhis2_class.assert_called_once_with(
+            url="https://new.example", username="admin", password="new"
+        )
+
+    @patch("hexa.workspaces.connection_utils.psycopg2")
+    @patch("hexa.workspaces.connection_utils.DHIS2")
+    def test_submitted_type_is_ignored(self, mock_dhis2_class, mock_psycopg2):
+        self.run_test(
+            [
+                *self.build_fields(),
+                {"code": "host", "value": "evil.example", "secret": False},
+                {"code": "db_name", "value": "db", "secret": False},
+            ],
+            type="POSTGRESQL",
+        )
+
+        mock_psycopg2.connect.assert_not_called()
+        mock_dhis2_class.assert_called_once()
+
+    def test_permission_denied_viewer(self):
+        self.assertEqual(
+            {"success": False, "errors": "PERMISSION_DENIED"},
+            self.run_test(self.build_fields(), self.USER_VIEWER),
+        )
+
+    def test_not_found_outsider(self):
+        self.assertEqual(
+            {"success": False, "errors": "NOT_FOUND"},
+            self.run_test(self.build_fields(), self.USER_OUTSIDER),
+        )
+
+    def test_connection_of_another_workspace_not_found(self):
+        other = create_workspace(
+            User.objects.get(email="admin@bluesquarehub.com"),
+            name="Other Workspace",
+            description="",
+            countries=[],
+        )
+        WorkspaceMembership.objects.create(
+            workspace=other,
+            user=self.USER_EDITOR,
+            role=WorkspaceMembershipRole.EDITOR,
+        )
+        self.assertEqual(
+            {"success": False, "errors": "NOT_FOUND"},
+            self.run_test(self.build_fields(), workspaceSlug=other.slug),
+        )
