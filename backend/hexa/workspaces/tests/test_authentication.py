@@ -5,6 +5,7 @@ from django.conf import settings
 from django.core.signing import Signer
 from django.test import TestCase
 
+from hexa.notebooks.models import NotebookSession
 from hexa.user_management.models import (
     Organization,
     OrganizationMembership,
@@ -14,6 +15,7 @@ from hexa.user_management.models import (
 from hexa.workspaces.authentication import (
     IdentityToken,
     MembershipToken,
+    NotebookToken,
     WorkspaceToken,
 )
 from hexa.workspaces.models import (
@@ -197,3 +199,47 @@ class WorkspaceTokenAuthenticationTest(TestCase):
             )
         )
         self.assertIsNone(WorkspaceToken.authenticate(Signer().sign_object([1, 2])))
+
+
+class NotebookTokenTest(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.ORG = Organization.objects.create(name="Notebook Org")
+        cls.ADMIN = User.objects.create_user("nb-admin@openhexa.org", "password")
+        OrganizationMembership.objects.create(
+            organization=cls.ORG, user=cls.ADMIN, role=OrganizationMembershipRole.ADMIN
+        )
+        cls.EDITOR = User.objects.create_user("nb-editor@openhexa.org", "password")
+        cls.WORKSPACE = create_workspace(
+            cls.ADMIN, name="Notebook Workspace", organization=cls.ORG
+        )
+        cls.MEMBERSHIP = WorkspaceMembership.objects.create(
+            workspace=cls.WORKSPACE,
+            user=cls.EDITOR,
+            role=WorkspaceMembershipRole.EDITOR,
+        )
+
+    def start_server(self):
+        session = NotebookSession.objects.start(
+            user=self.EDITOR, workspace=self.WORKSPACE
+        )
+        return NotebookToken(session).sign()
+
+    def test_round_trip(self):
+        token = WorkspaceToken.authenticate(self.start_server())
+
+        self.assertIsInstance(token, NotebookToken)
+        self.assertEqual((token.user, token.workspace), (self.EDITOR, self.WORKSPACE))
+
+    def test_starting_a_server_ends_the_previous_token(self):
+        previous = self.start_server()
+        current = self.start_server()
+
+        self.assertIsNone(WorkspaceToken.authenticate(previous))
+        self.assertIsNotNone(WorkspaceToken.authenticate(current))
+
+    def test_rejected_once_the_user_left_the_workspace(self):
+        signed = self.start_server()
+        self.MEMBERSHIP.delete()
+
+        self.assertIsNone(WorkspaceToken.authenticate(signed))
