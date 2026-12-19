@@ -1,5 +1,13 @@
 # Changelog
 
+## [5.26.1](https://github.com/BLSQ/openhexa-app/compare/5.26.0...5.26.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* keep organization slugs within Forgejo's 40-character limit ([#2378](https://github.com/BLSQ/openhexa-app/issues/2378)) ([c1ca8f1](https://github.com/BLSQ/openhexa-app/commit/c1ca8f18a7327b510f7733ffb99f5c32a4018991))
+* markdown html processing ([#2387](https://github.com/BLSQ/openhexa-app/issues/2387)) ([e2764e3](https://github.com/BLSQ/openhexa-app/commit/e2764e3c77cf3479d8ea950d91597a705296b63a))
+
 ## [5.26.0](https://github.com/BLSQ/openhexa-app/compare/5.25.0...5.26.0) (2026-12-17)
 
 
