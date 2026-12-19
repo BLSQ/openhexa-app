@@ -173,6 +173,9 @@ const MarkdownEditor = ({
         plugins={plugins}
         readOnly={readOnly}
         {...delegated}
+        // Raw HTML in stored markdown would otherwise become live DOM (stored XSS).
+        // Kept after the spread so callers cannot turn it back on.
+        suppressHtmlProcessing
       />
     </div>
   );
