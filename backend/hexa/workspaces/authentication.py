@@ -7,6 +7,7 @@ from logging import getLogger
 from django.conf import settings
 from django.core.signing import BadSignature, Signer
 
+from hexa.notebooks.models import NotebookSession
 from hexa.user_management.models import User
 from hexa.workspaces.models import Workspace, WorkspaceMembership
 
@@ -17,6 +18,8 @@ class WorkspaceToken(abc.ABC):
     """A signed bearer token granting a user access to a single workspace."""
 
     TYPE: str
+    # Whether its holder can generate another workspace token with it
+    CAN_GENERATE_TOKENS = True
 
     def __init__(self, user: User, workspace: Workspace):
         self.user = user
@@ -72,6 +75,8 @@ class WorkspaceToken(abc.ABC):
             token = MembershipToken.from_payload(payload)
         elif isinstance(payload, dict) and payload.get("type") == IdentityToken.TYPE:
             token = IdentityToken.from_payload(payload)
+        elif isinstance(payload, dict) and payload.get("type") == NotebookToken.TYPE:
+            token = NotebookToken.from_payload(payload)
         else:
             return None
 
@@ -132,3 +137,37 @@ class IdentityToken(WorkspaceToken):
             .first()
         )
         return cls(user, workspace) if workspace else None
+
+
+class NotebookToken(WorkspaceToken):
+    """The token of a notebook server, replaced each time the server starts.
+
+    It acts as the user like the other tokens do.
+    """
+
+    TYPE = "notebook"
+    # A copied token could otherwise be exchanged for one that outlives the server.
+    CAN_GENERATE_TOKENS = False
+
+    def __init__(self, session: NotebookSession, key: str):
+        self.session = session
+        self.key = key
+        super().__init__(session.user, session.workspace)
+
+    def payload(self) -> dict:
+        return {"type": self.TYPE, "key": self.key}
+
+    @classmethod
+    def from_payload(cls, payload: dict) -> "NotebookToken | None":
+        key = payload.get("key")
+        session = (
+            NotebookSession.objects.get_by_key(key) if isinstance(key, str) else None
+        )
+        if session is None:
+            return None
+        has_access = (
+            Workspace.objects.filter_for_user(session.user)
+            .filter(id=session.workspace_id)
+            .exists()
+        )
+        return cls(session, key) if has_access else None

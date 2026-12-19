@@ -8,10 +8,12 @@ from django.views.decorators.http import require_POST
 
 from hexa.databases.api import get_db_server_credentials
 from hexa.files import storage
+from hexa.notebooks.api import is_hub_request
+from hexa.notebooks.models import NotebookSession
 from hexa.pipelines.models import PipelineRun, PipelineRunState
 from hexa.security_events.decorators import audit_credentials
 from hexa.user_management.utils import is_two_factor_pending
-from hexa.workspaces.authentication import WorkspaceToken
+from hexa.workspaces.authentication import NotebookToken, WorkspaceToken
 from hexa.workspaces.models import (
     Workspace,
     WorkspaceMembership,
@@ -79,13 +81,21 @@ def credentials(request: HttpRequest, workspace_slug: str = None) -> HttpRespons
                 status=401,
             )
 
-        membership = WorkspaceMembership.objects.filter(
-            workspace=workspace, user=request.user
-        ).first()
         server_hash = build_notebooks_server_hash(workspace.id, request.user.id)
-        token = WorkspaceToken.issue(
-            user=request.user, workspace=workspace, membership=membership
-        ).sign()
+        if is_hub_request(request):
+            session, key = NotebookSession.objects.start(
+                user=request.user, workspace=workspace
+            )
+            token = NotebookToken(session, key).sign()
+        else:
+            # The session alone does not prove a server is starting: a script in the
+            # user's browser could send it to get a token that reads secrets.
+            membership = WorkspaceMembership.objects.filter(
+                workspace=workspace, user=request.user
+            ).first()
+            token = WorkspaceToken.issue(
+                user=request.user, workspace=workspace, membership=membership
+            ).sign()
         pg_application_name = f"notebook /user/{request.user.email}/{workspace_slug}"
     else:
         return JsonResponse(

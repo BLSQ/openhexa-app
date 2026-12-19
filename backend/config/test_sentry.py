@@ -13,9 +13,17 @@ class SentryBeforeSendTest(TestCase):
         with patch("sentry_sdk.init") as mock_init:
             setup_sentry("https://fake@sentry.io/123")
             self.before_send = mock_init.call_args[1]["before_send"]
+            self.scrubber = mock_init.call_args[1]["event_scrubber"]
 
     def _make_hint(self, exc):
         return {"exc_info": (type(exc), exc, None)}
+
+    def test_scrubs_secret_headers(self):
+        headers = {"X-Hub-Token": "s3cret", "Authorization": "s3cret", "Host": "app"}
+        self.scrubber.scrub_event({"request": {"headers": headers}})
+        self.assertEqual("app", headers["Host"])
+        for name in ("X-Hub-Token", "Authorization"):
+            self.assertNotEqual("s3cret", headers[name])
 
     def test_filters_authentication_error(self):
         exc = AuthenticationError()
