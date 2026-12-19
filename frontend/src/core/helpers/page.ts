@@ -5,6 +5,31 @@ import { serverSideTranslations } from "next-i18next/serverSideTranslations";
 import { addApolloState, CustomApolloClient, getApolloClient } from "./apollo";
 import { getAcceptPreferredLocale } from "./i18n";
 
+// The cookie header ends up in `__NEXT_DATA__`, which any script on the page can
+// read, so only the cookies `useCookieState` reads while rendering go through:
+// never the HttpOnly session cookie or the CSRF token.
+const CLIENT_COOKIE_NAMES = new Set([
+  "sidebar-open",
+  "workspaces-view",
+  "pipelines-view",
+  "pipeline-templates-view",
+  "subscription-banner-dismissed",
+]);
+const CLIENT_COOKIE_PREFIXES = ["panel_"];
+
+const isClientCookie = (name: string) =>
+  CLIENT_COOKIE_NAMES.has(name) ||
+  CLIENT_COOKIE_PREFIXES.some((prefix) => name.startsWith(prefix));
+
+/** Keep only the cookies the client needs from a raw `Cookie` header. */
+export function filterClientCookies(cookieHeader: string = ""): string {
+  return cookieHeader
+    .split(";")
+    .map((pair) => pair.trim())
+    .filter((pair) => isClientCookie(pair.split("=", 1)[0]))
+    .join("; ");
+}
+
 interface GetServerSidePropsContextWithUser extends GetServerSidePropsContext {
   me: Awaited<ReturnType<typeof getMe>>;
 }
@@ -145,7 +170,7 @@ export function createGetServerSideProps(options: CreateGetServerSideProps) {
       props: {
         ...translations,
         me: ctx.me,
-        cookieHeader: ctx.req.headers.cookie ?? "",
+        cookieHeader: filterClientCookies(ctx.req.headers.cookie),
       },
     } as any;
 
