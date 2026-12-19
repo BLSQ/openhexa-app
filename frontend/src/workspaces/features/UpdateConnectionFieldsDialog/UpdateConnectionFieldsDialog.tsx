@@ -8,9 +8,10 @@ import Connections, {
   ConnectionForm,
   convertFieldsToInput,
   FieldForm,
+  keepEmptySecrets,
 } from "workspaces/helpers/connections";
 import { UpdateConnectionFieldsDialog_ConnectionFragment } from "./UpdateConnectionFieldsDialog.generated";
-import { ConnectionType } from "graphql/types";
+import { ConnectionType, UpdateConnectionError } from "graphql/types";
 import { useUpdateConnectionMutation } from "workspaces/graphql/mutations.generated";
 import TestConnectionButton from "workspaces/features/TestConnectionButton/TestConnectionButton";
 import Help from "workspaces/layouts/WorkspaceLayout/Help";
@@ -30,23 +31,29 @@ const UpdateConnectionFieldsDialog = (
   const [updateConnection] = useUpdateConnectionMutation();
   const form = useForm<ConnectionForm>({
     getInitialState() {
+      // Secret inputs start empty even if the API returned the value, so it is never shown.
       if (connection.type === ConnectionType.Custom) {
         return {
-          fields: connection.fields,
+          fields: connection.fields.map((field) => ({
+            ...field,
+            value: field.secret ? null : field.value,
+            storedSecretCode: field.secret ? field.code : undefined,
+          })),
         };
-      } else {
-        return connection.fields.reduce((acc, field) => {
-          acc[field.code] = field.value;
-          return acc;
-        }, {} as any);
       }
+      return Object.fromEntries(
+        connection.fields.map((field) => [
+          field.code,
+          field.secret ? "" : (field.value ?? ""),
+        ]),
+      );
     },
     async onSubmit(values) {
-      await updateConnection({
+      const { data } = await updateConnection({
         variables: {
           input: {
             id: connection.id,
-            fields:
+            fields: keepEmptySecrets(
               connection.type === ConnectionType.Custom
                 ? values.fields.map((field: FieldForm) => ({
                     code: field.code,
@@ -54,9 +61,21 @@ const UpdateConnectionFieldsDialog = (
                     secret: Boolean(field.secret),
                   }))
                 : convertFieldsToInput(definition, values),
+            ),
           },
         },
       });
+      const errors = data?.updateConnection.errors ?? [];
+      if (errors.includes(UpdateConnectionError.SecretValueRequired)) {
+        throw new Error(
+          t(
+            "Enter the secret values again: they cannot be kept when the server address changes or when a field is no longer secret.",
+          ),
+        );
+      }
+      if (!data?.updateConnection.success) {
+        throw new Error(t("An unexpected error occurred."));
+      }
       onClose();
     },
   });
@@ -92,17 +111,20 @@ const UpdateConnectionFieldsDialog = (
         />
       </Dialog.Title>
       <Dialog.Content className="grid flex-1 grid-cols-2 gap-x-2 gap-y-4 ">
-        <definition.Form form={form} />
+        <definition.Form form={form} editing />
 
         {form.submitError && (
           <p className={"my-2 text-sm text-red-600"}>{form.submitError}</p>
         )}
       </Dialog.Content>
       <Dialog.Actions>
-        <TestConnectionButton
-          connectionType={connection.type}
-          form={form}
-        />
+        {connection.type !== ConnectionType.Custom && (
+          <TestConnectionButton
+            connectionType={connection.type}
+            form={form}
+            connectionId={connection.id}
+          />
+        )}
         <div className="flex-1" />
         <Button variant="white" onClick={onClose}>
           {t("Cancel")}

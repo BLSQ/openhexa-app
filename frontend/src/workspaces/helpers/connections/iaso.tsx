@@ -1,11 +1,10 @@
-import { FormInstance } from "core/hooks/useForm";
 import iasoIcon from "public/images/iaso.svg";
-import { ConnectionForm } from "./utils";
+import { ConnectionFormProps } from "./utils";
+import SecretField from "./SecretField";
 import { useTranslation } from "next-i18next";
 import Field from "core/components/forms/Field/Field";
 
-function IASOForm(props: { form: FormInstance<ConnectionForm> }) {
-  const { form } = props;
+function IASOForm({ form, editing }: ConnectionFormProps) {
   const { t } = useTranslation();
 
   return (
@@ -33,13 +32,12 @@ function IASOForm(props: { form: FormInstance<ConnectionForm> }) {
         fullWidth
       />
 
-      <Field
-        onChange={form.handleInputChange}
-        value={form.formData.password}
+      <SecretField
+        form={form}
+        editing={editing}
         name="password"
         label={t("Password")}
         required
-        fullWidth
       />
     </>
   );

@@ -42,3 +42,12 @@ A unique identifier is added to the connection based on the connection's name.
 Custom connections are useful for storing credentials for systems that OpenHEXA doesn't support natively.
 
 Like built-in connections, custom connections have a name and an optional description. You can add any number of fields to your custom connection and flag them as secret if they contain sensitive information (like passwords or API tokens).
+
+## Secret fields
+
+Secret values can be written but never read back in the web interface:
+
+- When you edit a connection, secret fields start empty. Leave them empty to keep the current value, or type a new one to replace it.
+- To make a secret field plain again, you must enter a new value.
+- To change the URL, host or port of a DHIS2, Iaso or PostgreSQL connection, you must enter its secret values again. This prevents stored secrets from being sent to another server.
+- Use **Test connection** when you create or edit a connection to check your values before saving. Secret fields left empty are tested with their current value.
