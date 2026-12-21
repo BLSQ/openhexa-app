@@ -1,7 +1,12 @@
 from unittest.mock import ANY, MagicMock, patch
 
+from django.core.signing import Signer
+
 from hexa.core.test import GraphQLTestCase
+from hexa.notebooks.models import NotebookSession
+from hexa.pipelines.models import Pipeline, PipelineRunState, PipelineRunTrigger
 from hexa.user_management.models import User
+from hexa.workspaces.authentication import NotebookToken, WorkspaceToken
 from hexa.workspaces.models import (
     Connection,
     ConnectionType,
@@ -9,6 +14,17 @@ from hexa.workspaces.models import (
     WorkspaceMembershipRole,
 )
 from hexa.workspaces.tests.testutils import create_workspace
+
+CONNECTION_FIELDS_QUERY = """
+    query connection($id: UUID!) {
+        connection(id: $id) {
+            fields {
+                code
+                value
+            }
+        }
+    }
+"""
 
 
 class ConnectionTest(GraphQLTestCase):
@@ -249,7 +265,7 @@ class ConnectionTest(GraphQLTestCase):
                         {
                             "code": "password",
                             "secret": True,
-                            "value": "pA$$",
+                            "value": None,
                         },
                     ],
                 },
@@ -380,9 +396,7 @@ class ConnectionTest(GraphQLTestCase):
                 "connection": {
                     "name": "DB (updated)",
                     "description": "Connection's description",
-                    "fields": [
-                        {"code": "url", "secret": True, "value": "http://otherhost"}
-                    ],
+                    "fields": [{"code": "url", "secret": True, "value": None}],
                 },
             },
             r["data"]["updateConnection"],
@@ -608,7 +622,7 @@ class ConnectionTest(GraphQLTestCase):
                         },
                         {
                             "code": "password",
-                            "value": "pA$$",
+                            "value": None,
                             "secret": True,
                         },
                     ]
@@ -625,6 +639,55 @@ class ConnectionTest(GraphQLTestCase):
                 {"code": "password", "value": "pA$$", "secret": True},
             ],
         )
+
+    def query_fields(self, headers={}):
+        r = self.run_query(
+            CONNECTION_FIELDS_QUERY,
+            {"id": str(self.WORKSPACE_CONNECTION.id)},
+            headers=headers,
+        )
+        return {f["code"]: f["value"] for f in r["data"]["connection"]["fields"]}
+
+    def test_secret_value_hidden_from_workspace_token(self):
+        self.set_secret_fields()
+        token = WorkspaceToken.issue(
+            user=self.USER_SABRINA,
+            workspace=self.WORKSPACE,
+            membership=self.WORKSPACE_MEMBERSHIP_SABRINA,
+        )
+
+        fields = self.query_fields({"HTTP_AUTHORIZATION": f"Bearer {token.sign()}"})
+
+        self.assertEqual({"url": "http://localhost", "password": None}, fields)
+
+    @patch("hexa.workspaces.authentication.server_ready", return_value=True)
+    def test_secret_value_given_to_notebook_of_the_workspace(self, _):
+        self.set_secret_fields()
+        session, key = NotebookSession.objects.start(
+            user=self.USER_SABRINA, workspace=self.WORKSPACE
+        )
+        token = NotebookToken(session, key)
+
+        fields = self.query_fields({"HTTP_AUTHORIZATION": f"Bearer {token.sign()}"})
+
+        self.assertEqual({"url": "http://localhost", "password": "pA$$"}, fields)
+
+    def test_secret_value_given_to_pipeline_run_of_the_workspace(self):
+        self.set_secret_fields()
+        pipeline = Pipeline.objects.create(workspace=self.WORKSPACE, code="p")
+        pipeline.upload_new_version(
+            self.USER_SABRINA, zipfile=b"", parameters=[], name="v1"
+        )
+        run = pipeline.run(
+            self.USER_SABRINA, pipeline.last_version, PipelineRunTrigger.MANUAL, {}
+        )
+        run.state = PipelineRunState.RUNNING
+        run.save()
+        token = Signer().sign_object(str(run.access_token))
+
+        fields = self.query_fields({"HTTP_AUTHORIZATION": f"Bearer {token}"})
+
+        self.assertEqual({"url": "http://localhost", "password": "pA$$"}, fields)
 
     def test_update_connection_secret_to_plain_requires_value(self):
         self.client.force_login(self.USER_SABRINA)
