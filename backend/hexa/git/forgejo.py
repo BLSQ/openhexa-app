@@ -571,10 +571,26 @@ class ForgejoClient(GitClient):
 
 
 _forgejo_client: ForgejoClient | None = None
+_forgejo_read_client: ForgejoClient | None = None
 
 
-def get_forgejo_client() -> GitClient:
-    global _forgejo_client
+def get_forgejo_client(*, read_only: bool = False) -> GitClient:
+    """The client for the Forgejo server.
+
+    With `read_only`, it authenticates with GIT_SERVER_READ_TOKEN, which can only read
+    repositories, so a request a user manages to steer cannot reach the admin API or write.
+    Until that token is set, it falls back to the admin client.
+    """
+    global _forgejo_client, _forgejo_read_client
+    if read_only and settings.GIT_SERVER_READ_TOKEN:
+        if _forgejo_read_client is None:
+            _forgejo_read_client = ForgejoClient(
+                url=settings.GIT_SERVER_URL,
+                username=settings.GIT_SERVER_ADMIN_USERNAME,
+                password="",
+                token=settings.GIT_SERVER_READ_TOKEN,
+            )
+        return _forgejo_read_client
     if _forgejo_client is None:
         _forgejo_client = ForgejoClient(
             url=settings.GIT_SERVER_URL,
