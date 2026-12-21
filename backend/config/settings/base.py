@@ -640,6 +640,16 @@ NOTEBOOK_SECRETS_EXPIRE_SECONDS = int(
     os.environ.get("NOTEBOOK_SECRETS_EXPIRE_SECONDS", 24 * 60 * 60)  # 24 hours
 )
 
+# Pathways' web apps read their Strapi token from the API in the browser, so these
+# connections keep the rule from before HEXA-1982: workspace editors and admins can
+# read their secrets. Unset it once Pathways stops doing so. Comma-separated, empty by
+# default: never list a slug here that is not needed, as it applies to every workspace.
+CONNECTION_SLUGS_WITH_READABLE_SECRETS = [
+    slug.strip()
+    for slug in os.environ.get("CONNECTION_SLUGS_WITH_READABLE_SECRETS", "").split(",")
+    if slug.strip()
+]
+
 GRAPHQL_DEFAULT_PAGE_SIZE = 10
 GRAPHQL_MAX_PAGE_SIZE = 10_000
 

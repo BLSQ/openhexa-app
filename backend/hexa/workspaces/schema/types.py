@@ -403,13 +403,18 @@ def resolve_connection_field_value(obj: ConnectionField, info, **kwargs):
 def _may_read_secrets(request: HttpRequest, connection: Connection) -> bool:
     """Whether the request may read the secret values of `connection`.
 
-    Only pipeline runs and notebooks of its workspace may. Other workspace tokens get an
+    Only pipeline runs and notebooks of its workspace may, and the editors of connections
+    listed in `CONNECTION_SLUGS_WITH_READABLE_SECRETS`. Other workspace tokens get an
     error rather than False, so that SDKs tell their users why.
     """
     if isinstance(request.user, PipelineRunUser):
         return (
             request.user.pipeline_run.pipeline.workspace_id == connection.workspace_id
         )
+    if connection.slug in settings.CONNECTION_SLUGS_WITH_READABLE_SECRETS and (
+        request.user.has_perm("workspaces.update_connection", connection)
+    ):
+        return True
     token = getattr(request, "workspace_token", None)
     if token is None:
         return False

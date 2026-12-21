@@ -1,5 +1,6 @@
 from unittest.mock import ANY, MagicMock, patch
 
+from django.conf import settings
 from django.core.signing import Signer
 
 from hexa.core.test import GraphQLTestCase
@@ -641,22 +642,68 @@ class ConnectionTest(GraphQLTestCase):
         )
 
     def query_fields(self, headers={}):
-        r = self.run_query(
+        r = self.query_connection(headers)
+        return {f["code"]: f["value"] for f in r["data"]["connection"]["fields"]}
+
+    def query_connection(self, headers={}):
+        return self.run_query(
             CONNECTION_FIELDS_QUERY,
             {"id": str(self.WORKSPACE_CONNECTION.id)},
             headers=headers,
         )
-        return {f["code"]: f["value"] for f in r["data"]["connection"]["fields"]}
 
-    def test_secret_value_hidden_from_workspace_token(self):
-        self.set_secret_fields()
+    def workspace_token_headers(self, user, membership):
         token = WorkspaceToken.issue(
-            user=self.USER_SABRINA,
-            workspace=self.WORKSPACE,
-            membership=self.WORKSPACE_MEMBERSHIP_SABRINA,
+            user=user, workspace=self.WORKSPACE, membership=membership
+        )
+        return {"HTTP_AUTHORIZATION": f"Bearer {token.sign()}"}
+
+    def test_secret_value_from_workspace_token_raises_where_to_find_it(self):
+        self.set_secret_fields()
+
+        r = self.query_connection(
+            self.workspace_token_headers(
+                self.USER_SABRINA, self.WORKSPACE_MEMBERSHIP_SABRINA
+            )
         )
 
-        fields = self.query_fields({"HTTP_AUTHORIZATION": f"Bearer {token.sign()}"})
+        fields = {f["code"]: f["value"] for f in r["data"]["connection"]["fields"]}
+        self.assertEqual({"url": "http://localhost", "password": None}, fields)
+        self.assertEqual(1, len(r["errors"]))
+        self.assertEqual(
+            "SECRET_VALUE_UNAVAILABLE", r["errors"][0]["extensions"]["code"]
+        )
+        self.assertIn("workspace.yaml", r["errors"][0]["message"])
+
+    def test_secret_value_hidden_from_session_without_error(self):
+        self.set_secret_fields()
+        self.client.force_login(self.USER_SABRINA)
+
+        r = self.query_connection()
+
+        self.assertNotIn("errors", r)
+        fields = {f["code"]: f["value"] for f in r["data"]["connection"]["fields"]}
+        self.assertEqual({"url": "http://localhost", "password": None}, fields)
+
+    def test_readable_secrets_connection_gives_value_to_editors(self):
+        self.set_secret_fields()
+        self.client.force_login(self.USER_REBECCA)
+
+        with self.settings(
+            CONNECTION_SLUGS_WITH_READABLE_SECRETS=[self.WORKSPACE_CONNECTION.slug]
+        ):
+            fields = self.query_fields()
+
+        self.assertEqual({"url": "http://localhost", "password": "pA$$"}, fields)
+
+    def test_readable_secrets_connection_hides_value_from_viewers(self):
+        self.set_secret_fields()
+        self.client.force_login(self.USER_VIEWER)
+
+        with self.settings(
+            CONNECTION_SLUGS_WITH_READABLE_SECRETS=[self.WORKSPACE_CONNECTION.slug]
+        ):
+            fields = self.query_fields()
 
         self.assertEqual({"url": "http://localhost", "password": None}, fields)
 
@@ -671,6 +718,9 @@ class ConnectionTest(GraphQLTestCase):
         fields = self.query_fields({"HTTP_AUTHORIZATION": f"Bearer {token.sign()}"})
 
         self.assertEqual({"url": "http://localhost", "password": "pA$$"}, fields)
+
+    def test_no_connection_has_readable_secrets_by_default(self):
+        self.assertEqual([], settings.CONNECTION_SLUGS_WITH_READABLE_SECRETS)
 
     def test_secret_value_given_to_pipeline_run_of_the_workspace(self):
         self.set_secret_fields()
