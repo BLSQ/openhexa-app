@@ -14,6 +14,7 @@ from hexa.git.exceptions import (
     GitError,
     GitFileNotFound,
     GitFileTooLarge,
+    GitRefNotFound,
     GitServerUnavailable,
 )
 
@@ -84,8 +85,11 @@ def _ref_segment(ref: str) -> str:
     """Encode a ref or commit sha as a single URL path segment.
 
     Refs reach the client from API callers. Unencoded, `/`, `?` or `#` in one would let it
-    point the admin-authenticated request at another Forgejo endpoint or repository.
+    point the admin-authenticated request at another Forgejo endpoint or repository. `.` and
+    `..` survive the encoding, so they are refused rather than sent.
     """
+    if ref in ("", ".", ".."):
+        raise GitRefNotFound(ref)
     return quote(ref, safe="")
 
 
@@ -568,6 +572,8 @@ class ForgejoClient(GitClient):
                 f"/repos/{org_slug}/{repo_name}/git/commits/{_ref_segment(sha)}",
             )
             return True
+        except GitRefNotFound:
+            return False
         except ForgejoAPIError as e:
             if e.status_code == 404:
                 return False

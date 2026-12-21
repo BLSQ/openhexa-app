@@ -8,6 +8,7 @@ from django.db import IntegrityError, transaction
 from django.http import HttpRequest
 
 from hexa.analytics.api import track
+from hexa.files.utils import is_safe_path
 from hexa.git.enums import FileEncoding
 from hexa.git.forgejo import ForgejoAPIError
 from hexa.superset.models import SupersetInstance
@@ -288,6 +289,9 @@ def resolve_edit_webapp_file(_, info, **kwargs):
         git_webapp = GitWebapp.objects.get(pk=webapp.pk)
     except GitWebapp.DoesNotExist:
         return {"success": False, "errors": ["TYPE_MISMATCH"], "webapp": None}
+
+    if not is_safe_path(input["path"]):
+        return {"success": False, "errors": ["PATH_NOT_FOUND"], "webapp": None}
 
     try:
         git_webapp.edit_file(

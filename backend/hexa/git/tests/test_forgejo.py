@@ -9,7 +9,12 @@ import requests
 import responses
 from django.test import TestCase, override_settings
 
-from hexa.git.exceptions import GitFileNotFound, GitFileTooLarge, GitServerUnavailable
+from hexa.git.exceptions import (
+    GitFileNotFound,
+    GitFileTooLarge,
+    GitRefNotFound,
+    GitServerUnavailable,
+)
 from hexa.git.forgejo import (
     MAX_INLINE_BLOB_SIZE,
     REQUEST_TIMEOUT,
@@ -471,6 +476,28 @@ class ForgejoClientPathTraversalTest(TestCase):
             self._client().stream_file(
                 "my-repo", "../../other-org/other-repo/raw/a.js", org_slug="my-org"
             )
+
+        self.assertEqual(len(responses.calls), 0)
+
+
+class ForgejoClientDotRefTest(TestCase):
+    """`.` and `..` survive URL encoding, so they are refused before any request."""
+
+    def _client(self):
+        return ForgejoClient(url=FORGEJO_URL, username=USERNAME, password=PASSWORD)
+
+    @responses.activate
+    def test_dot_and_empty_refs_are_refused(self):
+        client = self._client()
+        for ref in ["", ".", ".."]:
+            with self.subTest(ref=ref):
+                with self.assertRaises(GitRefNotFound):
+                    client.get_commit("my-org", "my-repo", ref)
+                with self.assertRaises(GitRefNotFound):
+                    client.get_commit_diff("my-org", "my-repo", ref)
+                with self.assertRaises(GitRefNotFound):
+                    client.get_files_tree("my-repo", ref, org_slug="my-org")
+                self.assertFalse(client.commit_exists("my-org", "my-repo", ref))
 
         self.assertEqual(len(responses.calls), 0)
 
