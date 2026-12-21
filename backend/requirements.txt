@@ -541,7 +541,7 @@ regex==2024.11.6
     #   -r requirements.in
     #   openhexa-toolbox
     #   tiktoken
-requests==2.33.0
+requests==2.34.2
     # via
     #   -r requirements.in
     #   azure-core
