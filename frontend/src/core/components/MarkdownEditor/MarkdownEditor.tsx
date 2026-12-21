@@ -33,6 +33,7 @@ import "@mdxeditor/editor/style.css";
 import clsx from "clsx";
 import MarkdownContent from "../MarkdownContent";
 import styles from "./MarkdownEditor.module.css";
+import { rawHtmlAsTextPlugin } from "./rawHtmlAsTextPlugin";
 import { useMemo } from "react";
 
 const CODE_BLOCK_LANGUAGES: Record<string, string> = {
@@ -99,6 +100,7 @@ const MarkdownEditor = ({
       linkDialogPlugin(),
       markdownShortcutPlugin(),
       imagePlugin({ disableImageResize: false }),
+      rawHtmlAsTextPlugin(),
       toolbarPlugin({
         toolbarClassName: styles.toolbar,
         toolbarContents: () => (
