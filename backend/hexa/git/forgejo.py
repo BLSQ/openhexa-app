@@ -80,6 +80,26 @@ def _failure_detail(response: requests.Response) -> str:
     return response.text
 
 
+def _ref_segment(ref: str) -> str:
+    """Encode a ref or commit sha as a single URL path segment.
+
+    Refs reach the client from API callers. Unencoded, `/`, `?` or `#` in one would let it
+    point the admin-authenticated request at another Forgejo endpoint or repository.
+    """
+    return quote(ref, safe="")
+
+
+def _file_path(path: str) -> str:
+    """Encode a repository file path for a URL, refusing dot and empty segments.
+
+    The HTTP client collapses `..` segments before sending, so they would climb out of the
+    repository; no file in a git tree can have such a path anyway.
+    """
+    if any(segment in ("", ".", "..") for segment in path.split("/")):
+        raise GitFileNotFound(path)
+    return quote(path, safe="/")
+
+
 class ForgejoClient(GitClient):
     def __init__(
         self, *, url: str, username: str, password: str, token: str | None = None
@@ -276,7 +296,7 @@ class ForgejoClient(GitClient):
         org_slug = org_slug or self._username
         response = self._request(
             "GET",
-            f"/repos/{org_slug}/{repo_name}/git/trees/{ref}",
+            f"/repos/{org_slug}/{repo_name}/git/trees/{_ref_segment(ref)}",
             params={"recursive": "true"},
         )
         return response.json().get("tree", [])
@@ -290,10 +310,11 @@ class ForgejoClient(GitClient):
         org_slug: str | None = None,
     ) -> bytes:
         org_slug = org_slug or self._username
+        file_path = _file_path(path)
         try:
             response = self._request(
                 "GET",
-                f"/repos/{org_slug}/{repo_name}/contents/{quote(path, safe='/')}",
+                f"/repos/{org_slug}/{repo_name}/contents/{file_path}",
                 params={"ref": ref},
             )
         except ForgejoAPIError as e:
@@ -317,7 +338,7 @@ class ForgejoClient(GitClient):
         headers: dict[str, str] | None = None,
     ) -> requests.Response:
         org_slug = org_slug or self._username
-        url = f"{self._url}/api/v1/repos/{org_slug}/{repo_name}/raw/{quote(path, safe='/')}"
+        url = f"{self._url}/api/v1/repos/{org_slug}/{repo_name}/raw/{_file_path(path)}"
         response = self._send(
             "GET",
             url,
@@ -518,7 +539,7 @@ class ForgejoClient(GitClient):
         org_slug = org_slug or self._username
         response = self._request(
             "GET",
-            f"/repos/{org_slug}/{repo_name}/archive/{quote(ref, safe='')}.zip",
+            f"/repos/{org_slug}/{repo_name}/archive/{_ref_segment(ref)}.zip",
         )
         with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
             # Entries sit under a top-level `<repo>/` directory.
@@ -530,19 +551,22 @@ class ForgejoClient(GitClient):
 
     def get_commit(self, org_slug: str, repo_name: str, sha: str) -> dict:
         response = self._request(
-            "GET", f"/repos/{org_slug}/{repo_name}/git/commits/{sha}"
+            "GET", f"/repos/{org_slug}/{repo_name}/git/commits/{_ref_segment(sha)}"
         )
         return _commit_summary(response.json(), fallback_id=sha)
 
     def get_commit_diff(self, org_slug: str, repo_name: str, sha: str) -> str:
         response = self._request(
-            "GET", f"/repos/{org_slug}/{repo_name}/git/commits/{sha}.diff"
+            "GET", f"/repos/{org_slug}/{repo_name}/git/commits/{_ref_segment(sha)}.diff"
         )
         return response.text
 
     def commit_exists(self, org_slug: str, repo_name: str, sha: str) -> bool:
         try:
-            self._request("GET", f"/repos/{org_slug}/{repo_name}/git/commits/{sha}")
+            self._request(
+                "GET",
+                f"/repos/{org_slug}/{repo_name}/git/commits/{_ref_segment(sha)}",
+            )
             return True
         except ForgejoAPIError as e:
             if e.status_code == 404:

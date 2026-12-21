@@ -391,6 +391,90 @@ class ForgejoClientUnavailableTest(TestCase):
         self.assertNotIsInstance(ctx.exception, GitServerUnavailable)
 
 
+class ForgejoClientPathTraversalTest(TestCase):
+    """User-supplied refs and paths must not move the admin-authenticated request
+    out of the repository it was made for.
+    """
+
+    REPO_PREFIX = "/api/v1/repos/my-org/my-repo/"
+    TRAVERSAL = "../../../../../repos/search?limit=50#"
+
+    def _client(self):
+        return ForgejoClient(url=FORGEJO_URL, username=USERNAME, password=PASSWORD)
+
+    def _requested_path(self):
+        return requests.utils.urlparse(responses.calls[0].request.url).path
+
+    @responses.activate
+    def test_commit_diff_ref_stays_in_the_repository(self):
+        responses.get(re.compile(r".*"), body="", status=404)
+
+        with self.assertRaises(ForgejoAPIError):
+            self._client().get_commit_diff("my-org", "my-repo", self.TRAVERSAL)
+
+        self.assertTrue(
+            self._requested_path().startswith(f"{self.REPO_PREFIX}git/commits/")
+        )
+        self.assertEqual(
+            requests.utils.urlparse(responses.calls[0].request.url).query, ""
+        )
+
+    @responses.activate
+    def test_commit_ref_stays_in_the_repository(self):
+        responses.get(re.compile(r".*"), json={}, status=404)
+
+        with self.assertRaises(ForgejoAPIError):
+            self._client().get_commit("my-org", "my-repo", self.TRAVERSAL)
+
+        self.assertTrue(
+            self._requested_path().startswith(f"{self.REPO_PREFIX}git/commits/")
+        )
+
+    @responses.activate
+    def test_commit_exists_ref_stays_in_the_repository(self):
+        responses.get(re.compile(r".*"), json={}, status=404)
+
+        self.assertFalse(
+            self._client().commit_exists("my-org", "my-repo", self.TRAVERSAL)
+        )
+        self.assertTrue(
+            self._requested_path().startswith(f"{self.REPO_PREFIX}git/commits/")
+        )
+
+    @responses.activate
+    def test_files_tree_ref_stays_in_the_repository(self):
+        responses.get(re.compile(r".*"), json={}, status=404)
+
+        with self.assertRaises(ForgejoAPIError):
+            self._client().get_files_tree("my-repo", self.TRAVERSAL, org_slug="my-org")
+
+        self.assertTrue(
+            self._requested_path().startswith(f"{self.REPO_PREFIX}git/trees/")
+        )
+
+    @responses.activate
+    def test_get_file_refuses_a_path_that_climbs_out(self):
+        for path in [
+            "../../../other-org/other-repo/contents/query.sql",
+            "src/../../other-repo/contents/x",
+            "./index.html",
+            "/etc/passwd",
+        ]:
+            with self.subTest(path=path), self.assertRaises(GitFileNotFound):
+                self._client().get_file("my-repo", path, "main", org_slug="my-org")
+
+        self.assertEqual(len(responses.calls), 0)
+
+    @responses.activate
+    def test_stream_file_refuses_a_path_that_climbs_out(self):
+        with self.assertRaises(GitFileNotFound):
+            self._client().stream_file(
+                "my-repo", "../../other-org/other-repo/raw/a.js", org_slug="my-org"
+            )
+
+        self.assertEqual(len(responses.calls), 0)
+
+
 class ForgejoClientCommitFilesTest(TestCase):
     @responses.activate
     def test_commit_files_create(self):
