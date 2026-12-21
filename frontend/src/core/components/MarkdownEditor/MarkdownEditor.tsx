@@ -1,4 +1,5 @@
 import {
+  addSyntaxExtension$,
   BlockTypeSelect,
   BoldItalicUnderlineToggles,
   ChangeAdmonitionType,
@@ -23,6 +24,7 @@ import {
   MDXEditor,
   MDXEditorProps,
   quotePlugin,
+  realmPlugin,
   Separator,
   StrikeThroughSupSubToggles,
   thematicBreakPlugin,
@@ -33,7 +35,6 @@ import "@mdxeditor/editor/style.css";
 import clsx from "clsx";
 import MarkdownContent from "../MarkdownContent";
 import styles from "./MarkdownEditor.module.css";
-import { rawHtmlAsTextPlugin } from "./rawHtmlAsTextPlugin";
 import { useMemo } from "react";
 
 const CODE_BLOCK_LANGUAGES: Record<string, string> = {
@@ -52,6 +53,18 @@ function normalizeCodeBlockLanguages(markdown: string): string {
     return "```txt";
   });
 }
+
+/**
+ * Makes the markdown parser read HTML as plain text, as MDXEditor's own `mdxMd`
+ * extension does. `suppressHtmlProcessing` alone still yields HTML nodes, which
+ * the editor stops loading at and the image plugin handles on its own.
+ */
+const disableRawHtmlPlugin = realmPlugin({
+  init: (realm) =>
+    realm.pubIn({
+      [addSyntaxExtension$]: { disable: { null: ["htmlFlow", "htmlText"] } },
+    }),
+});
 
 export type MarkdownEditorProps = MDXEditorProps & {
   sm?: boolean;
@@ -100,7 +113,7 @@ const MarkdownEditor = ({
       linkDialogPlugin(),
       markdownShortcutPlugin(),
       imagePlugin({ disableImageResize: false }),
-      rawHtmlAsTextPlugin(),
+      disableRawHtmlPlugin(),
       toolbarPlugin({
         toolbarClassName: styles.toolbar,
         toolbarContents: () => (
