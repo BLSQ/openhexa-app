@@ -2,12 +2,14 @@ import time
 from datetime import timedelta
 from unittest.mock import patch
 
+import requests
 from django.conf import settings
 from django.core.signing import Signer
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from hexa.notebooks.models import NotebookSession
+from hexa.security_events.models import SecurityEvent, SecurityEventType
 from hexa.user_management.models import (
     Organization,
     OrganizationMembership,
@@ -20,7 +22,10 @@ from hexa.workspaces.authentication import (
     NotebookToken,
     WorkspaceToken,
 )
+from hexa.workspaces.errors import SecretValueUnavailable
 from hexa.workspaces.models import (
+    Connection,
+    ConnectionType,
     WorkspaceMembership,
     WorkspaceMembershipRole,
 )
@@ -212,20 +217,62 @@ class NotebookTokenTest(TestCase):
             organization=cls.ORG, user=cls.ADMIN, role=OrganizationMembershipRole.ADMIN
         )
         cls.EDITOR = User.objects.create_user("nb-editor@openhexa.org", "password")
-        cls.WORKSPACE = create_workspace(
-            cls.ADMIN, name="Notebook Workspace", organization=cls.ORG
+        cls.WORKSPACE, cls.OTHER_WORKSPACE = (
+            create_workspace(cls.ADMIN, name=name, organization=cls.ORG)
+            for name in ("Notebook Workspace", "Other Workspace")
         )
-        cls.MEMBERSHIP = WorkspaceMembership.objects.create(
-            workspace=cls.WORKSPACE,
-            user=cls.EDITOR,
-            role=WorkspaceMembershipRole.EDITOR,
+        cls.MEMBERSHIP, _ = (
+            WorkspaceMembership.objects.create(
+                workspace=workspace,
+                user=cls.EDITOR,
+                role=WorkspaceMembershipRole.EDITOR,
+            )
+            for workspace in (cls.WORKSPACE, cls.OTHER_WORKSPACE)
         )
+        cls.CONNECTION, cls.OTHER_CONNECTION = (
+            Connection.objects.create(
+                workspace=workspace,
+                user=cls.ADMIN,
+                name="Api",
+                slug="api",
+                connection_type=ConnectionType.CUSTOM,
+            )
+            for workspace in (cls.WORKSPACE, cls.OTHER_WORKSPACE)
+        )
+
+    def setUp(self):
+        patcher = patch(
+            "hexa.workspaces.authentication.server_ready", return_value=True
+        )
+        self.server_ready = patcher.start()
+        self.addCleanup(patcher.stop)
 
     def start_server(self):
         session, key = NotebookSession.objects.start(
             user=self.EDITOR, workspace=self.WORKSPACE
         )
         return NotebookToken(session, key).sign()
+
+    def assert_secret_refused(self, signed, reason, connection=None):
+        token = WorkspaceToken.authenticate(signed)
+        connection = connection or self.CONNECTION
+        for _ in range(2):
+            with self.assertRaises(SecretValueUnavailable):
+                token.authorize_secret_read(connection)
+
+        event = SecurityEvent.objects.get(
+            type=SecurityEventType.CONNECTION_SECRET_REFUSED,
+            details__token_fingerprint=token.fingerprint,
+        )
+        self.assertEqual(
+            (event.target_id, event.details["reason"], event.details["token_type"]),
+            (str(connection.id), reason, token.TYPE),
+        )
+        self.assertFalse(
+            SecurityEvent.objects.filter(
+                type=SecurityEventType.CONNECTION_SECRET_READ
+            ).exists()
+        )
 
     def test_round_trip(self):
         token = WorkspaceToken.authenticate(self.start_server())
@@ -299,3 +346,61 @@ class NotebookTokenTest(TestCase):
         ):
             with self.subTest(raw=raw):
                 self.assertIsNone(NotebookToken.key_of(raw))
+
+    def test_secret_read_is_checked_and_recorded_once_per_connection(self):
+        token = WorkspaceToken.authenticate(self.start_server())
+
+        token.authorize_secret_read(self.CONNECTION)
+        token.authorize_secret_read(self.CONNECTION)
+
+        self.server_ready.assert_called_once_with(
+            self.EDITOR.email, self.WORKSPACE.slug, timeout=NotebookToken.HUB_TIMEOUT
+        )
+        event = SecurityEvent.objects.get(type=SecurityEventType.CONNECTION_SECRET_READ)
+        self.assertEqual(
+            (event.workspace_id, event.target_id, event.details["slug"]),
+            (self.WORKSPACE.id, str(self.CONNECTION.id), "api"),
+        )
+
+    def test_secrets_of_another_workspace_are_refused(self):
+        self.assert_secret_refused(
+            self.start_server(), "other_workspace", self.OTHER_CONNECTION
+        )
+
+    def test_secrets_are_refused_to_a_user_who_became_viewer(self):
+        signed = self.start_server()
+        self.MEMBERSHIP.role = WorkspaceMembershipRole.VIEWER
+        self.MEMBERSHIP.save()
+
+        self.assert_secret_refused(signed, "no_notebook_permission")
+
+    def test_secrets_are_refused_when_the_server_started_too_long_ago(self):
+        signed = self.start_server()
+        NotebookSession.objects.update(
+            started_at=timezone.now()
+            - timedelta(seconds=settings.NOTEBOOK_SECRETS_EXPIRE_SECONDS + 1)
+        )
+
+        self.assert_secret_refused(signed, "expired")
+
+    def test_secrets_are_refused_when_the_server_is_stopped(self):
+        self.server_ready.return_value = False
+
+        self.assert_secret_refused(self.start_server(), "server_not_running")
+
+    def test_secrets_are_refused_when_the_hub_is_unreachable(self):
+        self.server_ready.side_effect = requests.ConnectionError
+
+        self.assert_secret_refused(self.start_server(), "hub_unreachable")
+
+    def test_other_tokens_cannot_read_secrets(self):
+        for membership in (self.MEMBERSHIP, None):
+            with self.subTest(membership=membership):
+                self.assert_secret_refused(
+                    WorkspaceToken.issue(
+                        user=self.EDITOR,
+                        workspace=self.WORKSPACE,
+                        membership=membership,
+                    ).sign(),
+                    "not_a_notebook",
+                )

@@ -16,7 +16,9 @@ class SecretValueUnavailable(PermissionDenied):
         "define the connection in workspace.yaml or as environment variables."
     )
 
-    def __init__(self, connection_slug: str, hint: str | None = None):
+    def __init__(self, connection_slug: str, reason: str, hint: str | None = None):
+        # Recorded in the security event of the refusal, never shown to the user
+        self.reason = reason
         super().__init__(
             f"The secret fields of connection '{connection_slug}' cannot be read with "
             f"this token. {hint or self.DEFAULT_HINT}"

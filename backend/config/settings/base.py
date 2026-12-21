@@ -635,6 +635,10 @@ HUB_API_TOKEN = os.environ.get("HUB_API_TOKEN", "")
 NOTEBOOK_TOKEN_EXPIRE_SECONDS = int(
     os.environ.get("NOTEBOOK_TOKEN_EXPIRE_SECONDS", 7 * 24 * 60 * 60)  # 7 days
 )
+# How long after its start a notebook server can read connection secrets
+NOTEBOOK_SECRETS_EXPIRE_SECONDS = int(
+    os.environ.get("NOTEBOOK_SECRETS_EXPIRE_SECONDS", 24 * 60 * 60)  # 24 hours
+)
 
 GRAPHQL_DEFAULT_PAGE_SIZE = 10
 GRAPHQL_MAX_PAGE_SIZE = 10_000

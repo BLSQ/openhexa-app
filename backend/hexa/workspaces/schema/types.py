@@ -403,7 +403,9 @@ def resolve_connection_field_value(obj: ConnectionField, info, **kwargs):
         and request.user.pipeline_run.pipeline.workspace == obj.connection.workspace
     ):
         return obj.value
-    if request.user.has_perm("workspaces.update_connection", obj.connection):
+    token = getattr(request, "workspace_token", None)
+    if token is not None:
+        token.authorize_secret_read(obj.connection)
         return obj.value
 
 
