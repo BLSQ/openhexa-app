@@ -402,7 +402,9 @@ class ForgejoClientPathTraversalTest(TestCase):
     """
 
     REPO_PREFIX = "/api/v1/repos/my-org/my-repo/"
-    TRAVERSAL = "../../../../../repos/search?limit=50#"
+    # Refs with `..` are refused before sending (ForgejoClientRefTest); this one tries to
+    # add its own query and cut off the rest of the URL instead.
+    QUERY_INJECTION = "main?limit=50#"
 
     def _client(self):
         return ForgejoClient(url=FORGEJO_URL, username=USERNAME, password=PASSWORD)
@@ -415,7 +417,7 @@ class ForgejoClientPathTraversalTest(TestCase):
         responses.get(re.compile(r".*"), body="", status=404)
 
         with self.assertRaises(ForgejoAPIError):
-            self._client().get_commit_diff("my-org", "my-repo", self.TRAVERSAL)
+            self._client().get_commit_diff("my-org", "my-repo", self.QUERY_INJECTION)
 
         self.assertTrue(
             self._requested_path().startswith(f"{self.REPO_PREFIX}git/commits/")
@@ -429,7 +431,7 @@ class ForgejoClientPathTraversalTest(TestCase):
         responses.get(re.compile(r".*"), json={}, status=404)
 
         with self.assertRaises(ForgejoAPIError):
-            self._client().get_commit("my-org", "my-repo", self.TRAVERSAL)
+            self._client().get_commit("my-org", "my-repo", self.QUERY_INJECTION)
 
         self.assertTrue(
             self._requested_path().startswith(f"{self.REPO_PREFIX}git/commits/")
@@ -440,7 +442,7 @@ class ForgejoClientPathTraversalTest(TestCase):
         responses.get(re.compile(r".*"), json={}, status=404)
 
         self.assertFalse(
-            self._client().commit_exists("my-org", "my-repo", self.TRAVERSAL)
+            self._client().commit_exists("my-org", "my-repo", self.QUERY_INJECTION)
         )
         self.assertTrue(
             self._requested_path().startswith(f"{self.REPO_PREFIX}git/commits/")
@@ -451,7 +453,9 @@ class ForgejoClientPathTraversalTest(TestCase):
         responses.get(re.compile(r".*"), json={}, status=404)
 
         with self.assertRaises(ForgejoAPIError):
-            self._client().get_files_tree("my-repo", self.TRAVERSAL, org_slug="my-org")
+            self._client().get_files_tree(
+                "my-repo", self.QUERY_INJECTION, org_slug="my-org"
+            )
 
         self.assertTrue(
             self._requested_path().startswith(f"{self.REPO_PREFIX}git/trees/")
@@ -480,16 +484,27 @@ class ForgejoClientPathTraversalTest(TestCase):
         self.assertEqual(len(responses.calls), 0)
 
 
-class ForgejoClientDotRefTest(TestCase):
-    """`.` and `..` survive URL encoding, so they are refused before any request."""
+class ForgejoClientRefTest(TestCase):
+    """Refs with a dot or empty segment are refused before any request; others are sent
+    as one encoded segment.
+    """
 
     def _client(self):
         return ForgejoClient(url=FORGEJO_URL, username=USERNAME, password=PASSWORD)
 
     @responses.activate
-    def test_dot_and_empty_refs_are_refused(self):
+    def test_refs_with_a_dot_or_empty_segment_are_refused(self):
         client = self._client()
-        for ref in ["", ".", ".."]:
+        for ref in [
+            "",
+            ".",
+            "..",
+            "feature/../main",
+            "feature//x",
+            "./main",
+            "main/",
+            "../../../../../repos/search?limit=50#",
+        ]:
             with self.subTest(ref=ref):
                 with self.assertRaises(GitRefNotFound):
                     client.get_commit("my-org", "my-repo", ref)
@@ -500,6 +515,40 @@ class ForgejoClientDotRefTest(TestCase):
                 self.assertFalse(client.commit_exists("my-org", "my-repo", ref))
 
         self.assertEqual(len(responses.calls), 0)
+
+    @responses.activate
+    def test_branch_with_a_slash_is_sent_as_one_segment(self):
+        responses.get(re.compile(r".*"), json={"tree": []}, status=200)
+
+        self._client().get_files_tree("my-repo", "feature/new-ui", org_slug="my-org")
+        self._client().get_commit("my-org", "my-repo", "feature/new-ui")
+
+        self.assertTrue(
+            responses.calls[0].request.url.startswith(
+                f"{FORGEJO_URL}/api/v1/repos/my-org/my-repo/git/trees/feature%2Fnew-ui?"
+            )
+        )
+        self.assertEqual(
+            responses.calls[1].request.url,
+            f"{FORGEJO_URL}/api/v1/repos/my-org/my-repo/git/commits/feature%2Fnew-ui",
+        )
+
+    @responses.activate
+    def test_nested_path_with_spaces_and_unicode_is_kept(self):
+        content = base64.b64encode(b"{}").decode()
+        responses.get(re.compile(r".*"), json={"content": content}, status=200)
+
+        data = self._client().get_file(
+            "my-repo", "assets/my folder/données.json", "main", org_slug="my-org"
+        )
+
+        self.assertEqual(data, b"{}")
+        self.assertTrue(
+            responses.calls[0].request.url.startswith(
+                f"{FORGEJO_URL}/api/v1/repos/my-org/my-repo/contents/"
+                "assets/my%20folder/donn%C3%A9es.json?"
+            )
+        )
 
 
 class ForgejoClientCommitFilesTest(TestCase):

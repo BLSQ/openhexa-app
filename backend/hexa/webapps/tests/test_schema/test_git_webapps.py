@@ -1508,6 +1508,24 @@ class ReadWebappFileTest(GraphQLTestCase):
         self.assertEqual(result["totalLines"], 3)
 
     @patch("hexa.git.mixins.get_forgejo_client")
+    def test_read_webapp_file_with_a_tilde_in_its_name(self, mock_get_client):
+        mock_get_client.return_value.get_file.return_value = b"old"
+
+        self.client.force_login(self.USER)
+        response = self.run_query(
+            READ_WEBAPP_FILE_QUERY,
+            {
+                "workspaceSlug": self.WS.slug,
+                "webappSlug": "read-file-app",
+                "path": "backup~.txt",
+            },
+        )
+
+        result = response["data"]["readWebappFile"]
+        self.assertTrue(result["success"], result)
+        self.assertEqual(result["content"], "old")
+
+    @patch("hexa.git.mixins.get_forgejo_client")
     def test_read_webapp_file_not_found(self, mock_get_client):
         mock_get_client.return_value.get_file.side_effect = GitFileNotFound(
             "missing.html"

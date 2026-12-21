@@ -17,6 +17,7 @@ from hexa.git.exceptions import (
     GitRefNotFound,
     GitServerUnavailable,
 )
+from hexa.git.paths import is_safe_repo_path
 
 logger = logging.getLogger(__name__)
 
@@ -85,10 +86,11 @@ def _ref_segment(ref: str) -> str:
     """Encode a ref or commit sha as a single URL path segment.
 
     Refs reach the client from API callers. Unencoded, `/`, `?` or `#` in one would let it
-    point the admin-authenticated request at another Forgejo endpoint or repository. `.` and
-    `..` survive the encoding, so they are refused rather than sent.
+    point the admin-authenticated request at another Forgejo endpoint or repository. Dot and
+    empty segments are refused before encoding, so the check does not rely on every layer
+    between here and Forgejo keeping `%2F` encoded.
     """
-    if ref in ("", ".", ".."):
+    if not is_safe_repo_path(ref):
         raise GitRefNotFound(ref)
     return quote(ref, safe="")
 
@@ -99,7 +101,7 @@ def _file_path(path: str) -> str:
     The HTTP client collapses `..` segments before sending, so they would climb out of the
     repository; no file in a git tree can have such a path anyway.
     """
-    if any(segment in ("", ".", "..") for segment in path.split("/")):
+    if not is_safe_repo_path(path):
         raise GitFileNotFound(path)
     return quote(path, safe="/")
 
