@@ -4,7 +4,7 @@ from itertools import chain
 from urllib.parse import urlencode
 
 from django.conf import settings
-from django.contrib.auth.hashers import identify_hasher
+from django.contrib.auth.hashers import identify_hasher, is_password_usable
 from django.contrib.auth.models import AnonymousUser
 from django.core import signing
 from django.template.loader import render_to_string
@@ -152,7 +152,13 @@ def get_organization_invite_url(
 
 
 def is_known_password_hash(password_hash: str) -> bool:
-    """Whether one of OpenHEXA's password hashers can check passwords against ``password_hash``."""
+    """
+    Whether ``password_hash`` can be stored as is: one of OpenHEXA's password hashers can check passwords against it,
+    or it is an unusable password (owner without one, e.g. Google signup) and Google sign-in is configured. Without it,
+    such an owner could not log in again.
+    """
+    if not is_password_usable(password_hash):
+        return any(provider["id"] == "google" for provider in settings.OIDC_PROVIDERS)
     try:
         hasher = identify_hasher(password_hash)
         # A hasher can be registered without its library installed (argon2, bcrypt), and would only fail at login
@@ -281,6 +287,7 @@ def send_organization_add_user_email(
                 "url": action_url,
                 "workspace_invitations": workspace_invitations or [],
                 "new_account": new_account,
+                "has_password": invitee.has_usable_password(),
             },
             recipient_list=[invitee.email],
             attachments=get_email_attachments(),
