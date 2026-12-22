@@ -6,7 +6,6 @@ from ariadne import (
     ScalarType,
     load_schema_from_path,
     make_executable_schema,
-    snake_case_fallback_resolvers,
 )
 from django.contrib.contenttypes.models import ContentType
 
@@ -140,7 +139,6 @@ schema = make_executable_schema(
         *assistant_bindables,
         *mcp_bindables,
         *workspace_copier_bindables,
-        snake_case_fallback_resolvers,
     ],
     convert_names_case=True,
     directives=identity_directives,
