@@ -256,7 +256,7 @@ class NotebookToken(WorkspaceToken):
                 "no_notebook_permission",
                 "You can no longer use notebooks in this workspace.",
             )
-        if not self.session.can_still_read_secrets:
+        if not self._can_still_read_secrets:
             raise SecretValueUnavailable(
                 slug,
                 "expired",
@@ -270,6 +270,11 @@ class NotebookToken(WorkspaceToken):
                 "OpenHEXA could not confirm that your notebook server is running: try "
                 "again in a few minutes, then restart it.",
             )
+
+    @property
+    def _can_still_read_secrets(self) -> bool:
+        age = timezone.now() - self.session.started_at
+        return age.total_seconds() < settings.NOTEBOOK_SECRETS_EXPIRE_SECONDS
 
     @cached_property
     def _hub_server_ready(self) -> bool | None:

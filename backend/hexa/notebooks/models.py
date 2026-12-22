@@ -1,7 +1,6 @@
 import hashlib
 import secrets
 
-from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
@@ -71,11 +70,6 @@ class NotebookSession(Base):
     started_at = models.DateTimeField()
 
     objects = NotebookSessionManager()
-
-    @property
-    def can_still_read_secrets(self) -> bool:
-        age = timezone.now() - self.started_at
-        return age.total_seconds() < settings.NOTEBOOK_SECRETS_EXPIRE_SECONDS
 
     @staticmethod
     def hash_key(key: str) -> str:
