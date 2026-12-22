@@ -22,7 +22,7 @@ show_help() {
   compilemessages   : compile django translations
   test              : launch django tests
   manage            : run django manage.py
-  fixtures          : migrate, create superuser, load demo & live fixtures and reindex
+  fixtures          : migrate, create superuser, load demo fixtures and reindex
   bash              : run bash
   coveraged-test    : launch django tests and show a coverage report
 
@@ -97,7 +97,6 @@ case "$command" in
   fi
   python manage.py loaddata base.json
   python manage.py loaddata demo.json
-  python manage.py loaddata live.json
   python manage.py datasource_index
   python manage.py prepare_datasets
   ;;

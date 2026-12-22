@@ -10,289 +10,6 @@ Opens a field of Query or Mutation to anonymous callers. A session waiting for i
 """
 directive @public on FIELD_DEFINITION
 
-type AccessmodAccessRequest {
-  acceptedTos: Boolean!
-  createdAt: DateTime!
-  email: String!
-  firstName: String!
-  id: String!
-  lastName: String!
-  status: AccessmodAccessRequestStatus!
-  updatedAt: DateTime!
-}
-
-type AccessmodAccessRequestPage {
-  items: [AccessmodAccessRequest!]!
-  pageNumber: Int!
-  totalItems: Int!
-  totalPages: Int!
-}
-
-enum AccessmodAccessRequestStatus {
-  APPROVED
-  DENIED
-  PENDING
-}
-
-type AccessmodAccessibilityAnalysis implements AccessmodAnalysis & AccessmodOwnership {
-  algorithm: AccessmodAccessibilityAnalysisAlgorithm
-  author: User!
-  barrier: AccessmodFileset
-  createdAt: DateTime!
-  dem: AccessmodFileset
-  frictionSurface: AccessmodFileset
-  healthFacilities: AccessmodFileset
-  id: String!
-  invertDirection: Boolean
-  knightMove: Boolean
-  landCover: AccessmodFileset
-  maxTravelTime: Int
-  movingSpeeds: MovingSpeeds
-  name: String!
-  owner: AccessmodOwner
-  permissions: AccessmodAnalysisPermissions!
-  stack: AccessmodFileset
-  stackPriorities: StackPriorities
-  status: AccessmodAnalysisStatus!
-  transportNetwork: AccessmodFileset
-  travelTimes: AccessmodFileset
-  type: AccessmodAnalysisType!
-  updatedAt: DateTime!
-  water: AccessmodFileset
-  waterAllTouched: Boolean
-}
-
-enum AccessmodAccessibilityAnalysisAlgorithm {
-  ANISOTROPIC
-  ISOTROPIC
-}
-
-interface AccessmodAnalysis {
-  author: User!
-  createdAt: DateTime!
-  id: String!
-  name: String!
-  permissions: AccessmodAnalysisPermissions!
-  status: AccessmodAnalysisStatus!
-  type: AccessmodAnalysisType!
-  updatedAt: DateTime!
-}
-
-type AccessmodAnalysisPage {
-  items: [AccessmodAnalysis!]!
-  pageNumber: Int!
-  totalItems: Int!
-  totalPages: Int!
-}
-
-type AccessmodAnalysisPermissions {
-  delete: Boolean!
-  run: Boolean!
-  update: Boolean!
-}
-
-enum AccessmodAnalysisStatus {
-  DRAFT
-  FAILED
-  QUEUED
-  READY
-  RUNNING
-  SUCCESS
-}
-
-enum AccessmodAnalysisType {
-  ACCESSIBILITY
-  GEOGRAPHIC_COVERAGE
-  ZONAL_STATISTICS
-}
-
-type AccessmodFile {
-  createdAt: DateTime!
-  fileset: AccessmodFileset
-  id: String!
-  mimeType: String!
-  name: String!
-  updatedAt: DateTime!
-  uri: String!
-}
-
-type AccessmodFileset implements AccessmodOwnership {
-  author: User!
-  createdAt: DateTime!
-  files: [AccessmodFile!]!
-  id: String!
-  metadata: AccessmodFilesetMetadata!
-  mode: AccessmodFilesetMode!
-  name: String!
-  owner: AccessmodOwner
-  permissions: AccessmodFilesetPermissions!
-  role: AccessmodFilesetRole!
-  status: AccessmodFilesetStatus!
-  updatedAt: DateTime!
-}
-
-enum AccessmodFilesetFormat {
-  RASTER
-  TABULAR
-  VECTOR
-}
-
-scalar AccessmodFilesetMetadata
-
-enum AccessmodFilesetMode {
-  AUTOMATIC_ACQUISITION
-  USER_INPUT
-}
-
-type AccessmodFilesetPage {
-  items: [AccessmodFileset!]!
-  pageNumber: Int!
-  totalItems: Int!
-  totalPages: Int!
-}
-
-type AccessmodFilesetPermissions {
-  createFile: Boolean!
-  delete: Boolean!
-  update: Boolean!
-}
-
-type AccessmodFilesetRole {
-  code: AccessmodFilesetRoleCode!
-  createdAt: DateTime!
-  format: AccessmodFilesetFormat!
-  id: String!
-  name: String!
-  updatedAt: DateTime!
-}
-
-enum AccessmodFilesetRoleCode {
-  BARRIER
-  BOUNDARIES
-  COVERAGE
-  DEM
-  FRICTION_SURFACE
-  GEOMETRY
-  HEALTH_FACILITIES
-  LAND_COVER
-  POPULATION
-  STACK
-  TRANSPORT_NETWORK
-  TRAVEL_TIMES
-  WATER
-  ZONAL_STATISTICS
-  ZONAL_STATISTICS_TABLE
-}
-
-enum AccessmodFilesetStatus {
-  INVALID
-  PENDING
-  TO_ACQUIRE
-  VALID
-  VALIDATING
-}
-
-type AccessmodGeographicCoverageAnalysis implements AccessmodAnalysis & AccessmodOwnership {
-  anisotropic: Boolean
-  author: User!
-  catchmentAreas: AccessmodFileset
-  createdAt: DateTime!
-  dem: AccessmodFileset
-  frictionSurface: AccessmodFileset
-  geographicCoverage: AccessmodFileset
-  healthFacilities: AccessmodFileset
-  hfProcessingOrder: String
-  id: String!
-  maxTravelTime: Int
-  name: String!
-  owner: AccessmodOwner
-  permissions: AccessmodAnalysisPermissions!
-  population: AccessmodFileset
-  status: AccessmodAnalysisStatus!
-  type: AccessmodAnalysisType!
-  updatedAt: DateTime!
-}
-
-union AccessmodOwner = Team | User
-
-interface AccessmodOwnership {
-  owner: AccessmodOwner
-}
-
-type AccessmodProject implements AccessmodOwnership {
-  author: User!
-  country: Country!
-  createdAt: DateTime!
-  crs: Int!
-  dem: AccessmodFileset
-  description: String!
-  extent: [[Float!]!]
-  id: String!
-  members: [AccessmodProjectMember!]!
-  name: String!
-  owner: AccessmodOwner
-  permissions: AccessmodProjectPermissions!
-  spatialResolution: Int!
-  updatedAt: DateTime!
-}
-
-type AccessmodProjectMember {
-  createdAt: DateTime!
-  id: String!
-  mode: PermissionMode!
-  permissions: AccessmodProjectMemberPermissions!
-  project: AccessmodProject!
-  team: Team
-  updatedAt: DateTime!
-  user: User
-}
-
-type AccessmodProjectMemberPermissions {
-  delete: Boolean!
-  update: Boolean!
-}
-
-enum AccessmodProjectOrder {
-  NAME_ASC
-  NAME_DESC
-  UPDATED_AT_ASC
-  UPDATED_AT_DESC
-}
-
-type AccessmodProjectPage {
-  items: [AccessmodProject!]!
-  pageNumber: Int!
-  totalItems: Int!
-  totalPages: Int!
-}
-
-type AccessmodProjectPermissions {
-  createAnalysis: Boolean!
-  createFileset: Boolean!
-  createMember: Boolean!
-  createPermission: Boolean!
-  delete: Boolean!
-  update: Boolean!
-}
-
-type AccessmodZonalStatistics implements AccessmodAnalysis & AccessmodOwnership {
-  author: User!
-  boundaries: AccessmodFileset
-  createdAt: DateTime!
-  id: String!
-  name: String!
-  owner: AccessmodOwner
-  permissions: AccessmodAnalysisPermissions!
-  population: AccessmodFileset
-  status: AccessmodAnalysisStatus!
-  timeThresholds: TimeThresholds
-  travelTimes: AccessmodFileset
-  type: AccessmodAnalysisType!
-  updatedAt: DateTime!
-  zonalStatisticsGeo: AccessmodFileset
-  zonalStatisticsTable: AccessmodFileset
-}
-
 """
 The AddOrganizationMemberError enum represents the possible errors that can occur during the addOrganizationMember mutation.
 """
@@ -413,19 +130,6 @@ type AiSettings {
   hasApiKey: Boolean
   model: AiModel
   provider: AiProvider
-}
-
-enum ApproveAccessmodAccessRequestError {
-  INVALID
-}
-
-input ApproveAccessmodAccessRequestInput {
-  id: String!
-}
-
-type ApproveAccessmodAccessRequestResult {
-  errors: [ApproveAccessmodAccessRequestError!]!
-  success: Boolean!
 }
 
 """
@@ -742,113 +446,6 @@ input CountryInput {
   code: String!
   flag: String
   name: String
-}
-
-enum CreateAccessmodAccessibilityAnalysisError {
-  NAME_DUPLICATE
-}
-
-input CreateAccessmodAccessibilityAnalysisInput {
-  name: String!
-  projectId: String!
-}
-
-type CreateAccessmodAccessibilityAnalysisResult {
-  analysis: AccessmodAccessibilityAnalysis
-  errors: [CreateAccessmodAccessibilityAnalysisError!]!
-  success: Boolean!
-}
-
-enum CreateAccessmodFileError {
-  INVALID_URI
-  TOO_MANY_UPLOADS
-  URI_DUPLICATE
-}
-
-input CreateAccessmodFileInput {
-  filesetId: String!
-  mimeType: String!
-  uri: String!
-}
-
-type CreateAccessmodFileResult {
-  errors: [CreateAccessmodFileError!]!
-  file: AccessmodFile
-  success: Boolean!
-}
-
-enum CreateAccessmodFilesetError {
-  NAME_DUPLICATE
-  PERMISSION_DENIED
-}
-
-input CreateAccessmodFilesetInput {
-  automatic: Boolean
-  metadata: AccessmodFilesetMetadata
-  name: String!
-  projectId: String!
-  roleId: String!
-}
-
-type CreateAccessmodFilesetResult {
-  errors: [CreateAccessmodFilesetError!]!
-  fileset: AccessmodFileset
-  success: Boolean!
-}
-
-enum CreateAccessmodProjectError {
-  NAME_DUPLICATE
-  PERMISSION_DENIED
-}
-
-input CreateAccessmodProjectInput {
-  country: CountryInput!
-  crs: Int!
-  description: String
-  extent: [[Float!]!]
-  name: String!
-  spatialResolution: Int!
-}
-
-enum CreateAccessmodProjectMemberError {
-  ALREADY_EXISTS
-  NOT_FOUND
-  NOT_IMPLEMENTED
-  PERMISSION_DENIED
-}
-
-input CreateAccessmodProjectMemberInput {
-  mode: PermissionMode!
-  projectId: String!
-  teamId: String
-  userId: String
-}
-
-type CreateAccessmodProjectMemberResult {
-  errors: [CreateAccessmodProjectMemberError!]!
-  member: AccessmodProjectMember
-  success: Boolean!
-}
-
-type CreateAccessmodProjectResult {
-  errors: [CreateAccessmodProjectError!]!
-  project: AccessmodProject
-  success: Boolean!
-}
-
-enum CreateAccessmodZonalStatisticsError {
-  NAME_DUPLICATE
-}
-
-input CreateAccessmodZonalStatisticsInput {
-  name: String!
-  projectId: String!
-}
-
-type CreateAccessmodZonalStatisticsResult {
-  analysis: AccessmodZonalStatistics
-  errors: [CreateAccessmodZonalStatisticsError!]!
-  success: Boolean!
 }
 
 enum CreateAssistantConversationError {
@@ -1869,63 +1466,6 @@ type DeclineWorkspaceInvitationResult {
   success: Boolean!
 }
 
-enum DeleteAccessmodAnalysisError {
-  DELETE_FAILED
-  NOT_FOUND
-}
-
-input DeleteAccessmodAnalysisInput {
-  id: String!
-}
-
-type DeleteAccessmodAnalysisResult {
-  errors: [DeleteAccessmodAnalysisError!]!
-  success: Boolean!
-}
-
-enum DeleteAccessmodFilesetError {
-  FILESET_IN_USE
-  NOT_FOUND
-}
-
-input DeleteAccessmodFilesetInput {
-  id: String!
-}
-
-type DeleteAccessmodFilesetResult {
-  errors: [DeleteAccessmodFilesetError!]!
-  success: Boolean!
-}
-
-enum DeleteAccessmodProjectError {
-  NOT_FOUND
-  PERMISSION_DENIED
-}
-
-input DeleteAccessmodProjectInput {
-  id: String!
-}
-
-enum DeleteAccessmodProjectMemberError {
-  NOT_FOUND
-  NOT_IMPLEMENTED
-  PERMISSION_DENIED
-}
-
-input DeleteAccessmodProjectMemberInput {
-  id: String!
-}
-
-type DeleteAccessmodProjectMemberResult {
-  errors: [DeleteAccessmodProjectMemberError!]!
-  success: Boolean!
-}
-
-type DeleteAccessmodProjectResult {
-  errors: [DeleteAccessmodProjectError!]!
-  success: Boolean!
-}
-
 """
 Errors that can occur when deleting an object from a workspace's bucket.
 """
@@ -2406,19 +1946,6 @@ type DeleteWorkspaceMemberResult {
 """Represents the result of deleting a workspace."""
 type DeleteWorkspaceResult {
   errors: [DeleteWorkspaceError!]!
-  success: Boolean!
-}
-
-enum DenyAccessmodAccessRequestError {
-  INVALID
-}
-
-input DenyAccessmodAccessRequestInput {
-  id: String!
-}
-
-type DenyAccessmodAccessRequestResult {
-  errors: [DenyAccessmodAccessRequestError!]!
   success: Boolean!
 }
 
@@ -3105,20 +2632,6 @@ type JoinWorkspaceResult {
   workspace: Workspace
 }
 
-enum LaunchAccessmodAnalysisError {
-  LAUNCH_FAILED
-}
-
-input LaunchAccessmodAnalysisInput {
-  id: String!
-}
-
-type LaunchAccessmodAnalysisResult {
-  analysis: AccessmodAnalysis
-  errors: [LaunchAccessmodAnalysisError!]!
-  success: Boolean!
-}
-
 enum LaunchNotebookServerError {
   NOT_FOUND
   PERMISSION_DENIED
@@ -3291,11 +2804,9 @@ The MePermissions type represents the permissions of the currently authenticated
 type MePermissions {
   """Indicates whether the user has permission to access the admin panel."""
   adminPanel: Boolean!
-  createAccessmodProject: Boolean!
 
   """Indicates whether the user has permission to create a team."""
   createTeam: Boolean!
-  manageAccessmodAccessRequests: Boolean!
 
   """Indicates whether the user has superuser privileges."""
   superUser: Boolean!
@@ -3388,8 +2899,6 @@ interface MetadataObject {
   targetId: OpaqueID!
 }
 
-scalar MovingSpeeds
-
 type Mutation {
   """Adds an output to a pipeline."""
   addPipelineOutput(input: AddPipelineOutputInput!): AddPipelineOutputResult!
@@ -3398,16 +2907,9 @@ type Mutation {
   addPipelineRecipient(input: CreatePipelineRecipientInput!): AddPipelineRecipientResult!
   addToFavorites(input: AddToFavoritesInput!): AddToFavoritesResult!
   addWebappToShortcuts(input: AddWebappToShortcutsInput!): AddWebappToShortcutsResult!
-  approveAccessmodAccessRequest(input: ApproveAccessmodAccessRequestInput!): ApproveAccessmodAccessRequestResult!
   archiveWorkspace(input: ArchiveWorkspaceInput!): ArchiveWorkspaceResult!
   authorizeMCPConnection(input: AuthorizeMCPConnectionInput!): AuthorizeMCPConnectionResult!
   convertExternalCollaboratorToMember(input: ConvertExternalCollaboratorToMemberInput!): ConvertExternalCollaboratorToMemberResult!
-  createAccessmodAccessibilityAnalysis(input: CreateAccessmodAccessibilityAnalysisInput): CreateAccessmodAccessibilityAnalysisResult!
-  createAccessmodFile(input: CreateAccessmodFileInput!): CreateAccessmodFileResult!
-  createAccessmodFileset(input: CreateAccessmodFilesetInput!): CreateAccessmodFilesetResult!
-  createAccessmodProject(input: CreateAccessmodProjectInput!): CreateAccessmodProjectResult!
-  createAccessmodProjectMember(input: CreateAccessmodProjectMemberInput!): CreateAccessmodProjectMemberResult!
-  createAccessmodZonalStatistics(input: CreateAccessmodZonalStatisticsInput): CreateAccessmodZonalStatisticsResult!
   createAssistantConversation(input: CreateAssistantConversationInput!): CreateAssistantConversationResult!
 
   """Create a folder in a workspace's bucket."""
@@ -3439,10 +2941,6 @@ type Mutation {
   createWebapp(input: CreateWebappInput!): CreateWebappResult!
   createWorkspace(input: CreateWorkspaceInput!): CreateWorkspaceResult!
   declineWorkspaceInvitation(input: DeclineWorkspaceInvitationInput!): DeclineWorkspaceInvitationResult!
-  deleteAccessmodAnalysis(input: DeleteAccessmodAnalysisInput): DeleteAccessmodAnalysisResult!
-  deleteAccessmodFileset(input: DeleteAccessmodFilesetInput!): DeleteAccessmodFilesetResult!
-  deleteAccessmodProject(input: DeleteAccessmodProjectInput!): DeleteAccessmodProjectResult!
-  deleteAccessmodProjectMember(input: DeleteAccessmodProjectMemberInput!): DeleteAccessmodProjectMemberResult!
 
   """Delete an object from a workspace's bucket."""
   deleteBucketObject(input: DeleteBucketObjectInput!): DeleteBucketObjectResult!
@@ -3488,7 +2986,6 @@ type Mutation {
   deleteWorkspaceDatabaseTable(input: DeleteWorkspaceDatabaseTableInput!): DeleteWorkspaceDatabaseTableResult
   deleteWorkspaceInvitation(input: DeleteWorkspaceInvitationInput!): DeleteWorkspaceInvitationResult!
   deleteWorkspaceMember(input: DeleteWorkspaceMemberInput!): DeleteWorkspaceMemberResult!
-  denyAccessmodAccessRequest(input: DenyAccessmodAccessRequestInput!): DenyAccessmodAccessRequestResult!
 
   """
   Disables two-factor authentication for the currently authenticated user.
@@ -3521,7 +3018,6 @@ type Mutation {
   inviteWorkspaceMember(input: InviteWorkspaceMemberInput!): InviteWorkspaceMemberResult!
   issueWorkspaceToken(input: IssueWorkspaceTokenInput!): IssueWorkspaceTokenPayload!
   joinWorkspace(input: JoinWorkspaceInput!): JoinWorkspaceResult!
-  launchAccessmodAnalysis(input: LaunchAccessmodAnalysisInput): LaunchAccessmodAnalysisResult!
   launchNotebookServer(input: LaunchNotebookServerInput!): LaunchNotebookServerResult!
 
   """Link a dataset with a workspace."""
@@ -3538,9 +3034,6 @@ type Mutation {
 
   """Pin or unpin a dataset for a workspace."""
   pinDataset(input: PinDatasetInput!): PinDatasetResult!
-  prepareAccessmodFileDownload(input: PrepareAccessmodFileDownloadInput!): PrepareAccessmodFileDownloadResult!
-  prepareAccessmodFileUpload(input: PrepareAccessmodFileUploadInput!): PrepareAccessmodFileUploadResult!
-  prepareAccessmodFilesetVisualizationDownload(input: PrepareAccessmodFilesetVisualizationDownloadInput!): PrepareAccessmodFilesetVisualizationDownloadResult!
   prepareDownloadURL(input: PrepareDownloadURLInput!): PrepareDownloadURLResult
 
   """Prepare to download an object from a workspace's bucket."""
@@ -3558,7 +3051,6 @@ type Mutation {
   register(input: RegisterInput!): RegisterResult!
   removeFromFavorites(input: RemoveFromFavoritesInput!): RemoveFromFavoritesResult!
   removeWebappFromShortcuts(input: RemoveWebappFromShortcutsInput!): RemoveWebappFromShortcutsResult!
-  requestAccessmodAccess(input: RequestAccessmodAccessInput!): RequestAccessmodAccessInputResult!
   resendOrganizationInvitation(input: ResendOrganizationInvitationInput!): ResendOrganizationInvitationResult!
   resendWorkspaceInvitation(input: ResendWorkspaceInvitationInput!): ResendWorkspaceInvitationResult!
 
@@ -3582,11 +3074,6 @@ type Mutation {
   """Stops a pipeline."""
   stopPipeline(input: StopPipelineInput!): StopPipelineResult!
   testConnection(input: TestConnectionInput!): TestConnectionResult!
-  updateAccessmodAccessibilityAnalysis(input: UpdateAccessmodAccessibilityAnalysisInput): UpdateAccessmodAccessibilityAnalysisResult!
-  updateAccessmodFileset(input: UpdateAccessmodFilesetInput!): UpdateAccessmodFilesetResult!
-  updateAccessmodProject(input: UpdateAccessmodProjectInput!): UpdateAccessmodProjectResult!
-  updateAccessmodProjectMember(input: UpdateAccessmodProjectMemberInput!): UpdateAccessmodProjectMemberResult!
-  updateAccessmodZonalStatistics(input: UpdateAccessmodZonalStatisticsInput): UpdateAccessmodZonalStatisticsResult!
   updateConnection(input: UpdateConnectionInput!): UpdateConnectionResult!
   updateDAG(input: UpdateDAGInput!): UpdateDAGResult!
 
@@ -4389,35 +3876,6 @@ type PostgreSQLConnection implements Connection {
   user: User
 }
 
-input PrepareAccessmodFileDownloadInput {
-  fileId: String!
-}
-
-type PrepareAccessmodFileDownloadResult {
-  downloadUrl: String
-  success: Boolean!
-}
-
-input PrepareAccessmodFileUploadInput {
-  filesetId: String!
-  mimeType: String!
-}
-
-type PrepareAccessmodFileUploadResult {
-  fileUri: String
-  success: Boolean!
-  uploadUrl: String
-}
-
-input PrepareAccessmodFilesetVisualizationDownloadInput {
-  id: String!
-}
-
-type PrepareAccessmodFilesetVisualizationDownloadResult {
-  success: Boolean!
-  url: String
-}
-
 input PrepareDownloadURLInput {
   uri: URL!
 }
@@ -4513,16 +3971,6 @@ type PublicSavedQuery {
 }
 
 type Query {
-  accessmodAccessRequests(page: Int, perPage: Int): AccessmodAccessRequestPage!
-  accessmodAnalyses(page: Int, perPage: Int, projectId: String!): AccessmodAnalysisPage!
-  accessmodAnalysis(id: String): AccessmodAnalysis
-  accessmodFileset(id: String): AccessmodFileset
-  accessmodFilesetRole(id: String!): AccessmodFilesetRole
-  accessmodFilesetRoles: [AccessmodFilesetRole!]!
-  accessmodFilesets(mode: AccessmodFilesetMode, page: Int, perPage: Int, projectId: String!, roleId: String, term: String): AccessmodFilesetPage!
-  accessmodProject(id: String): AccessmodProject
-  accessmodProjects(countries: [String!], orderBy: AccessmodProjectOrder, page: Int, perPage: Int, teams: [String!], term: String): AccessmodProjectPage!
-
   """
   The current user's duplication that is still queued or running, if any.
   """
@@ -4836,24 +4284,6 @@ input RemoveWebappFromShortcutsInput {
 """Represents the result of removing a webapp from shortcuts."""
 type RemoveWebappFromShortcutsResult {
   errors: [RemoveWebappFromShortcutsError!]!
-  success: Boolean!
-}
-
-enum RequestAccessmodAccessError {
-  ALREADY_EXISTS
-  INVALID
-  MUST_ACCEPT_TOS
-}
-
-input RequestAccessmodAccessInput {
-  acceptTos: Boolean!
-  email: String!
-  firstName: String!
-  lastName: String!
-}
-
-type RequestAccessmodAccessInputResult {
-  errors: [RequestAccessmodAccessError!]!
   success: Boolean!
 }
 
@@ -5282,8 +4712,6 @@ type SignupResult {
 
 scalar SimplifiedExtentType
 
-scalar StackPriorities
-
 """Represents the input for stopping a pipeline."""
 input StopPipelineInput {
   runId: UUID!
@@ -5445,114 +4873,9 @@ type TestConnectionResult {
   success: Boolean!
 }
 
-scalar TimeThresholds
-
 scalar URL
 
 scalar UUID
-
-enum UpdateAccessmodAccessibilityAnalysisError {
-  NAME_DUPLICATE
-  NOT_FOUND
-}
-
-input UpdateAccessmodAccessibilityAnalysisInput {
-  algorithm: AccessmodAccessibilityAnalysisAlgorithm
-  barrierId: String
-  demId: String
-  healthFacilitiesId: String
-  id: String!
-  invertDirection: Boolean
-  knightMove: Boolean
-  landCoverId: String
-  maxTravelTime: Int
-  movingSpeeds: MovingSpeeds
-  name: String
-  stackId: String
-  stackPriorities: StackPriorities
-  transportNetworkId: String
-  waterAllTouched: Boolean
-  waterId: String
-}
-
-type UpdateAccessmodAccessibilityAnalysisResult {
-  analysis: AccessmodAccessibilityAnalysis
-  errors: [UpdateAccessmodAccessibilityAnalysisError!]!
-  success: Boolean!
-}
-
-enum UpdateAccessmodFilesetError {
-  NAME_DUPLICATE
-  NOT_FOUND
-  PERMISSION_DENIED
-}
-
-input UpdateAccessmodFilesetInput {
-  id: String!
-  metadata: AccessmodFilesetMetadata
-  name: String
-}
-
-type UpdateAccessmodFilesetResult {
-  errors: [UpdateAccessmodFilesetError!]!
-  fileset: AccessmodFileset
-  success: Boolean!
-}
-
-enum UpdateAccessmodProjectError {
-  NAME_DUPLICATE
-  NOT_FOUND
-  PERMISSION_DENIED
-}
-
-input UpdateAccessmodProjectInput {
-  description: String
-  id: String!
-  name: String
-}
-
-enum UpdateAccessmodProjectMemberError {
-  NOT_FOUND
-  NOT_IMPLEMENTED
-  PERMISSION_DENIED
-}
-
-input UpdateAccessmodProjectMemberInput {
-  id: String!
-  mode: PermissionMode!
-}
-
-type UpdateAccessmodProjectMemberResult {
-  errors: [UpdateAccessmodProjectMemberError!]!
-  member: AccessmodProjectMember
-  success: Boolean!
-}
-
-type UpdateAccessmodProjectResult {
-  errors: [UpdateAccessmodProjectError!]!
-  project: AccessmodProject
-  success: Boolean!
-}
-
-enum UpdateAccessmodZonalStatisticsError {
-  NAME_DUPLICATE
-  NOT_FOUND
-}
-
-input UpdateAccessmodZonalStatisticsInput {
-  boundariesId: String
-  id: String!
-  name: String
-  populationId: String
-  timeThresholds: TimeThresholds
-  travelTimesId: String
-}
-
-type UpdateAccessmodZonalStatisticsResult {
-  analysis: AccessmodZonalStatistics
-  errors: [UpdateAccessmodZonalStatisticsError!]!
-  success: Boolean!
-}
 
 """Represents the error types for updating a connection."""
 enum UpdateConnectionError {

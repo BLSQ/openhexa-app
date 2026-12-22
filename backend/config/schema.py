@@ -25,10 +25,6 @@ from hexa.pipeline_templates.schema import (
     pipeline_templates_type_defs,
 )
 from hexa.pipelines.schema import pipelines_bindables, pipelines_type_defs
-from hexa.plugins.connector_accessmod.schema import (
-    accessmod_bindables,
-    accessmod_type_defs,
-)
 from hexa.plugins.connector_airflow.schema import dags_bindables, dags_type_defs
 from hexa.plugins.connector_s3.schema import s3_bindables, s3_type_defs
 from hexa.search.schema import search_bindables, search_type_defs
@@ -102,7 +98,6 @@ schema = make_executable_schema(
         tags_type_defs,
         dags_type_defs,
         *s3_type_defs,
-        accessmod_type_defs,
         countries_type_defs,
         notebooks_type_defs,
         pipelines_type_defs,
@@ -133,7 +128,6 @@ schema = make_executable_schema(
         *tags_bindables,
         *dags_bindables,
         *s3_bindables,
-        *accessmod_bindables,
         *countries_bindables,
         *notebooks_bindables,
         *workspaces_bindables,
