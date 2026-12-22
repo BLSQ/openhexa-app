@@ -1,11 +1,12 @@
 from datetime import timedelta
+from urllib.parse import parse_qs, urlparse
 
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import DisallowedRedirect
 from django.test import RequestFactory, TestCase
 from django.utils import timezone
-from oauth2_provider.models import AccessToken, Application, RefreshToken
+from oauth2_provider.models import AccessToken, Application, Grant, RefreshToken
 
 from hexa.oauth.scopes import GIT_SCOPE, MCP_SCOPE
 from hexa.oauth.views import OAuthAuthorizeView, forgejo_authorize
@@ -269,6 +270,75 @@ class MCPConsentRedirectTest(TestCase):
 
         self.assertEqual(302, response.status_code)
         self.assertIn("/login", response["Location"])
+
+
+class CombinedScopeTest(TestCase):
+    """The MCP consent screen only shows MCP tools, so it must not grant other scopes."""
+
+    REDIRECT_URI = "https://claude.ai/api/mcp/auth_callback"
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.USER = User.objects.create_user("combined@openhexa.org", "password")
+        cls.APPLICATION = Application.objects.create(
+            name="Some MCP client",
+            client_id="combined-scope-client",
+            client_type=Application.CLIENT_PUBLIC,
+            authorization_grant_type=Application.GRANT_AUTHORIZATION_CODE,
+            redirect_uris=cls.REDIRECT_URI,
+        )
+
+    def setUp(self):
+        self.client.force_login(self.USER)
+
+    def params(self, scope):
+        return {
+            "client_id": self.APPLICATION.client_id,
+            "redirect_uri": self.REDIRECT_URI,
+            "response_type": "code",
+            "scope": scope,
+            "state": "some-state",
+            "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+            "code_challenge_method": "S256",
+        }
+
+    def approve(self, scope):
+        return self.client.post(
+            "/oauth/authorize/", {**self.params(scope), "allow": "True"}
+        )
+
+    def assertInvalidScope(self, response):
+        self.assertEqual(302, response.status_code, response.content)
+        self.assertTrue(
+            response["Location"].startswith(self.REDIRECT_URI), response["Location"]
+        )
+        query = parse_qs(urlparse(response["Location"]).query)
+        self.assertEqual(["invalid_scope"], query.get("error"))
+        self.assertNotIn("code", query)
+
+    def test_a_combined_request_is_refused_before_any_consent_screen(self):
+        for scope in (f"{MCP_SCOPE} {GIT_SCOPE}", f"{GIT_SCOPE} {MCP_SCOPE}"):
+            with self.subTest(scope=scope):
+                self.assertInvalidScope(
+                    self.client.get("/oauth/authorize/", self.params(scope))
+                )
+
+    def test_a_combined_request_cannot_be_approved(self):
+        for scope in (f"{MCP_SCOPE} {GIT_SCOPE}", f"{GIT_SCOPE} {MCP_SCOPE}"):
+            with self.subTest(scope=scope):
+                self.assertInvalidScope(self.approve(scope))
+                self.assertFalse(Grant.objects.filter(user=self.USER).exists())
+
+    def test_each_scope_can_still_be_approved_on_its_own(self):
+        for scope in (MCP_SCOPE, GIT_SCOPE):
+            with self.subTest(scope=scope):
+                response = self.approve(scope)
+
+                self.assertEqual(302, response.status_code, response.content)
+                self.assertIn("code=", response["Location"])
+                self.assertTrue(
+                    Grant.objects.filter(user=self.USER, scope=scope).exists()
+                )
 
 
 class DynamicClientRegistrationTest(TestCase):
