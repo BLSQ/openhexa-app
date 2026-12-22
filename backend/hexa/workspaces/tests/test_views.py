@@ -75,14 +75,14 @@ class ViewsTest(TestCase):
             cls.USER_JULIA, zipfile=b"", parameters=[], name="Version"
         )
 
-    def test_workspace_credentials_401_no_permission(self):
-        """User without any access to workspace gets 401"""
+    def test_workspace_credentials_403_no_permission(self):
+        """User without any access to workspace gets 403"""
         self.client.force_login(self.USER_JANE)
         response = self.client.post(
             reverse("workspaces:credentials"),
             data={"workspace": self.WORKSPACE.slug},
         )
-        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.status_code, 403)
 
     def test_workspace_credentials_anonymous(self):
         response = self.client.post(
@@ -97,7 +97,7 @@ class ViewsTest(TestCase):
         )
         self.assertEqual(response.status_code, 400)
 
-    def test_workspace_credentials_for_notebooks_401(self):
+    def test_workspace_credentials_for_notebooks_403(self):
         self.client.force_login(self.USER_REBECCA)
         response = self.client.post(
             reverse(
@@ -105,7 +105,7 @@ class ViewsTest(TestCase):
             ),
             data={"workspace": self.WORKSPACE.slug},
         )
-        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.status_code, 403)
 
     def test_workspace_for_notebooks_credentials_200(self):
         self.client.force_login(self.USER_JULIA)
