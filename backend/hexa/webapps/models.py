@@ -311,7 +311,7 @@ class GitWebapp(Webapp, GitRepoMixin):
 
     def get_files(self, ref=None, include_binary_content=True):
         ref = ref or "main"
-        raw_files = self.client.get_repository_files(
+        raw_files = self.read_client.get_repository_files(
             self.repository, ref, org_slug=self.git_org.slug
         )
         nodes = []
@@ -347,7 +347,7 @@ class GitWebapp(Webapp, GitRepoMixin):
         return nodes
 
     def publish_version(self, version_id):
-        if not self.client.commit_exists(
+        if not self.read_client.commit_exists(
             self.git_org.slug, self.repository, version_id
         ):
             raise ValueError(f"Version {version_id} not found")
@@ -371,7 +371,7 @@ class GitWebapp(Webapp, GitRepoMixin):
     def get_file_content(self, path: str, ref: str = "main") -> str:
         """Return the UTF-8 text content of a single file from the repository."""
         try:
-            raw = self.client.get_file(
+            raw = self.read_client.get_file(
                 self.repository, path, ref=ref, org_slug=self.git_org.slug
             )
         except GitFileNotFound:
@@ -391,7 +391,7 @@ class GitWebapp(Webapp, GitRepoMixin):
             raise WebappFileNoChangeError(path)
 
         try:
-            raw = self.client.get_file(
+            raw = self.read_client.get_file(
                 self.repository, path, ref="main", org_slug=self.git_org.slug
             )
         except GitFileNotFound:

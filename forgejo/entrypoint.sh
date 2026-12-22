@@ -49,4 +49,16 @@ them. See backend/hexa/git/README.md.
 EOF
 fi
 
+if [ -z "$GIT_SERVER_READ_TOKEN" ]; then
+    cat <<EOF
+WARNING: GIT_SERVER_READ_TOKEN is not set, so OpenHEXA reads repositories on behalf of
+users with the admin credentials. Create a read-only token once with:
+
+    su-exec git forgejo admin user generate-access-token --raw --username "$GIT_SERVER_ADMIN_USERNAME" --token-name openhexa-app-read --scopes read:repository
+
+then set it as GIT_SERVER_READ_TOKEN for both OpenHEXA and this container, and restart
+them. See backend/hexa/git/README.md.
+EOF
+fi
+
 wait $FORGEJO_PID

@@ -32,6 +32,10 @@ class GitRepoMixin(models.Model):
         return get_forgejo_client()
 
     @property
+    def read_client(self) -> GitClient:
+        return get_forgejo_client(read_only=True)
+
+    @property
     def has_history(self) -> bool:
         """Whether the repository exists on the server and holds something to read.
 
@@ -43,7 +47,7 @@ class GitRepoMixin(models.Model):
         if not self.has_history:
             return {"items": [], "page": page}
         return {
-            "items": self.client.get_commits(
+            "items": self.read_client.get_commits(
                 self.git_org.slug, self.repository, page=page, limit=per_page
             ),
             "page": page,
@@ -56,7 +60,7 @@ class GitRepoMixin(models.Model):
         """
         return TextFiles(
             GitRepoFileSource(
-                self.client,
+                self.read_client,
                 self.repository,
                 ref,
                 org_slug=self.git_org.slug,
@@ -65,8 +69,8 @@ class GitRepoMixin(models.Model):
 
     def get_commit_diff(self, sha: str) -> dict:
         return {
-            **self.client.get_commit(self.git_org.slug, self.repository, sha),
-            "raw_diff": self.client.get_commit_diff(
+            **self.read_client.get_commit(self.git_org.slug, self.repository, sha),
+            "raw_diff": self.read_client.get_commit_diff(
                 self.git_org.slug, self.repository, sha
             ),
         }

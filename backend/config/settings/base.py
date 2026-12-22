@@ -876,6 +876,8 @@ GIT_SERVER_URL = os.environ.get("GIT_SERVER_URL", "http://forgejo:3000")
 GIT_SERVER_ADMIN_USERNAME = os.environ.get("GIT_SERVER_ADMIN_USERNAME")
 GIT_SERVER_ADMIN_PASSWORD = os.environ.get("GIT_SERVER_ADMIN_PASSWORD")
 GIT_SERVER_ADMIN_TOKEN = os.environ.get("GIT_SERVER_ADMIN_TOKEN")
+# Token with only the read:repository scope, for reads made on behalf of users.
+GIT_SERVER_READ_TOKEN = os.environ.get("GIT_SERVER_READ_TOKEN")
 GIT_PROXY_USERNAME = os.environ.get("GIT_PROXY_USERNAME")
 GIT_PROXY_PASSWORD = os.environ.get("GIT_PROXY_PASSWORD")
 GIT_PUBLIC_URL = os.environ.get("GIT_PUBLIC_URL", "http://localhost:3200")

@@ -9,6 +9,7 @@ import requests
 import responses
 from django.test import TestCase, override_settings
 
+import hexa.git.forgejo as forgejo_module
 from hexa.git.exceptions import (
     GitFileNotFound,
     GitFileTooLarge,
@@ -1590,3 +1591,41 @@ class ForgejoClientGetForgejoClientTest(TestCase):
         self.assertEqual(client._session.headers["Authorization"], "token tok")
 
         forgejo_module._forgejo_client = None
+
+    @override_settings(
+        GIT_SERVER_URL="http://test-forgejo:3000",
+        GIT_SERVER_ADMIN_USERNAME="admin",
+        GIT_SERVER_ADMIN_PASSWORD="secret",
+        GIT_SERVER_ADMIN_TOKEN="tok",
+        GIT_SERVER_READ_TOKEN="read-tok",
+    )
+    def test_read_only_client_uses_the_read_token(self):
+        self.addCleanup(self._reset_clients)
+        self._reset_clients()
+
+        read_client = get_forgejo_client(read_only=True)
+
+        self.assertEqual(
+            read_client._session.headers["Authorization"], "token read-tok"
+        )
+        self.assertEqual(
+            get_forgejo_client()._session.headers["Authorization"], "token tok"
+        )
+
+    @override_settings(
+        GIT_SERVER_URL="http://test-forgejo:3000",
+        GIT_SERVER_ADMIN_USERNAME="admin",
+        GIT_SERVER_ADMIN_PASSWORD="secret",
+        GIT_SERVER_ADMIN_TOKEN="tok",
+        GIT_SERVER_READ_TOKEN=None,
+    )
+    def test_read_only_client_falls_back_to_the_admin_client(self):
+        self.addCleanup(self._reset_clients)
+        self._reset_clients()
+
+        self.assertIs(get_forgejo_client(read_only=True), get_forgejo_client())
+
+    @staticmethod
+    def _reset_clients():
+        forgejo_module._forgejo_client = None
+        forgejo_module._forgejo_read_client = None

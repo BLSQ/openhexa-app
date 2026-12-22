@@ -155,7 +155,7 @@ def serve_webapp(request, git_webapp, path="index.html"):
         return HttpResponseNotFound("No published version")
 
     content_type = _guess_content_type(path)
-    client = get_forgejo_client()
+    client = get_forgejo_client(read_only=True)
 
     try:
         if "text/html" in content_type:

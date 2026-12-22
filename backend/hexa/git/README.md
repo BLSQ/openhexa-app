@@ -106,3 +106,22 @@ su-exec git forgejo admin user generate-access-token --raw \
     --username "$GIT_SERVER_ADMIN_USERNAME" --token-name openhexa-app \
     --scopes write:admin,write:organization,write:repository,write:user
 ```
+
+## Read on behalf of users with a read-only token
+
+Reads made on behalf of users (web app files, trees, commits and diffs, saved query
+versions, static file serving) go through `get_forgejo_client(read_only=True)`, which
+authenticates with `GIT_SERVER_READ_TOKEN`. That token only has the `read:repository`
+scope, so if a user ever steers one of these requests again, it cannot reach the admin
+API or write anything. Provisioning and writes keep the admin client.
+
+The scope limits what kind of endpoint the token reaches, not which repositories: it still
+reads every repository on the server. Until the token is set, reads fall back to the admin
+client. Create it once per environment, from the Forgejo container (which logs this
+command at startup while the token is missing):
+
+```bash
+su-exec git forgejo admin user generate-access-token --raw \
+    --username "$GIT_SERVER_ADMIN_USERNAME" --token-name openhexa-app-read \
+    --scopes read:repository
+```

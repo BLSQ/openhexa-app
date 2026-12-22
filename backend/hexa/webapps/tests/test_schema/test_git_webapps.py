@@ -1616,7 +1616,7 @@ PATH_TRAVERSAL = "../../../other-org/other-repo/contents/query.sql"
 
 @patch(
     "hexa.git.mixins.get_forgejo_client",
-    new=lambda: ForgejoClient(url=FORGEJO_URL, username="admin", password="admin"),
+    new=lambda **_: ForgejoClient(url=FORGEJO_URL, username="admin", password="admin"),
 )
 class GitWebappTraversalTest(GraphQLTestCase):
     """A workspace member must not reach other Forgejo endpoints or repositories by

@@ -295,7 +295,7 @@ class SavedQuery(Base, SoftDeletedModel, GitRepoMixin):
 
     def get_version_content(self, ref: str = "main") -> str:
         """Return the SQL as of `ref`. Raises GitFileNotFound for an unknown ref."""
-        raw = self.client.get_file(
+        raw = self.read_client.get_file(
             self.repository, QUERY_FILE_PATH, ref=ref, org_slug=self.git_org.slug
         )
         return raw.decode("utf-8")
