@@ -1884,12 +1884,6 @@ msgstr ""
 msgid "The environment could not be synced"
 msgstr ""
 
-#: hexa/plugins/connector_accessmod/models.py:1473
-msgid ""
-"Designates that this user has all AccessMod-related permissions without "
-"explicitly assigning them."
-msgstr ""
-
 #: hexa/plugins/connector_airflow/models.py:96
 #, python-format
 msgid "%(dag_count)d DAG%(suffix)s"

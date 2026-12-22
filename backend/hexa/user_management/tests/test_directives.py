@@ -128,7 +128,6 @@ class OpenRootFieldsTest(TestCase):
         "Mutation.logout",
         "Mutation.prepareVersionFileDownload",
         "Mutation.register",
-        "Mutation.requestAccessmodAccess",
         "Mutation.resetPassword",
         "Mutation.setPassword",
         "Mutation.signup",

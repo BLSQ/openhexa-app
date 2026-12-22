@@ -382,7 +382,6 @@ INSTALLED_APPS = [
     "hexa.plugins.connector_s3",
     "hexa.plugins.connector_airflow",
     "hexa.plugins.connector_postgresql",
-    "hexa.plugins.connector_accessmod",
     "hexa.workspaces",
     "hexa.databases",
     "hexa.data_studio",
@@ -871,10 +870,6 @@ if os.environ.get("STORAGE", "local") == "google-cloud":
     GS_BUCKET_NAME = os.environ.get("STORAGE_BUCKET")
     GS_FILE_OVERWRITE = False
     MEDIA_ROOT = None
-
-ACCESSMOD_BUCKET_NAME = os.environ.get("ACCESSMOD_BUCKET_NAME")
-ACCESSMOD_MANAGE_REQUESTS_URL = os.environ.get("ACCESSMOD_MANAGE_REQUESTS_URL")
-ACCESSMOD_SET_PASSWORD_URL = os.environ.get("ACCESSMOD_SET_PASSWORD_URL")
 
 # Git server settings
 GIT_SERVER_URL = os.environ.get("GIT_SERVER_URL", "http://forgejo:3000")

@@ -226,19 +226,6 @@ services:
     networks:
       - openhexa
 
-  # Legacy services
-  ################
-
-  # This service is only used for the connector_accessmod app.
-  accessmod_dataworker:
-    <<: *common
-    command: "manage validate_fileset_worker"
-    restart: unless-stopped
-    profiles:
-      - "accessmod"
-    depends_on:
-      - db
-
 networks:
   openhexa:
     name: openhexa
