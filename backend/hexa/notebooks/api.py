@@ -9,16 +9,17 @@ from django.utils.crypto import constant_time_compare
 REQUEST_TIMEOUT = 30
 
 
-def is_hub_request(request: HttpRequest) -> bool:
+def is_hub_request(request: HttpRequest, purpose: str) -> bool:
     """Whether JupyterHub itself sent the request, rather than a user's browser.
 
-    The header is derived from the API token, so that leaking it gives no control over
-    the hub. Must match `pre_spawn_start` in openhexa-notebooks.
+    The header is derived from the API token and `purpose`, so that leaking it gives no
+    control over the hub, and only allows the action it was made for. Must match
+    `hub_proof` in openhexa-notebooks.
     """
     if not settings.HUB_API_TOKEN:
         return False
     expected = hmac.new(
-        settings.HUB_API_TOKEN.encode(), b"workspace-credentials", "sha256"
+        settings.HUB_API_TOKEN.encode(), purpose.encode(), "sha256"
     ).hexdigest()
     return constant_time_compare(request.headers.get("X-Hub-Token", ""), expected)
 

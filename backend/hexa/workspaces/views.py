@@ -13,7 +13,11 @@ from hexa.notebooks.models import NotebookSession
 from hexa.pipelines.models import PipelineRun, PipelineRunState
 from hexa.security_events.decorators import audit_credentials
 from hexa.user_management.utils import is_two_factor_pending
-from hexa.workspaces.authentication import NotebookToken, WorkspaceToken
+from hexa.workspaces.authentication import (
+    NotebookToken,
+    WorkspaceToken,
+    can_generate_tokens,
+)
 from hexa.workspaces.models import (
     Workspace,
     WorkspaceMembership,
@@ -36,6 +40,12 @@ def credentials(request: HttpRequest, workspace_slug: str = None) -> HttpRespons
 
     workspace_slug is optional, if not provided, the workspace will be extracted from the request body.
     """
+    # Pipeline run tokens never authenticate as workspace tokens, so pipelines pass.
+    if not can_generate_tokens(request):
+        return JsonResponse(
+            {"error": "This token cannot be used to get credentials"}, status=403
+        )
+
     workspace_slug = (
         request.POST.get("workspace", None)
         if workspace_slug is None
@@ -78,11 +88,11 @@ def credentials(request: HttpRequest, workspace_slug: str = None) -> HttpRespons
         if not request.user.has_perm("workspaces.launch_notebooks", workspace):
             return JsonResponse(
                 {"error": "User does not have permission to launch notebooks"},
-                status=401,
+                status=403,
             )
 
         server_hash = build_notebooks_server_hash(workspace.id, request.user.id)
-        if is_hub_request(request):
+        if is_hub_request(request, "workspace-credentials"):
             session, key = NotebookSession.objects.start(
                 user=request.user, workspace=workspace
             )

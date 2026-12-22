@@ -33,6 +33,17 @@ class NotebookSessionManager(models.Manager.from_queryset(BaseQuerySet)):
             .first()
         )
 
+    def end(self, *, username: str, workspace_slug: str, key: str | None) -> None:
+        """End the session of a stopped server.
+
+        With `key`, only the session it belongs to ends: a stop reported late must not
+        end the session of the server that started after it.
+        """
+        sessions = self.filter(user__email=username, workspace__slug=workspace_slug)
+        if key is not None:
+            sessions = sessions.filter(key_hash=NotebookSession.hash_key(key))
+        sessions.delete()
+
 
 class NotebookSession(Base):
     """The last start of a user's notebook server in a workspace.

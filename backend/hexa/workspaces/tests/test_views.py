@@ -8,6 +8,7 @@ from django_otp import DEVICE_ID_SESSION_KEY
 
 from hexa.core.test import TestCase
 from hexa.databases.api import get_db_server_credentials
+from hexa.notebooks.models import NotebookSession
 from hexa.pipelines.models import Pipeline, PipelineRunState, PipelineRunTrigger
 from hexa.security_events.models import SecurityEvent, SecurityEventType
 from hexa.user_management.models import (
@@ -182,6 +183,29 @@ class ViewsTest(TestCase):
                 self.assertIsInstance(
                     self.fetch_notebook_token(HTTP_X_HUB_TOKEN=value), MembershipToken
                 )
+
+    @override_settings(HUB_API_TOKEN="hub-secret")
+    def test_credentials_refused_to_notebook_tokens(self):
+        session, key = NotebookSession.objects.start(
+            user=self.USER_JULIA, workspace=self.WORKSPACE
+        )
+        token = NotebookToken(session, key).sign()
+        proof = hmac.new(b"hub-secret", b"workspace-credentials", "sha256").hexdigest()
+
+        for headers in ({}, {"HTTP_X_HUB_TOKEN": proof}):
+            with self.subTest(headers=headers):
+                response = Client().post(
+                    reverse("workspaces:credentials"),
+                    data={"workspace": self.WORKSPACE.slug},
+                    HTTP_AUTHORIZATION=f"Bearer {token}",
+                    **headers,
+                )
+                self.assertEqual(403, response.status_code)
+
+        event = SecurityEvent.objects.filter(
+            type=SecurityEventType.CREDENTIALS_REFUSED
+        ).first()
+        self.assertEqual(403, event.details["status"])
 
     def test_workspace_credentials_401_when_two_factor_pending(self):
         self.USER_JULIA.emaildevice_set.create(name="default", user=self.USER_JULIA)

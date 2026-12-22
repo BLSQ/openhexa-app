@@ -631,6 +631,11 @@ if os.environ.get("DEBUG_TOOLBAR", "false") == "true":
 # Notebooks component
 NOTEBOOKS_HUB_URL = os.environ.get("NOTEBOOKS_HUB_URL", "http://jupyterhub:8000/hub")
 HUB_API_TOKEN = os.environ.get("HUB_API_TOKEN", "")
+# How long after its start a notebook server's token stops working, in case JupyterHub
+# never reports that the server stopped
+NOTEBOOK_TOKEN_EXPIRE_SECONDS = int(
+    os.environ.get("NOTEBOOK_TOKEN_EXPIRE_SECONDS", 7 * 24 * 60 * 60)  # 7 days
+)
 
 GRAPHQL_DEFAULT_PAGE_SIZE = 10
 GRAPHQL_MAX_PAGE_SIZE = 10_000

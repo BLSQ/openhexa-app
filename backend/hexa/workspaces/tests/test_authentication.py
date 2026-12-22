@@ -1,9 +1,11 @@
 import time
+from datetime import timedelta
 from unittest.mock import patch
 
 from django.conf import settings
 from django.core.signing import Signer
-from django.test import TestCase
+from django.test import TestCase, override_settings
+from django.utils import timezone
 
 from hexa.notebooks.models import NotebookSession
 from hexa.user_management.models import (
@@ -267,3 +269,33 @@ class NotebookTokenTest(TestCase):
             with self.subTest(key=key):
                 forged = Signer().sign_object({"type": "notebook", "key": key})
                 self.assertIsNone(WorkspaceToken.authenticate(forged))
+
+    @override_settings(NOTEBOOK_TOKEN_EXPIRE_SECONDS=60)
+    def test_expires_after_a_while(self):
+        signed = self.start_server()
+        session = NotebookSession.objects.get(user=self.EDITOR)
+
+        session.started_at = timezone.now() - timedelta(seconds=59)
+        session.save()
+        self.assertIsNotNone(WorkspaceToken.authenticate(signed))
+
+        session.started_at = timezone.now() - timedelta(seconds=61)
+        session.save()
+        self.assertIsNone(WorkspaceToken.authenticate(signed))
+
+    def test_key_of(self):
+        session, key = NotebookSession.objects.start(
+            user=self.EDITOR, workspace=self.WORKSPACE
+        )
+        signed = NotebookToken(session, key).sign()
+        session.delete()
+
+        self.assertEqual(key, NotebookToken.key_of(signed))
+        for raw in (
+            "garbage",
+            signed + "x",
+            MembershipToken(self.MEMBERSHIP).sign(),
+            Signer().sign_object({"type": "notebook", "key": 1}),
+        ):
+            with self.subTest(raw=raw):
+                self.assertIsNone(NotebookToken.key_of(raw))

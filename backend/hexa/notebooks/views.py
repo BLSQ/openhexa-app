@@ -1,9 +1,13 @@
 from django.http import HttpRequest, HttpResponse, JsonResponse
+from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from hexa.app import get_hexa_app_configs
+from hexa.notebooks.api import is_hub_request
 from hexa.notebooks.credentials import NotebooksCredentials
+from hexa.notebooks.models import NotebookSession
 from hexa.security_events.decorators import audit_credentials
+from hexa.workspaces.authentication import NotebookToken
 
 
 @require_POST
@@ -92,3 +96,31 @@ def credentials(request: HttpRequest) -> HttpResponse:
         {},
         status=401,
     )
+
+
+@require_POST
+# JupyterHub calls it without the user's cookies, as servers also stop when culled.
+@csrf_exempt
+def end_session(request: HttpRequest) -> HttpResponse:
+    """Called by JupyterHub when a notebook server stops, so that its token stops working.
+
+    Takes the hub username, the workspace slug (the server name) and, when the hub still
+    has it, the token it gave the server. Ending a session that is already gone succeeds.
+    """
+    if not is_hub_request(request, "notebook-session-end"):
+        return JsonResponse({}, status=403)
+
+    username = request.POST.get("username")
+    workspace_slug = request.POST.get("workspace")
+    if not username or not workspace_slug:
+        return JsonResponse(
+            {"error": "username and workspace are required"}, status=400
+        )
+
+    raw_token = request.POST.get("token")
+    NotebookSession.objects.end(
+        username=username,
+        workspace_slug=workspace_slug,
+        key=NotebookToken.key_of(raw_token) if raw_token else None,
+    )
+    return JsonResponse({})

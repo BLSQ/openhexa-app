@@ -5,12 +5,14 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from django.test import override_settings
 
 from hexa.core.test import GraphQLTestCase, TestCase
+from hexa.notebooks.models import NotebookSession
 from hexa.user_management.models import (
     Organization,
     OrganizationMembership,
     OrganizationMembershipRole,
     User,
 )
+from hexa.workspaces.authentication import NotebookToken
 from hexa.workspaces.jwt_utils import (
     JWTConfigurationError,
     generate_workspace_jwt,
@@ -199,6 +201,34 @@ class IssueWorkspaceTokenMutationTest(GraphQLTestCase):
 
         cls.MEMBERSHIP_ALICE = WorkspaceMembership.objects.get(
             user=cls.USER_ALICE, workspace=cls.WORKSPACE
+        )
+
+    def test_issue_token_denied_to_notebooks(self):
+        session, key = NotebookSession.objects.start(
+            user=self.USER_ALICE, workspace=self.WORKSPACE
+        )
+        with override_settings(
+            OPENHEXA_JWT_PRIVATE_KEY=self.private_key_pem.decode(),
+        ):
+            r = self.run_query(
+                """
+                mutation issueToken($input: IssueWorkspaceTokenInput!) {
+                    issueWorkspaceToken(input: $input) {
+                        success
+                        token
+                        errors
+                    }
+                }
+                """,
+                {"input": {"workspaceSlug": self.WORKSPACE.slug}},
+                headers={
+                    "HTTP_AUTHORIZATION": f"Bearer {NotebookToken(session, key).sign()}"
+                },
+            )
+
+        self.assertEqual(
+            {"success": False, "token": None, "errors": ["PERMISSION_DENIED"]},
+            r["data"]["issueWorkspaceToken"],
         )
 
     def test_issue_token_success_with_workspace_slug(self):

@@ -15,7 +15,7 @@ from hexa.tags.models import InvalidTag, Tag
 from hexa.user_management.models import Organization, User
 from hexa.user_management.utils import is_signup_blocked
 
-from ..authentication import WorkspaceToken
+from ..authentication import WorkspaceToken, can_generate_tokens
 from ..connection_utils import test_connection
 from ..jwt_utils import (
     JWTConfigurationError,
@@ -513,10 +513,9 @@ def resolve_generate_workspace_token(_, info, **kwargs):
     if workspace is None:
         return {"success": False, "errors": ["WORKSPACE_NOT_FOUND"]}
 
-    current_token = getattr(request, "workspace_token", None)
-    if (
-        current_token is not None and not current_token.CAN_GENERATE_TOKENS
-    ) or not request.user.has_perm("workspaces.generate_workspace_token", workspace):
+    if not can_generate_tokens(request) or not request.user.has_perm(
+        "workspaces.generate_workspace_token", workspace
+    ):
         return {"success": False, "errors": ["PERMISSION_DENIED"]}
 
     membership = WorkspaceMembership.objects.filter(
@@ -600,6 +599,12 @@ def resolve_issue_workspace_token(_, info, **kwargs):
         return {
             "success": False,
             "errors": ["AUTH_UNAUTHENTICATED"],
+        }
+
+    if not can_generate_tokens(request):
+        return {
+            "success": False,
+            "errors": ["PERMISSION_DENIED"],
         }
 
     workspace_id = mutation_input.get("workspace_id")
