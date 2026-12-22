@@ -14,6 +14,7 @@ import {
   ConnectionForm,
   convertFieldsToInput,
   FieldForm,
+  keepEmptySecrets,
 } from "workspaces/helpers/connections/utils";
 import Connections from "workspaces/helpers/connections";
 
@@ -58,9 +59,12 @@ function TestConnectionBanner({ result }: { result: TestResult }) {
 export default function TestConnectionButton({
   connectionType,
   form,
+  connectionId,
 }: {
   connectionType: ConnectionType;
   form: FormInstance<ConnectionForm>;
+  // The saved connection being edited: its stored secrets replace the empty ones.
+  connectionId?: string;
 }) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -91,7 +95,14 @@ export default function TestConnectionButton({
               })) ?? []);
 
         const { data } = await testConnection({
-          variables: { input: { workspaceSlug, type: connectionType, fields } },
+          variables: {
+            input: {
+              workspaceSlug,
+              type: connectionType,
+              fields: connectionId ? keepEmptySecrets(fields) : fields,
+              connectionId,
+            },
+          },
         });
         if (data) {
           setResult(data.testConnection);
@@ -105,7 +116,14 @@ export default function TestConnectionButton({
         setTesting(false);
       }
     },
-    [connectionType, form.formData, testConnection, t, workspaceSlug],
+    [
+      connectionId,
+      connectionType,
+      form.formData,
+      testConnection,
+      t,
+      workspaceSlug,
+    ],
   );
 
   return (

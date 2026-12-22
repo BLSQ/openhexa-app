@@ -2229,6 +2229,15 @@ msgstr ""
 msgid "DHIS2 instance is not reachable"
 msgstr "L'instance DHIS2 n'est pas accessible"
 
+#: hexa/workspaces/models.py:61
+msgid ""
+"Enter the secret values again: they cannot be kept when the server address "
+"changes or when a field is no longer secret."
+msgstr ""
+"Saisissez à nouveau les valeurs secrètes : elles ne peuvent pas être "
+"conservées quand l'adresse du serveur change ou quand un champ n'est plus "
+"secret."
+
 #: hexa/workspaces/models.py:435
 msgid "IASO Instance"
 msgstr "Instance IASO"

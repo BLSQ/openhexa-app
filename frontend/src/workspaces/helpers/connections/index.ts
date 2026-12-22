@@ -1,5 +1,5 @@
 import { ConnectionType } from "graphql/types";
-export { convertFieldsToInput } from "./utils";
+export { convertFieldsToInput, keepEmptySecrets } from "./utils";
 export type { ConnectionForm, FieldForm } from "./utils";
 
 import postgresql from "./postgresql";

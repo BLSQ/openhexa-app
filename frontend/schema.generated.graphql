@@ -4859,6 +4859,11 @@ type TemplateVersionPage {
 
 """Represents the input for testing a connection."""
 input TestConnectionInput {
+  """
+  The saved connection being edited: its type is used, and its stored secrets replace null values.
+  """
+  connectionId: UUID
+
   """The fields containing the connection parameters to test."""
   fields: [ConnectionFieldInput!]!
 
@@ -4884,6 +4889,7 @@ enum UpdateConnectionError {
   INVALID_SLUG
   NOT_FOUND
   PERMISSION_DENIED
+  SECRET_VALUE_REQUIRED
 }
 
 """Represents the input for updating a connection."""

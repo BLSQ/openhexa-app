@@ -8,9 +8,9 @@ import uuid
 import stringcase
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.validators import RegexValidator, validate_slug
-from django.db import models
+from django.db import models, transaction
 from django.db.models import Count, Max, Q, Sum
 from django.utils import timezone
 from django.utils.crypto import get_random_string
@@ -50,6 +50,18 @@ class AlreadyExists(Exception):
 
 class WorkspacesLimitReached(Exception):
     pass
+
+
+class SecretValueRequired(ValidationError):
+    """A stored secret cannot be kept, because the change could reveal it."""
+
+    def __init__(self):
+        super().__init__(
+            _(
+                "Enter the secret values again: they cannot be kept when the server "
+                "address changes or when a field is no longer secret."
+            )
+        )
 
 
 def make_random_password(
@@ -637,6 +649,7 @@ class ConnectionQuerySet(BaseQuerySet):
 
 
 class ConnectionManager(models.Manager):
+    @transaction.atomic
     def create_if_has_perm(
         self,
         principal: User,
@@ -662,8 +675,10 @@ class ConnectionManager(models.Manager):
         )
         connection.full_clean()
         connection.save()
-        if fields is not None:
-            connection.set_fields(principal, fields)
+        changed_fields = (
+            connection.set_fields(principal, fields) if fields is not None else []
+        )
+        connection.record_change("created", fields=changed_fields)
 
         return connection
 
@@ -675,6 +690,15 @@ class ConnectionType(models.TextChoices):
     CUSTOM = "CUSTOM", _("Custom")
     DHIS2 = "DHIS2", _("DHIS2 Instance")
     IASO = "IASO", _("IASO Instance")
+
+
+# The fields that decide which server receives the secrets of a connection. S3 and GCS
+# always talk to the provider, and the fields of custom connections have no known meaning.
+DESTINATION_FIELDS = {
+    ConnectionType.DHIS2: ("url",),
+    ConnectionType.IASO: ("url",),
+    ConnectionType.POSTGRESQL: ("host", "port"),
+}
 
 
 class Connection(models.Model):
@@ -710,28 +734,68 @@ class Connection(models.Model):
             )
         ]
 
-    def set_fields(self, user: User, fields: list[dict]):
-        fields_map = {str(f.code): f for f in self.fields.all()}
+    def resolve_field_values(self, fields: list[dict]) -> dict[str, str | None]:
+        """Return the value of each given field by code, with stored values for `None`.
+
+        Raise `SecretValueRequired` if a stored secret would become plain, or be sent to
+        another server than the one it was entered for.
+        """
+        stored = {f.code: f for f in self.fields.all()}
+        values = {}
+        kept_secrets = []
         for field in fields:
-            if field["code"] not in fields_map:
-                # Unknown field -> Create it
-                current_field = ConnectionField(connection=self, user=user, **field)
+            code, value = field["code"], field["value"]
+            if value is None and code in stored:
+                value = stored[code].value
+                if stored[code].secret:
+                    kept_secrets.append(field)
+            values[code] = value
+
+        stored_values = {code: f.value for code, f in stored.items()}
+        destination_changed = any(
+            values.get(code) != stored_values.get(code)
+            for code in DESTINATION_FIELDS.get(self.connection_type, ())
+        )
+        if kept_secrets and (
+            destination_changed or any(f["secret"] is False for f in kept_secrets)
+        ):
+            raise SecretValueRequired
+        return values
+
+    def set_fields(self, user: User, fields: list[dict]) -> list[str]:
+        """Make the connection's fields match `fields` and return the codes that changed.
+
+        A `None` value or secret flag keeps the stored one, so clients that cannot read a
+        secret can still save the other fields. Fields that are not given are deleted.
+        """
+        self.resolve_field_values(fields)
+        existing = {f.code: f for f in self.fields.all()}
+        changed = []
+        for field in fields:
+            current = existing.pop(field["code"], None)
+            if current is None:
+                current = ConnectionField(connection=self, user=user, **field)
             else:
-                # Update existing field
-                current_field = fields_map[field["code"]]
-                for key in ["value", "secret"]:
-                    if field[key] is not None:
-                        setattr(current_field, key, field[key])
-                del fields_map[field["code"]]
-            current_field.full_clean()
-            current_field.save()
+                updates = {
+                    key: field[key]
+                    for key in ("value", "secret")
+                    if field[key] is not None and field[key] != getattr(current, key)
+                }
+                if not updates:
+                    continue
+                for key, value in updates.items():
+                    setattr(current, key, value)
+            current.full_clean()
+            current.save()
+            changed.append(field["code"])
 
-        # Delete all the fields that were not given by the user
-        for field_to_delete in fields_map.values():
-            field_to_delete.delete()
+        for field in existing.values():
+            field.delete()
+            changed.append(field.code)
 
-        return
+        return sorted(changed)
 
+    @transaction.atomic
     def update_if_has_perm(self, principal: User, fields=None, **kwargs):
         if not principal.has_perm("workspaces.update_connection", self):
             raise PermissionDenied
@@ -739,17 +803,33 @@ class Connection(models.Model):
         for key in kwargs:
             setattr(self, key, kwargs[key])
 
-        if fields is not None:
-            self.set_fields(principal, fields)
+        changed_fields = (
+            self.set_fields(principal, fields) if fields is not None else []
+        )
 
         self.full_clean()
-        return self.save()
+        self.save()
+        self.record_change("updated", attributes=sorted(kwargs), fields=changed_fields)
 
+    @transaction.atomic
     def delete_if_has_perm(self, principal: User):
         if not principal.has_perm("workspaces.delete_connection", self):
             raise PermissionDenied
 
+        self.record_change("deleted")
         return self.delete()
+
+    def record_change(self, action: str, **details) -> None:
+        """Record a security event; `details` names what changed, never values."""
+        record(
+            SecurityEventType.CONNECTION_CHANGED,
+            workspace=self.workspace,
+            target=self,
+            action=action,
+            slug=self.slug,
+            connection_type=self.connection_type,
+            **details,
+        )
 
     @property
     def env_variables(self):

@@ -5535,6 +5535,8 @@ export type TemplateVersionPage = {
 
 /** Represents the input for testing a connection. */
 export type TestConnectionInput = {
+  /** The saved connection being edited: its type is used, and its stored secrets replace null values. */
+  connectionId?: InputMaybe<Scalars['UUID']['input']>;
   /** The fields containing the connection parameters to test. */
   fields: Array<ConnectionFieldInput>;
   /** The type of the connection to test. */
@@ -5554,7 +5556,8 @@ export type TestConnectionResult = {
 export enum UpdateConnectionError {
   InvalidSlug = 'INVALID_SLUG',
   NotFound = 'NOT_FOUND',
-  PermissionDenied = 'PERMISSION_DENIED'
+  PermissionDenied = 'PERMISSION_DENIED',
+  SecretValueRequired = 'SECRET_VALUE_REQUIRED'
 }
 
 /** Represents the input for updating a connection. */
