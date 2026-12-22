@@ -413,10 +413,9 @@ def resolve_create_workspace_connection(_, info, **kwargs):
             slug=mutation_input.pop("workspace_slug")
         )
         mutation_input["connection_type"] = mutation_input.pop("type")
-        with transaction.atomic():
-            connection = Connection.objects.create_if_has_perm(
-                request.user, workspace, **mutation_input
-            )
+        connection = Connection.objects.create_if_has_perm(
+            request.user, workspace, **mutation_input
+        )
 
         track(
             request,
@@ -447,8 +446,7 @@ def resolve_update_workspace_connection(_, info, **kwargs):
             id=connection_id
         )
 
-        with transaction.atomic():
-            connection.update_if_has_perm(request.user, **mutation_input)
+        connection.update_if_has_perm(request.user, **mutation_input)
         return {"success": True, "errors": [], "connection": connection}
     except SecretValueRequired:
         return {"success": False, "errors": ["SECRET_VALUE_REQUIRED"]}

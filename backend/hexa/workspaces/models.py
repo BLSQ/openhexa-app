@@ -10,7 +10,7 @@ from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.validators import RegexValidator, validate_slug
-from django.db import models
+from django.db import models, transaction
 from django.db.models import Count, Max, Q, Sum
 from django.utils import timezone
 from django.utils.crypto import get_random_string
@@ -649,6 +649,7 @@ class ConnectionQuerySet(BaseQuerySet):
 
 
 class ConnectionManager(models.Manager):
+    @transaction.atomic
     def create_if_has_perm(
         self,
         principal: User,
@@ -794,6 +795,7 @@ class Connection(models.Model):
 
         return sorted(changed)
 
+    @transaction.atomic
     def update_if_has_perm(self, principal: User, fields=None, **kwargs):
         if not principal.has_perm("workspaces.update_connection", self):
             raise PermissionDenied
@@ -809,6 +811,7 @@ class Connection(models.Model):
         self.save()
         self.record_change("updated", attributes=sorted(kwargs), fields=changed_fields)
 
+    @transaction.atomic
     def delete_if_has_perm(self, principal: User):
         if not principal.has_perm("workspaces.delete_connection", self):
             raise PermissionDenied

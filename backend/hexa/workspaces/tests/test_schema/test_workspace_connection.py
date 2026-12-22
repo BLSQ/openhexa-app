@@ -738,6 +738,34 @@ class ConnectionTest(GraphQLTestCase):
             r["data"]["updateConnection"],
         )
 
+    def test_update_connection_invalid_slug_rolls_back_fields(self):
+        self.WORKSPACE_CONNECTION.set_fields(
+            self.USER_SABRINA,
+            [{"code": "password", "value": "old", "secret": True}],
+        )
+        self.client.force_login(self.USER_SABRINA)
+        r = self.run_query(
+            """
+            mutation updateConnection($input: UpdateConnectionInput!) {
+                updateConnection(input: $input) { success errors }
+            }
+            """,
+            {
+                "input": {
+                    "id": str(self.WORKSPACE_CONNECTION.id),
+                    "slug": "DB (updated)",
+                    "fields": [{"code": "password", "value": "new", "secret": True}],
+                }
+            },
+        )
+        self.assertEqual(
+            {"success": False, "errors": ["INVALID_SLUG"]},
+            r["data"]["updateConnection"],
+        )
+        self.assertEqual(
+            "old", self.WORKSPACE_CONNECTION.fields.get(code="password").value
+        )
+
     def test_update_connection_permission_denied(self):
         self.client.force_login(self.USER_VIEWER)
         r = self.run_query(
