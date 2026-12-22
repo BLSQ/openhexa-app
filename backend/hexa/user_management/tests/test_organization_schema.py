@@ -10,6 +10,7 @@ from django.contrib.auth.hashers import make_password
 from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
 from django.core import mail
+from django.test import override_settings
 from django.utils import timezone
 
 from hexa.core.test import GraphQLTestCase
@@ -1596,6 +1597,7 @@ class CreateOrganizationTest(GraphQLTestCase, OrganizationTestMixin):
         organization = Organization.objects.get(name="Org Welcome")
         self.assertIn(f"/organizations/{organization.id}", email.body)
 
+    @override_settings(OIDC_PROVIDERS=[{"id": "google"}])
     @patch("hexa.user_management.schema.mutations.send_organization_invite")
     def test_create_organization_with_owner_account_without_password(
         self, mock_send_invite

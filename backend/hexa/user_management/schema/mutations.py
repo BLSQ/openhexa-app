@@ -1086,9 +1086,10 @@ def resolve_create_organization(_, info, **kwargs):
         login_url = get_login_url(user, organization)
     else:
         if owner_password_hash:
-            # Never block the owner's signup over a hasher mismatch with the console: invite them, and alert us
+            # Never block the owner's signup over a config mismatch with the console (password hashers, Google sign-in):
+            # invite them, and alert us
             logger.error(
-                "Cannot read the password hash for new owner %s, inviting them instead",
+                "Cannot use the password hash for new owner %s, inviting them instead",
                 owner_email,
             )
         invitation_url = _invite_owner(
