@@ -10,6 +10,7 @@ from django.utils import timezone
 
 from hexa.notebooks.models import NotebookSession
 from hexa.security_events.models import SecurityEvent, SecurityEventType
+from hexa.user_management.errors import AuthenticationError
 from hexa.user_management.models import (
     Organization,
     OrganizationMembership,
@@ -329,6 +330,46 @@ class NotebookTokenTest(TestCase):
         session.started_at = timezone.now() - timedelta(seconds=61)
         session.save()
         self.assertIsNone(WorkspaceToken.authenticate(signed))
+
+    def query_connection(self, token):
+        response = self.client.post(
+            "/graphql/",
+            {
+                "query": """query ($workspace: String!) {
+                    connectionBySlug(workspaceSlug: $workspace, connectionSlug: "api") { slug }
+                }""",
+                "variables": {"workspace": self.WORKSPACE.slug},
+            },
+            content_type="application/json",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        return response.json()
+
+    def test_users_are_told_to_restart_an_ended_session(self):
+        signed = self.start_server()
+        self.assertNotIn("errors", self.query_connection(signed))
+
+        def assert_told_to_restart():
+            [error] = self.query_connection(signed)["errors"]
+            self.assertEqual(NotebookToken.ENDED_MESSAGE, error["message"])
+            self.assertEqual("UNAUTHENTICATED", error["extensions"]["code"])
+
+        with self.subTest("expired"):
+            NotebookSession.objects.update(
+                started_at=timezone.now()
+                - timedelta(seconds=settings.NOTEBOOK_TOKEN_EXPIRE_SECONDS + 1)
+            )
+            assert_told_to_restart()
+
+        with self.subTest("ended"):
+            NotebookSession.objects.all().delete()
+            assert_told_to_restart()
+
+    def test_other_invalid_tokens_get_the_default_error(self):
+        for token in ("garbage", Signer().sign_object("does-not-exist")):
+            with self.subTest(token=token):
+                [error] = self.query_connection(token)["errors"]
+                self.assertEqual(AuthenticationError.message, error["message"])
 
     def test_key_of(self):
         session, key = NotebookSession.objects.start(

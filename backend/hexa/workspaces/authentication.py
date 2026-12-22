@@ -200,6 +200,7 @@ class NotebookToken(WorkspaceToken):
     # A copied token could otherwise be exchanged for one that outlives the server.
     CAN_GENERATE_TOKENS = False
     HUB_TIMEOUT = 5
+    ENDED_MESSAGE = "Your notebook session has expired: restart your notebook server."
 
     def __init__(self, session: NotebookSession, key: str):
         self.session = session
