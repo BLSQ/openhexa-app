@@ -200,7 +200,14 @@ class NotebookToken(WorkspaceToken):
     # A copied token could otherwise be exchanged for one that outlives the server.
     CAN_GENERATE_TOKENS = False
     HUB_TIMEOUT = 5
-    ENDED_MESSAGE = "Your notebook session has expired: restart your notebook server."
+    ENDED_MESSAGE = (
+        "Your notebook server's access to OpenHEXA has expired: restart your notebook "
+        "server."
+    )
+    SECRETS_EXPIRED_MESSAGE = (
+        "Your notebook server started too long ago to read secrets: restart your "
+        "notebook server."
+    )
 
     def __init__(self, session: NotebookSession, key: str):
         self.session = session
@@ -228,7 +235,10 @@ class NotebookToken(WorkspaceToken):
         session = (
             NotebookSession.objects.get_by_key(key) if isinstance(key, str) else None
         )
-        if session is None or cls._has_expired(session):
+        # The age limit is for servers whose stop JupyterHub never reported.
+        if session is None or cls._started_longer_ago_than(
+            session, settings.NOTEBOOK_TOKEN_EXPIRE_SECONDS
+        ):
             return None
         has_access = (
             Workspace.objects.filter_for_user(session.user)
@@ -238,10 +248,9 @@ class NotebookToken(WorkspaceToken):
         return cls(session, key) if has_access else None
 
     @staticmethod
-    def _has_expired(session: NotebookSession) -> bool:
-        """Whether the server started too long ago, in case JupyterHub never reported its stop."""
+    def _started_longer_ago_than(session: NotebookSession, seconds: int) -> bool:
         age = timezone.now() - session.started_at
-        return age.total_seconds() >= settings.NOTEBOOK_TOKEN_EXPIRE_SECONDS
+        return age.total_seconds() >= seconds
 
     def _check_secret_read(self, connection: Connection) -> None:
         slug = connection.slug
@@ -257,12 +266,10 @@ class NotebookToken(WorkspaceToken):
                 "no_notebook_permission",
                 "You can no longer use notebooks in this workspace.",
             )
-        if not self._can_still_read_secrets:
-            raise SecretValueUnavailable(
-                slug,
-                "expired",
-                "Your notebook server started too long ago: restart it.",
-            )
+        if self._started_longer_ago_than(
+            self.session, settings.NOTEBOOK_SECRETS_EXPIRE_SECONDS
+        ):
+            raise SecretValueUnavailable(slug, "expired", self.SECRETS_EXPIRED_MESSAGE)
         server_ready = self._hub_server_ready
         if not server_ready:
             raise SecretValueUnavailable(
@@ -271,11 +278,6 @@ class NotebookToken(WorkspaceToken):
                 "OpenHEXA could not confirm that your notebook server is running: try "
                 "again in a few minutes, then restart it.",
             )
-
-    @property
-    def _can_still_read_secrets(self) -> bool:
-        age = timezone.now() - self.session.started_at
-        return age.total_seconds() < settings.NOTEBOOK_SECRETS_EXPIRE_SECONDS
 
     @cached_property
     def _hub_server_ready(self) -> bool | None:
