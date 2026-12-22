@@ -23,7 +23,7 @@ anyio==4.14.2
     #   pydantic-evals
     #   pydantic-graph
     #   starlette
-ariadne==0.26.2
+ariadne==1.1.1
     # via
     #   -r requirements.in
     #   ariadne-django
@@ -107,7 +107,7 @@ coverage[toml]==7.9.2
     # via -r requirements.in
 croniter==6.0.0
     # via -r requirements.in
-cryptography==48.0.1
+cryptography==51.0.1
     # via
     #   -r requirements.in
     #   azure-identity
@@ -141,7 +141,7 @@ django==5.2.20
     #   django-postgres-queue
     #   django-sql-dashboard
     #   django-storages
-django-allauth[socialaccount]==65.18.0
+django-allauth[socialaccount]==65.23.1
     # via -r requirements.in
 django-axes==9.0.0
     # via -r requirements.in
@@ -235,7 +235,7 @@ googleapis-common-protos[grpc]==1.70.0
     #   grpc-google-iam-v1
     #   grpcio-status
     #   opentelemetry-exporter-otlp-proto-http
-graphql-core==3.2.5
+graphql-core==3.2.14
     # via
     #   ariadne
     #   ariadne-codegen
@@ -283,8 +283,6 @@ idna==3.20
     #   httpx
     #   httpx2
     #   requests
-importlib-metadata==8.7.0
-    # via opentelemetry-api
 isodate==0.7.2
     # via azure-storage-blob
 isort==6.0.1
@@ -306,7 +304,7 @@ jwcrypto==1.5.7
     # via django-oauth-toolkit
 kubernetes==33.1.0
     # via -r requirements.in
-logfire==4.41.0
+logfire==5.2.0
     # via -r requirements.in
 logfire-api==4.25.0
     # via
@@ -336,7 +334,7 @@ mjml-python==1.3.5
     # via -r requirements.in
 moto[s3]==5.1.8
     # via -r requirements.in
-msal==1.34.0
+msal==1.40.0
     # via
     #   azure-identity
     #   msal-extensions
@@ -353,7 +351,7 @@ numpy==2.3.1
     #   pyogrio
     #   rasterio
     #   shapely
-oauthlib==3.3.1
+oauthlib==4.0.1
     # via
     #   django-allauth
     #   django-oauth-toolkit
@@ -369,31 +367,39 @@ openhexa-toolbox==2.11.4
     # via -r requirements.in
 openpyxl==3.1.5
     # via -r requirements.in
-opentelemetry-api==1.39.1
+opentelemetry-api==1.45.3
     # via
     #   anthropic
     #   google-cloud-logging
+    #   logfire
+    #   opentelemetry-exporter-http-transport
     #   opentelemetry-exporter-otlp-proto-http
     #   opentelemetry-instrumentation
     #   opentelemetry-sdk
     #   opentelemetry-semantic-conventions
     #   pydantic-ai-slim
-opentelemetry-exporter-otlp-proto-common==1.39.1
+opentelemetry-exporter-http-transport[requests]==0.66b3
     # via opentelemetry-exporter-otlp-proto-http
-opentelemetry-exporter-otlp-proto-http==1.39.1
+opentelemetry-exporter-otlp-common==0.66b3
+    # via opentelemetry-exporter-otlp-proto-http
+opentelemetry-exporter-otlp-proto-common==1.45.3
+    # via opentelemetry-exporter-otlp-proto-http
+opentelemetry-exporter-otlp-proto-http==1.45.3
     # via logfire
-opentelemetry-instrumentation==0.60b1
+opentelemetry-instrumentation==0.66b3
     # via logfire
-opentelemetry-proto==1.39.1
+opentelemetry-proto==1.45.3
     # via
     #   opentelemetry-exporter-otlp-proto-common
     #   opentelemetry-exporter-otlp-proto-http
-opentelemetry-sdk==1.39.1
+opentelemetry-sdk==1.45.3
     # via
     #   logfire
+    #   opentelemetry-exporter-otlp-common
     #   opentelemetry-exporter-otlp-proto-http
-opentelemetry-semantic-conventions==0.60b1
+opentelemetry-semantic-conventions==0.66b3
     # via
+    #   logfire
     #   opentelemetry-instrumentation
     #   opentelemetry-sdk
 packaging==25.0
@@ -536,11 +542,13 @@ requests==2.34.2
     #   google-cloud-storage
     #   google-genai
     #   kubernetes
+    #   logfire
     #   mixpanel
     #   moto
     #   msal
     #   openhexa-sdk
     #   openhexa-toolbox
+    #   opentelemetry-exporter-http-transport
     #   opentelemetry-exporter-otlp-proto-http
     #   requests-mock
     #   requests-oauthlib
@@ -583,7 +591,7 @@ sqlparse==0.6.0
     #   -r requirements.in
     #   django
     #   django-debug-toolbar
-starlette==0.49.1
+starlette==1.10.0
     # via ariadne
 stringcase==1.2.0
     # via -r requirements.in
@@ -665,8 +673,6 @@ wrapt==1.17.2
     #   vcrpy
 xmltodict==0.14.2
     # via moto
-zipp==3.23.0
-    # via importlib-metadata
 
 # The following packages are considered to be unsafe in a requirements file:
 # pip
