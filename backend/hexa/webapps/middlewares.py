@@ -331,6 +331,9 @@ def _handle_webapp_request(
     request: HttpRequest, webapp: Webapp, *, request_has_user: bool = True
 ) -> HttpResponseBase:
     """Shared auth + serve logic for both webapp middlewares."""
+    if webapp.workspace.archived:
+        return _webapp_not_found()
+
     if request.path.startswith("/graphql/"):
         if webapp.is_public:
             request.user = PublicWebappUser(webapp)

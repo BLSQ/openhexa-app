@@ -140,3 +140,5 @@ Si le mot de passe est compromis, vous pouvez l'invalider et en créer un nouvea
 ## Archive
 Les Admins peuvent également archiver l'espace de travail. Cliquez sur **Archiver**.
 
+Archiver un espace de travail met aussi ses applications web hors ligne, y compris celles qui sont publiques ou servies sur un domaine personnalisé : les visiteurs obtiennent une erreur « page introuvable ».
+

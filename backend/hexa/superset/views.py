@@ -1,4 +1,4 @@
-from django.http import HttpRequest, HttpResponse
+from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, render
 
 from hexa.superset.models import SupersetDashboard
@@ -10,6 +10,9 @@ def view_superset_dashboard(request: HttpRequest, dashboard_id: str) -> HttpResp
     dashboard: SupersetDashboard = get_object_or_404(SupersetDashboard, id=dashboard_id)
 
     webapp = getattr(dashboard, "webapp", None)
+    if webapp is not None and webapp.workspace.archived:
+        raise Http404
+
     if webapp is not None and not webapp.is_public:
         has_access = (
             request.user.is_authenticated

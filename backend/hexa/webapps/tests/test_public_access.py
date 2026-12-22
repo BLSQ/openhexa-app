@@ -135,6 +135,16 @@ class SupersetDashboardViewAccessTest(TestCase):
             response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
 
+    def test_public_superset_dashboard_of_archived_workspace_is_not_found(self):
+        self.WORKSPACE.archived = True
+        self.WORKSPACE.save()
+        url = f"/superset/dashboard/{self.DASHBOARD_PUBLIC.id}/"
+        with requests_mock.Mocker() as mocker:
+            self._mock_superset(mocker)
+            response = self.client.get(url)
+        self.assertEqual(response.status_code, 404)
+        self.assertFalse(mocker.called)
+
 
 class IframeWebappAccessTest(GraphQLTestCase):
     WEBAPP_QUERY = """
@@ -1439,3 +1449,100 @@ class CustomDomainMiddlewareTest(TestCase):
         )
         self.assertEqual(response.status_code, 302)
         self.assertNotIn("auth_token=", response["Location"])
+
+
+@override_settings(
+    WEBAPPS_DOMAIN="webapps.localhost:8000",
+    ALLOWED_HOSTS=["*"],
+    BASE_URL="http://localhost:8000",
+    BASE_HOSTNAME="localhost",
+)
+class ArchivedWorkspaceWebappTest(TestCase):
+    """Archiving a workspace takes its webapps offline on every host serving them."""
+
+    SUBDOMAIN_BASE = "webapps.localhost:8000"
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.USER_ADMIN = User.objects.create_user("archived@test.com", "password")
+        cls.WORKSPACE = create_workspace(
+            name="Archived Workspace", slug="archived-workspace"
+        )
+        WorkspaceMembership.objects.create(
+            user=cls.USER_ADMIN,
+            workspace=cls.WORKSPACE,
+            role=WorkspaceMembershipRole.ADMIN,
+        )
+        cls.PUBLIC_WEBAPP = cls._create_webapp("archived-public", is_public=True)
+        cls.PRIVATE_WEBAPP = cls._create_webapp("archived-private", is_public=False)
+
+    @classmethod
+    def _create_webapp(cls, slug, is_public):
+        return GitWebapp.objects.create(
+            workspace=cls.WORKSPACE,
+            name=slug,
+            slug=slug,
+            subdomain=slug,
+            custom_domain=f"{slug}.example.org",
+            type=Webapp.WebappType.STATIC,
+            created_by=cls.USER_ADMIN,
+            repository=f"webapp-{slug}",
+            published_commit="sha-published",
+            is_public=is_public,
+        )
+
+    def setUp(self):
+        patcher = patch("hexa.webapps.views.get_forgejo_client")
+        patcher.start().return_value.get_file.return_value = b"<html></html>"
+        self.addCleanup(patcher.stop)
+
+        session = SessionStore()
+        session.set_expiry(3600)
+        session["user_id"] = str(self.USER_ADMIN.pk)
+        session["webapp_id"] = str(self.PRIVATE_WEBAPP.pk)
+        session.create()
+        self.session_key = session.session_key
+
+    def _archive_workspace(self):
+        self.WORKSPACE.archived = True
+        self.WORKSPACE.save()
+
+    def _assert_goes_offline(self, host):
+        self.assertEqual(self.client.get("/", HTTP_HOST=host).status_code, 200)
+
+        self._archive_workspace()
+
+        with self.subTest("page"):
+            self.assertEqual(self.client.get("/", HTTP_HOST=host).status_code, 404)
+        with self.subTest("graphql proxy"):
+            response = self.client.post(
+                "/graphql/",
+                data={"query": "{ __typename }"},
+                content_type="application/json",
+                HTTP_HOST=host,
+            )
+            self.assertEqual(response.status_code, 404)
+
+    def test_public_webapp_on_subdomain(self):
+        self._assert_goes_offline(f"archived-public.{self.SUBDOMAIN_BASE}")
+
+    def test_public_webapp_on_custom_domain(self):
+        self._assert_goes_offline("archived-public.example.org")
+
+    def test_private_webapp_with_existing_session_on_subdomain(self):
+        self.client.cookies["hexa_webapp_session"] = self.session_key
+        self._assert_goes_offline(f"archived-private.{self.SUBDOMAIN_BASE}")
+
+    def test_private_webapp_with_existing_session_on_custom_domain(self):
+        self.client.cookies["hexa_webapp_session"] = self.session_key
+        self._assert_goes_offline("archived-private.example.org")
+
+    def test_private_webapp_on_existing_preview_host(self):
+        self._assert_goes_offline(f"{self.session_key}.{self.SUBDOMAIN_BASE}")
+
+    def test_private_webapp_without_session_does_not_redirect_to_login(self):
+        self._archive_workspace()
+        response = self.client.get(
+            "/", HTTP_HOST=f"archived-private.{self.SUBDOMAIN_BASE}"
+        )
+        self.assertEqual(response.status_code, 404)
