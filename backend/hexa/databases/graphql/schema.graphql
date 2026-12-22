@@ -204,10 +204,10 @@ extend type Mutation {
   """
   Generates a new password for a database.
   """
-  generateNewDatabasePassword(input: GenerateNewDatabasePasswordInput!): GenerateNewDatabasePasswordResult! @loginRequired
+  generateNewDatabasePassword(input: GenerateNewDatabasePasswordInput!): GenerateNewDatabasePasswordResult!
 
   """
   Generates a new password for the read-only database user.
   """
-  generateNewDatabaseRoPassword(input: GenerateNewDatabasePasswordInput!): GenerateNewDatabasePasswordResult! @loginRequired
+  generateNewDatabaseRoPassword(input: GenerateNewDatabasePasswordInput!): GenerateNewDatabasePasswordResult!
 }

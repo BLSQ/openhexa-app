@@ -1,5 +1,56 @@
 # Changelog
 
+## [5.26.1](https://github.com/BLSQ/openhexa-app/compare/5.26.0...5.26.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* keep organization slugs within Forgejo's 40-character limit ([#2378](https://github.com/BLSQ/openhexa-app/issues/2378)) ([c1ca8f1](https://github.com/BLSQ/openhexa-app/commit/c1ca8f18a7327b510f7733ffb99f5c32a4018991))
+* markdown html processing ([#2387](https://github.com/BLSQ/openhexa-app/issues/2387)) ([e2764e3](https://github.com/BLSQ/openhexa-app/commit/e2764e3c77cf3479d8ea950d91597a705296b63a))
+
+## [5.26.0](https://github.com/BLSQ/openhexa-app/compare/5.25.0...5.26.0) (2026-12-17)
+
+
+### Features
+
+* **airflow dag:** dag token salt + remove pipelineToken mutation ([#2345](https://github.com/BLSQ/openhexa-app/issues/2345)) ([d3f9367](https://github.com/BLSQ/openhexa-app/commit/d3f93677940568c9f0655dc1168e608312d09ebc))
+* **graphql:** require login on every root GraphQL field unless marked [@public](https://github.com/public) ([#2362](https://github.com/BLSQ/openhexa-app/issues/2362)) ([a9d0603](https://github.com/BLSQ/openhexa-app/commit/a9d0603475637c692bf330210204e44d066443b8))
+* require 2FA for superusers (HEXA-1995) ([#2366](https://github.com/BLSQ/openhexa-app/issues/2366)) ([3dee804](https://github.com/BLSQ/openhexa-app/commit/3dee80429e4126d15adb9fb0122a72e8e7ed356f))
+* restrict signup to an allowlist of email domains(HEXA-1989) ([#2361](https://github.com/BLSQ/openhexa-app/issues/2361)) ([6de1010](https://github.com/BLSQ/openhexa-app/commit/6de1010c659b0a8a518adeeed7f6b645fcff85e7))
+* **security events:** Security events records (HEXA-1985) ([#2349](https://github.com/BLSQ/openhexa-app/issues/2349)) ([7eca75b](https://github.com/BLSQ/openhexa-app/commit/7eca75b625e5102546e7b80589c3e89a018af4d9))
+* support HTTP range requests on file and dataset downloads (HEXA-1834) ([#2304](https://github.com/BLSQ/openhexa-app/issues/2304)) ([4b689a8](https://github.com/BLSQ/openhexa-app/commit/4b689a8084ec6d8a2dc5c3c268e8563d3060d638))
+
+
+### Bug Fixes
+
+* block disposable emails in invitations ([#2368](https://github.com/BLSQ/openhexa-app/issues/2368)) ([28f523a](https://github.com/BLSQ/openhexa-app/commit/28f523aee09383a93478909c78fc112b297b7eef))
+* **ci:** rebuild the docs venv when Python changes ([#2369](https://github.com/BLSQ/openhexa-app/issues/2369)) ([1dc3694](https://github.com/BLSQ/openhexa-app/commit/1dc369423ae0292de7725f936a1cb30f38f5872b))
+* workspacetoken usage admin page (HEXA-1994) ([#2363](https://github.com/BLSQ/openhexa-app/issues/2363)) ([c27809c](https://github.com/BLSQ/openhexa-app/commit/c27809cf43a198602d1aad4934c5a2563f780a75))
+* **graphql:** check access on workspace, web app and organization fields ([6a8f4e2](https://github.com/BLSQ/openhexa-app/commit/6a8f4e2ceaeec2a139005321034ac30f414ee9dc))
+* **user_management:** list a member's workspaces only to those who can see them ([6a8f4e2](https://github.com/BLSQ/openhexa-app/commit/6a8f4e2ceaeec2a139005321034ac30f414ee9dc))
+* **webapps:** answer 404 on web app pages outside the user's workspaces ([6a8f4e2](https://github.com/BLSQ/openhexa-app/commit/6a8f4e2ceaeec2a139005321034ac30f414ee9dc))
+* **webapps:** keep preview URLs for the workspace of the web app ([6a8f4e2](https://github.com/BLSQ/openhexa-app/commit/6a8f4e2ceaeec2a139005321034ac30f414ee9dc))
+* dataset sharing bug ([6a8f4e2](https://github.com/BLSQ/openhexa-app/commit/6a8f4e2ceaeec2a139005321034ac30f414ee9dc))
+* require 2FA for pipeline updates ([6a8f4e2](https://github.com/BLSQ/openhexa-app/commit/6a8f4e2ceaeec2a139005321034ac30f414ee9dc))
+* require 2FA for saved queries ([6a8f4e2](https://github.com/BLSQ/openhexa-app/commit/6a8f4e2ceaeec2a139005321034ac30f414ee9dc))
+* resuming file uploads ([6a8f4e2](https://github.com/BLSQ/openhexa-app/commit/6a8f4e2ceaeec2a139005321034ac30f414ee9dc))
+
+## [5.25.0](https://github.com/BLSQ/openhexa-app/compare/5.24.2...5.25.0) (2026-12-08)
+
+
+### Features
+
+* **accessmod:** extra security and limits for accessmod readers (HEXA-1982) ([#2344](https://github.com/BLSQ/openhexa-app/issues/2344)) ([4f0c9da](https://github.com/BLSQ/openhexa-app/commit/4f0c9da24a817b245838e0e3ead70d14848041e8))
+* add filters and search to several Django admin pages ([#2247](https://github.com/BLSQ/openhexa-app/issues/2247)) ([84ad1c7](https://github.com/BLSQ/openhexa-app/commit/84ad1c7f275f46a1f2b2e9fa4ed9e2825a326801))
+* **dataset:** public link to datasets (HEXA-1791) ([#2282](https://github.com/BLSQ/openhexa-app/issues/2282)) ([cbac8bc](https://github.com/BLSQ/openhexa-app/commit/cbac8bccd86a12acde44adfa05c68eae7e22367a))
+* duplicate workspaces (HEXA-1705) ([#2252](https://github.com/BLSQ/openhexa-app/issues/2252)) ([dd9d9c3](https://github.com/BLSQ/openhexa-app/commit/dd9d9c31a7381d19da7137b3bf2a3a6412497d3d))
+* rotate workspace database passwords and support ENCRYPTION_KEY rotation (HEXA-1983) ([#2343](https://github.com/BLSQ/openhexa-app/issues/2343)) ([b3e5425](https://github.com/BLSQ/openhexa-app/commit/b3e54252108f20a84289ed7fc9ff1e167762f1f8))
+
+
+### Bug Fixes
+
+* **templates:** check workspace access on objects reached through a template ([#2342](https://github.com/BLSQ/openhexa-app/issues/2342)) ([e8e1c5f](https://github.com/BLSQ/openhexa-app/commit/e8e1c5f438de9d8fb26c1f94678fa59cf2d677d3))
+
 ## [5.24.2](https://github.com/BLSQ/openhexa-app/compare/5.24.1...5.24.2) (2026-12-03)
 
 

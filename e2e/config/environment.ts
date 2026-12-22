@@ -81,11 +81,18 @@ export const outsiderCredentials =
  * secret; the domain and API host are the ones set up for the suite. Tests
  * that read email are skipped when the key is not set.
  */
+/**
+ * The domain of the mailboxes the suite owns. Addresses on it can be invited even
+ * where the environment only lets in some email domains (SIGNUP_ALLOWED_EMAIL_DOMAINS),
+ * and reading what they receive needs the Mailgun key below.
+ */
+export const mailDomain = process.env.E2E_MAIL_DOMAIN ?? "e2e-testing.openhexa.org";
+
 export const mailgun = process.env.E2E_MAILGUN_API_KEY
   ? {
       apiKey: process.env.E2E_MAILGUN_API_KEY,
       apiBase: process.env.E2E_MAILGUN_API_BASE ?? "https://api.eu.mailgun.net",
-      domain: process.env.E2E_MAIL_DOMAIN ?? "e2e-testing.openhexa.org",
+      domain: mailDomain,
       /**
        * A permanent account on the mailbox domain, member of the test workspace,
        * that pipeline run reports are sent to. The suite never signs in as it,
@@ -93,7 +100,7 @@ export const mailgun = process.env.E2E_MAILGUN_API_KEY
        */
       reportRecipient:
         process.env.E2E_RECIPIENT_EMAIL ??
-        `pipeline-reports@${process.env.E2E_MAIL_DOMAIN ?? "e2e-testing.openhexa.org"}`,
+        `pipeline-reports@${mailDomain}`,
       reportRecipientName: process.env.E2E_RECIPIENT_NAME ?? "Pipeline Reports",
     }
   : null;

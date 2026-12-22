@@ -12,317 +12,15 @@ export type Scalars = {
   Boolean: { input: boolean; output: boolean; }
   Int: { input: number; output: number; }
   Float: { input: number; output: number; }
-  AccessmodFilesetMetadata: { input: any; output: any; }
   BigInt: { input: any; output: any; }
   Date: { input: any; output: any; }
   DateTime: { input: any; output: any; }
   Generic: { input: any; output: any; }
   JSON: { input: any; output: any; }
-  MovingSpeeds: { input: any; output: any; }
   OpaqueID: { input: any; output: any; }
   SimplifiedExtentType: { input: any; output: any; }
-  StackPriorities: { input: any; output: any; }
-  TimeThresholds: { input: any; output: any; }
   URL: { input: any; output: any; }
   UUID: { input: any; output: any; }
-};
-
-export type AccessmodAccessRequest = {
-  __typename?: 'AccessmodAccessRequest';
-  acceptedTos: Scalars['Boolean']['output'];
-  createdAt: Scalars['DateTime']['output'];
-  email: Scalars['String']['output'];
-  firstName: Scalars['String']['output'];
-  id: Scalars['String']['output'];
-  lastName: Scalars['String']['output'];
-  status: AccessmodAccessRequestStatus;
-  updatedAt: Scalars['DateTime']['output'];
-};
-
-export type AccessmodAccessRequestPage = {
-  __typename?: 'AccessmodAccessRequestPage';
-  items: Array<AccessmodAccessRequest>;
-  pageNumber: Scalars['Int']['output'];
-  totalItems: Scalars['Int']['output'];
-  totalPages: Scalars['Int']['output'];
-};
-
-export enum AccessmodAccessRequestStatus {
-  Approved = 'APPROVED',
-  Denied = 'DENIED',
-  Pending = 'PENDING'
-}
-
-export type AccessmodAccessibilityAnalysis = AccessmodAnalysis & AccessmodOwnership & {
-  __typename?: 'AccessmodAccessibilityAnalysis';
-  algorithm?: Maybe<AccessmodAccessibilityAnalysisAlgorithm>;
-  author: User;
-  barrier?: Maybe<AccessmodFileset>;
-  createdAt: Scalars['DateTime']['output'];
-  dem?: Maybe<AccessmodFileset>;
-  frictionSurface?: Maybe<AccessmodFileset>;
-  healthFacilities?: Maybe<AccessmodFileset>;
-  id: Scalars['String']['output'];
-  invertDirection?: Maybe<Scalars['Boolean']['output']>;
-  knightMove?: Maybe<Scalars['Boolean']['output']>;
-  landCover?: Maybe<AccessmodFileset>;
-  maxTravelTime?: Maybe<Scalars['Int']['output']>;
-  movingSpeeds?: Maybe<Scalars['MovingSpeeds']['output']>;
-  name: Scalars['String']['output'];
-  owner?: Maybe<AccessmodOwner>;
-  permissions: AccessmodAnalysisPermissions;
-  stack?: Maybe<AccessmodFileset>;
-  stackPriorities?: Maybe<Scalars['StackPriorities']['output']>;
-  status: AccessmodAnalysisStatus;
-  transportNetwork?: Maybe<AccessmodFileset>;
-  travelTimes?: Maybe<AccessmodFileset>;
-  type: AccessmodAnalysisType;
-  updatedAt: Scalars['DateTime']['output'];
-  water?: Maybe<AccessmodFileset>;
-  waterAllTouched?: Maybe<Scalars['Boolean']['output']>;
-};
-
-export enum AccessmodAccessibilityAnalysisAlgorithm {
-  Anisotropic = 'ANISOTROPIC',
-  Isotropic = 'ISOTROPIC'
-}
-
-export type AccessmodAnalysis = {
-  author: User;
-  createdAt: Scalars['DateTime']['output'];
-  id: Scalars['String']['output'];
-  name: Scalars['String']['output'];
-  permissions: AccessmodAnalysisPermissions;
-  status: AccessmodAnalysisStatus;
-  type: AccessmodAnalysisType;
-  updatedAt: Scalars['DateTime']['output'];
-};
-
-export type AccessmodAnalysisPage = {
-  __typename?: 'AccessmodAnalysisPage';
-  items: Array<AccessmodAnalysis>;
-  pageNumber: Scalars['Int']['output'];
-  totalItems: Scalars['Int']['output'];
-  totalPages: Scalars['Int']['output'];
-};
-
-export type AccessmodAnalysisPermissions = {
-  __typename?: 'AccessmodAnalysisPermissions';
-  delete: Scalars['Boolean']['output'];
-  run: Scalars['Boolean']['output'];
-  update: Scalars['Boolean']['output'];
-};
-
-export enum AccessmodAnalysisStatus {
-  Draft = 'DRAFT',
-  Failed = 'FAILED',
-  Queued = 'QUEUED',
-  Ready = 'READY',
-  Running = 'RUNNING',
-  Success = 'SUCCESS'
-}
-
-export enum AccessmodAnalysisType {
-  Accessibility = 'ACCESSIBILITY',
-  GeographicCoverage = 'GEOGRAPHIC_COVERAGE',
-  ZonalStatistics = 'ZONAL_STATISTICS'
-}
-
-export type AccessmodFile = {
-  __typename?: 'AccessmodFile';
-  createdAt: Scalars['DateTime']['output'];
-  fileset?: Maybe<AccessmodFileset>;
-  id: Scalars['String']['output'];
-  mimeType: Scalars['String']['output'];
-  name: Scalars['String']['output'];
-  updatedAt: Scalars['DateTime']['output'];
-  uri: Scalars['String']['output'];
-};
-
-export type AccessmodFileset = AccessmodOwnership & {
-  __typename?: 'AccessmodFileset';
-  author: User;
-  createdAt: Scalars['DateTime']['output'];
-  files: Array<AccessmodFile>;
-  id: Scalars['String']['output'];
-  metadata: Scalars['AccessmodFilesetMetadata']['output'];
-  mode: AccessmodFilesetMode;
-  name: Scalars['String']['output'];
-  owner?: Maybe<AccessmodOwner>;
-  permissions: AccessmodFilesetPermissions;
-  role: AccessmodFilesetRole;
-  status: AccessmodFilesetStatus;
-  updatedAt: Scalars['DateTime']['output'];
-};
-
-export enum AccessmodFilesetFormat {
-  Raster = 'RASTER',
-  Tabular = 'TABULAR',
-  Vector = 'VECTOR'
-}
-
-export enum AccessmodFilesetMode {
-  AutomaticAcquisition = 'AUTOMATIC_ACQUISITION',
-  UserInput = 'USER_INPUT'
-}
-
-export type AccessmodFilesetPage = {
-  __typename?: 'AccessmodFilesetPage';
-  items: Array<AccessmodFileset>;
-  pageNumber: Scalars['Int']['output'];
-  totalItems: Scalars['Int']['output'];
-  totalPages: Scalars['Int']['output'];
-};
-
-export type AccessmodFilesetPermissions = {
-  __typename?: 'AccessmodFilesetPermissions';
-  createFile: Scalars['Boolean']['output'];
-  delete: Scalars['Boolean']['output'];
-  update: Scalars['Boolean']['output'];
-};
-
-export type AccessmodFilesetRole = {
-  __typename?: 'AccessmodFilesetRole';
-  code: AccessmodFilesetRoleCode;
-  createdAt: Scalars['DateTime']['output'];
-  format: AccessmodFilesetFormat;
-  id: Scalars['String']['output'];
-  name: Scalars['String']['output'];
-  updatedAt: Scalars['DateTime']['output'];
-};
-
-export enum AccessmodFilesetRoleCode {
-  Barrier = 'BARRIER',
-  Boundaries = 'BOUNDARIES',
-  Coverage = 'COVERAGE',
-  Dem = 'DEM',
-  FrictionSurface = 'FRICTION_SURFACE',
-  Geometry = 'GEOMETRY',
-  HealthFacilities = 'HEALTH_FACILITIES',
-  LandCover = 'LAND_COVER',
-  Population = 'POPULATION',
-  Stack = 'STACK',
-  TransportNetwork = 'TRANSPORT_NETWORK',
-  TravelTimes = 'TRAVEL_TIMES',
-  Water = 'WATER',
-  ZonalStatistics = 'ZONAL_STATISTICS',
-  ZonalStatisticsTable = 'ZONAL_STATISTICS_TABLE'
-}
-
-export enum AccessmodFilesetStatus {
-  Invalid = 'INVALID',
-  Pending = 'PENDING',
-  ToAcquire = 'TO_ACQUIRE',
-  Valid = 'VALID',
-  Validating = 'VALIDATING'
-}
-
-export type AccessmodGeographicCoverageAnalysis = AccessmodAnalysis & AccessmodOwnership & {
-  __typename?: 'AccessmodGeographicCoverageAnalysis';
-  anisotropic?: Maybe<Scalars['Boolean']['output']>;
-  author: User;
-  catchmentAreas?: Maybe<AccessmodFileset>;
-  createdAt: Scalars['DateTime']['output'];
-  dem?: Maybe<AccessmodFileset>;
-  frictionSurface?: Maybe<AccessmodFileset>;
-  geographicCoverage?: Maybe<AccessmodFileset>;
-  healthFacilities?: Maybe<AccessmodFileset>;
-  hfProcessingOrder?: Maybe<Scalars['String']['output']>;
-  id: Scalars['String']['output'];
-  maxTravelTime?: Maybe<Scalars['Int']['output']>;
-  name: Scalars['String']['output'];
-  owner?: Maybe<AccessmodOwner>;
-  permissions: AccessmodAnalysisPermissions;
-  population?: Maybe<AccessmodFileset>;
-  status: AccessmodAnalysisStatus;
-  type: AccessmodAnalysisType;
-  updatedAt: Scalars['DateTime']['output'];
-};
-
-export type AccessmodOwner = Team | User;
-
-export type AccessmodOwnership = {
-  owner?: Maybe<AccessmodOwner>;
-};
-
-export type AccessmodProject = AccessmodOwnership & {
-  __typename?: 'AccessmodProject';
-  author: User;
-  country: Country;
-  createdAt: Scalars['DateTime']['output'];
-  crs: Scalars['Int']['output'];
-  dem?: Maybe<AccessmodFileset>;
-  description: Scalars['String']['output'];
-  extent?: Maybe<Array<Array<Scalars['Float']['output']>>>;
-  id: Scalars['String']['output'];
-  members: Array<AccessmodProjectMember>;
-  name: Scalars['String']['output'];
-  owner?: Maybe<AccessmodOwner>;
-  permissions: AccessmodProjectPermissions;
-  spatialResolution: Scalars['Int']['output'];
-  updatedAt: Scalars['DateTime']['output'];
-};
-
-export type AccessmodProjectMember = {
-  __typename?: 'AccessmodProjectMember';
-  createdAt: Scalars['DateTime']['output'];
-  id: Scalars['String']['output'];
-  mode: PermissionMode;
-  permissions: AccessmodProjectMemberPermissions;
-  project: AccessmodProject;
-  team?: Maybe<Team>;
-  updatedAt: Scalars['DateTime']['output'];
-  user?: Maybe<User>;
-};
-
-export type AccessmodProjectMemberPermissions = {
-  __typename?: 'AccessmodProjectMemberPermissions';
-  delete: Scalars['Boolean']['output'];
-  update: Scalars['Boolean']['output'];
-};
-
-export enum AccessmodProjectOrder {
-  NameAsc = 'NAME_ASC',
-  NameDesc = 'NAME_DESC',
-  UpdatedAtAsc = 'UPDATED_AT_ASC',
-  UpdatedAtDesc = 'UPDATED_AT_DESC'
-}
-
-export type AccessmodProjectPage = {
-  __typename?: 'AccessmodProjectPage';
-  items: Array<AccessmodProject>;
-  pageNumber: Scalars['Int']['output'];
-  totalItems: Scalars['Int']['output'];
-  totalPages: Scalars['Int']['output'];
-};
-
-export type AccessmodProjectPermissions = {
-  __typename?: 'AccessmodProjectPermissions';
-  createAnalysis: Scalars['Boolean']['output'];
-  createFileset: Scalars['Boolean']['output'];
-  createMember: Scalars['Boolean']['output'];
-  createPermission: Scalars['Boolean']['output'];
-  delete: Scalars['Boolean']['output'];
-  update: Scalars['Boolean']['output'];
-};
-
-export type AccessmodZonalStatistics = AccessmodAnalysis & AccessmodOwnership & {
-  __typename?: 'AccessmodZonalStatistics';
-  author: User;
-  boundaries?: Maybe<AccessmodFileset>;
-  createdAt: Scalars['DateTime']['output'];
-  id: Scalars['String']['output'];
-  name: Scalars['String']['output'];
-  owner?: Maybe<AccessmodOwner>;
-  permissions: AccessmodAnalysisPermissions;
-  population?: Maybe<AccessmodFileset>;
-  status: AccessmodAnalysisStatus;
-  timeThresholds?: Maybe<Scalars['TimeThresholds']['output']>;
-  travelTimes?: Maybe<AccessmodFileset>;
-  type: AccessmodAnalysisType;
-  updatedAt: Scalars['DateTime']['output'];
-  zonalStatisticsGeo?: Maybe<AccessmodFileset>;
-  zonalStatisticsTable?: Maybe<AccessmodFileset>;
 };
 
 /** The AddOrganizationMemberError enum represents the possible errors that can occur during the addOrganizationMember mutation. */
@@ -439,20 +137,6 @@ export type AiSettings = {
   hasApiKey?: Maybe<Scalars['Boolean']['output']>;
   model?: Maybe<AiModel>;
   provider?: Maybe<AiProvider>;
-};
-
-export enum ApproveAccessmodAccessRequestError {
-  Invalid = 'INVALID'
-}
-
-export type ApproveAccessmodAccessRequestInput = {
-  id: Scalars['String']['input'];
-};
-
-export type ApproveAccessmodAccessRequestResult = {
-  __typename?: 'ApproveAccessmodAccessRequestResult';
-  errors: Array<ApproveAccessmodAccessRequestError>;
-  success: Scalars['Boolean']['output'];
 };
 
 /** Enum representing the possible errors that can occur when archiving a workspace. */
@@ -768,117 +452,6 @@ export type CountryInput = {
   name?: InputMaybe<Scalars['String']['input']>;
 };
 
-export enum CreateAccessmodAccessibilityAnalysisError {
-  NameDuplicate = 'NAME_DUPLICATE'
-}
-
-export type CreateAccessmodAccessibilityAnalysisInput = {
-  name: Scalars['String']['input'];
-  projectId: Scalars['String']['input'];
-};
-
-export type CreateAccessmodAccessibilityAnalysisResult = {
-  __typename?: 'CreateAccessmodAccessibilityAnalysisResult';
-  analysis?: Maybe<AccessmodAccessibilityAnalysis>;
-  errors: Array<CreateAccessmodAccessibilityAnalysisError>;
-  success: Scalars['Boolean']['output'];
-};
-
-export enum CreateAccessmodFileError {
-  UriDuplicate = 'URI_DUPLICATE'
-}
-
-export type CreateAccessmodFileInput = {
-  filesetId: Scalars['String']['input'];
-  mimeType: Scalars['String']['input'];
-  uri: Scalars['String']['input'];
-};
-
-export type CreateAccessmodFileResult = {
-  __typename?: 'CreateAccessmodFileResult';
-  errors: Array<CreateAccessmodFileError>;
-  file?: Maybe<AccessmodFile>;
-  success: Scalars['Boolean']['output'];
-};
-
-export enum CreateAccessmodFilesetError {
-  NameDuplicate = 'NAME_DUPLICATE',
-  PermissionDenied = 'PERMISSION_DENIED'
-}
-
-export type CreateAccessmodFilesetInput = {
-  automatic?: InputMaybe<Scalars['Boolean']['input']>;
-  metadata?: InputMaybe<Scalars['AccessmodFilesetMetadata']['input']>;
-  name: Scalars['String']['input'];
-  projectId: Scalars['String']['input'];
-  roleId: Scalars['String']['input'];
-};
-
-export type CreateAccessmodFilesetResult = {
-  __typename?: 'CreateAccessmodFilesetResult';
-  errors: Array<CreateAccessmodFilesetError>;
-  fileset?: Maybe<AccessmodFileset>;
-  success: Scalars['Boolean']['output'];
-};
-
-export enum CreateAccessmodProjectError {
-  NameDuplicate = 'NAME_DUPLICATE',
-  PermissionDenied = 'PERMISSION_DENIED'
-}
-
-export type CreateAccessmodProjectInput = {
-  country: CountryInput;
-  crs: Scalars['Int']['input'];
-  description?: InputMaybe<Scalars['String']['input']>;
-  extent?: InputMaybe<Array<Array<Scalars['Float']['input']>>>;
-  name: Scalars['String']['input'];
-  spatialResolution: Scalars['Int']['input'];
-};
-
-export enum CreateAccessmodProjectMemberError {
-  AlreadyExists = 'ALREADY_EXISTS',
-  NotFound = 'NOT_FOUND',
-  NotImplemented = 'NOT_IMPLEMENTED',
-  PermissionDenied = 'PERMISSION_DENIED'
-}
-
-export type CreateAccessmodProjectMemberInput = {
-  mode: PermissionMode;
-  projectId: Scalars['String']['input'];
-  teamId?: InputMaybe<Scalars['String']['input']>;
-  userId?: InputMaybe<Scalars['String']['input']>;
-};
-
-export type CreateAccessmodProjectMemberResult = {
-  __typename?: 'CreateAccessmodProjectMemberResult';
-  errors: Array<CreateAccessmodProjectMemberError>;
-  member?: Maybe<AccessmodProjectMember>;
-  success: Scalars['Boolean']['output'];
-};
-
-export type CreateAccessmodProjectResult = {
-  __typename?: 'CreateAccessmodProjectResult';
-  errors: Array<CreateAccessmodProjectError>;
-  project?: Maybe<AccessmodProject>;
-  success: Scalars['Boolean']['output'];
-};
-
-export enum CreateAccessmodZonalStatisticsError {
-  NameDuplicate = 'NAME_DUPLICATE'
-}
-
-export type CreateAccessmodZonalStatisticsInput = {
-  name: Scalars['String']['input'];
-  projectId: Scalars['String']['input'];
-};
-
-export type CreateAccessmodZonalStatisticsResult = {
-  __typename?: 'CreateAccessmodZonalStatisticsResult';
-  analysis?: Maybe<AccessmodZonalStatistics>;
-  errors: Array<CreateAccessmodZonalStatisticsError>;
-  success: Scalars['Boolean']['output'];
-};
-
 export enum CreateAssistantConversationError {
   InvalidInstructionSet = 'INVALID_INSTRUCTION_SET',
   InvalidLinkedObjectType = 'INVALID_LINKED_OBJECT_TYPE',
@@ -1059,7 +632,7 @@ export type CreateMembershipResult = {
 
 /** The CreateOrganizationError enum represents the possible errors that can occur during the createOrganization mutation. */
 export enum CreateOrganizationError {
-  /** Indicates that the provided email is invalid. */
+  /** Indicates that the provided email is invalid or that its domain is not allowed. */
   InvalidEmail = 'INVALID_EMAIL',
   /** Indicates that neither or both of owner and ownerEmail were given. */
   InvalidOwner = 'INVALID_OWNER',
@@ -1663,12 +1236,15 @@ export type Dataset = MetadataObject & {
   __typename?: 'Dataset';
   attributes: Array<MetadataAttribute>;
   createdAt: Scalars['DateTime']['output'];
+  /** Hidden from callers who see the dataset only because it is public. */
   createdBy?: Maybe<User>;
   description?: Maybe<Scalars['String']['output']>;
   id: Scalars['ID']['output'];
   latestVersion?: Maybe<DatasetVersion>;
   links: DatasetLinkPage;
   name: Scalars['String']['output'];
+  /** Name of the organization of the dataset's workspace, readable by anyone who can see the dataset. */
+  organizationName?: Maybe<Scalars['String']['output']>;
   permissions: DatasetPermissions;
   /** Slug unique across the whole instance, used for permalinks. Only set once the dataset needs one. */
   publicSlug?: Maybe<Scalars['String']['output']>;
@@ -1680,7 +1256,10 @@ export type Dataset = MetadataObject & {
   version?: Maybe<DatasetVersion>;
   versions: DatasetVersionPage;
   visibility: DatasetVisibility;
+  /** Hidden from callers who see the dataset only because it is public. */
   workspace?: Maybe<Workspace>;
+  /** Name of the dataset's workspace, readable by anyone who can see the dataset. */
+  workspaceName?: Maybe<Scalars['String']['output']>;
 };
 
 
@@ -1783,6 +1362,7 @@ export type DatasetVersion = MetadataObject & {
   attributes: Array<MetadataAttribute>;
   changelog?: Maybe<Scalars['String']['output']>;
   createdAt: Scalars['DateTime']['output'];
+  /** Hidden from callers who see the dataset only because it is public. */
   createdBy?: Maybe<User>;
   dataset: Dataset;
   /** @deprecated use changelog instead */
@@ -1816,6 +1396,7 @@ export type DatasetVersionFile = MetadataObject & {
   columns?: Maybe<Array<Scalars['String']['output']>>;
   contentType: Scalars['String']['output'];
   createdAt: Scalars['DateTime']['output'];
+  /** Hidden from callers who see the dataset only because it is public. */
   createdBy?: Maybe<User>;
   downloadUrl?: Maybe<Scalars['String']['output']>;
   fileSample?: Maybe<DatasetFileSample>;
@@ -1874,7 +1455,7 @@ export type DatasetVersionPermissions = {
 export enum DatasetVisibility {
   /** Every member of the organization. */
   Organization = 'ORGANIZATION',
-  /** For now, every member of the organization. */
+  /** Every member of the organization, and anyone with its public link. */
   Public = 'PUBLIC',
   /** The members of the workspaces the dataset is shared with. */
   Workspace = 'WORKSPACE'
@@ -1896,67 +1477,6 @@ export type DeclineWorkspaceInvitationResult = {
   __typename?: 'DeclineWorkspaceInvitationResult';
   errors: Array<DeclineWorkspaceInvitationError>;
   invitation?: Maybe<WorkspaceInvitation>;
-  success: Scalars['Boolean']['output'];
-};
-
-export enum DeleteAccessmodAnalysisError {
-  DeleteFailed = 'DELETE_FAILED',
-  NotFound = 'NOT_FOUND'
-}
-
-export type DeleteAccessmodAnalysisInput = {
-  id: Scalars['String']['input'];
-};
-
-export type DeleteAccessmodAnalysisResult = {
-  __typename?: 'DeleteAccessmodAnalysisResult';
-  errors: Array<DeleteAccessmodAnalysisError>;
-  success: Scalars['Boolean']['output'];
-};
-
-export enum DeleteAccessmodFilesetError {
-  FilesetInUse = 'FILESET_IN_USE',
-  NotFound = 'NOT_FOUND'
-}
-
-export type DeleteAccessmodFilesetInput = {
-  id: Scalars['String']['input'];
-};
-
-export type DeleteAccessmodFilesetResult = {
-  __typename?: 'DeleteAccessmodFilesetResult';
-  errors: Array<DeleteAccessmodFilesetError>;
-  success: Scalars['Boolean']['output'];
-};
-
-export enum DeleteAccessmodProjectError {
-  NotFound = 'NOT_FOUND',
-  PermissionDenied = 'PERMISSION_DENIED'
-}
-
-export type DeleteAccessmodProjectInput = {
-  id: Scalars['String']['input'];
-};
-
-export enum DeleteAccessmodProjectMemberError {
-  NotFound = 'NOT_FOUND',
-  NotImplemented = 'NOT_IMPLEMENTED',
-  PermissionDenied = 'PERMISSION_DENIED'
-}
-
-export type DeleteAccessmodProjectMemberInput = {
-  id: Scalars['String']['input'];
-};
-
-export type DeleteAccessmodProjectMemberResult = {
-  __typename?: 'DeleteAccessmodProjectMemberResult';
-  errors: Array<DeleteAccessmodProjectMemberError>;
-  success: Scalars['Boolean']['output'];
-};
-
-export type DeleteAccessmodProjectResult = {
-  __typename?: 'DeleteAccessmodProjectResult';
-  errors: Array<DeleteAccessmodProjectError>;
   success: Scalars['Boolean']['output'];
 };
 
@@ -2388,20 +1908,6 @@ export type DeleteWorkspaceMemberResult = {
 export type DeleteWorkspaceResult = {
   __typename?: 'DeleteWorkspaceResult';
   errors: Array<DeleteWorkspaceError>;
-  success: Scalars['Boolean']['output'];
-};
-
-export enum DenyAccessmodAccessRequestError {
-  Invalid = 'INVALID'
-}
-
-export type DenyAccessmodAccessRequestInput = {
-  id: Scalars['String']['input'];
-};
-
-export type DenyAccessmodAccessRequestResult = {
-  __typename?: 'DenyAccessmodAccessRequestResult';
-  errors: Array<DenyAccessmodAccessRequestError>;
   success: Scalars['Boolean']['output'];
 };
 
@@ -2909,6 +2415,8 @@ export type IframeSourceInput = {
 export enum InviteOrganizationMemberError {
   /** Indicates that the user is already a member of the organization. */
   AlreadyMember = 'ALREADY_MEMBER',
+  /** Indicates that accounts cannot be created with this email domain. */
+  EmailDomainNotAllowed = 'EMAIL_DOMAIN_NOT_ALLOWED',
   /** Indicates that the provided language is not supported. */
   InvalidLanguage = 'INVALID_LANGUAGE',
   /** Indicates that the organization was not found. */
@@ -2963,6 +2471,7 @@ export type InviteWorkspaceMemberResult = {
 /** Enum representing the possible errors that can occur when inviting a user to a workspace. */
 export enum InviteWorkspaceMembershipError {
   AlreadyExists = 'ALREADY_EXISTS',
+  EmailDomainNotAllowed = 'EMAIL_DOMAIN_NOT_ALLOWED',
   InvalidLanguage = 'INVALID_LANGUAGE',
   PermissionDenied = 'PERMISSION_DENIED',
   UserNotFound = 'USER_NOT_FOUND',
@@ -3017,21 +2526,6 @@ export type JoinWorkspaceResult = {
   invitation?: Maybe<WorkspaceInvitation>;
   success: Scalars['Boolean']['output'];
   workspace?: Maybe<Workspace>;
-};
-
-export enum LaunchAccessmodAnalysisError {
-  LaunchFailed = 'LAUNCH_FAILED'
-}
-
-export type LaunchAccessmodAnalysisInput = {
-  id: Scalars['String']['input'];
-};
-
-export type LaunchAccessmodAnalysisResult = {
-  __typename?: 'LaunchAccessmodAnalysisResult';
-  analysis?: Maybe<AccessmodAnalysis>;
-  errors: Array<LaunchAccessmodAnalysisError>;
-  success: Scalars['Boolean']['output'];
 };
 
 export enum LaunchNotebookServerError {
@@ -3185,7 +2679,7 @@ export type Me = {
   hasTwoFactorEnabled: Scalars['Boolean']['output'];
   /** The permissions assigned to the currently authenticated user. */
   permissions: MePermissions;
-  /** Indicates that the user is logged in but must still enter their two-factor code (e.g. after an SSO login). */
+  /** Indicates that the user is logged in but must still enter their two-factor code (e.g. after an SSO login), or set up two-factor authentication if it is required for them (hasTwoFactorEnabled is then false). */
   twoFactorPending: Scalars['Boolean']['output'];
   /** The user object representing the currently authenticated user. */
   user?: Maybe<User>;
@@ -3196,10 +2690,8 @@ export type MePermissions = {
   __typename?: 'MePermissions';
   /** Indicates whether the user has permission to access the admin panel. */
   adminPanel: Scalars['Boolean']['output'];
-  createAccessmodProject: Scalars['Boolean']['output'];
   /** Indicates whether the user has permission to create a team. */
   createTeam: Scalars['Boolean']['output'];
-  manageAccessmodAccessRequests: Scalars['Boolean']['output'];
   /** Indicates whether the user has superuser privileges. */
   superUser: Scalars['Boolean']['output'];
 };
@@ -3290,16 +2782,9 @@ export type Mutation = {
   addPipelineRecipient: AddPipelineRecipientResult;
   addToFavorites: AddToFavoritesResult;
   addWebappToShortcuts: AddWebappToShortcutsResult;
-  approveAccessmodAccessRequest: ApproveAccessmodAccessRequestResult;
   archiveWorkspace: ArchiveWorkspaceResult;
   authorizeMCPConnection: AuthorizeMcpConnectionResult;
   convertExternalCollaboratorToMember: ConvertExternalCollaboratorToMemberResult;
-  createAccessmodAccessibilityAnalysis: CreateAccessmodAccessibilityAnalysisResult;
-  createAccessmodFile: CreateAccessmodFileResult;
-  createAccessmodFileset: CreateAccessmodFilesetResult;
-  createAccessmodProject: CreateAccessmodProjectResult;
-  createAccessmodProjectMember: CreateAccessmodProjectMemberResult;
-  createAccessmodZonalStatistics: CreateAccessmodZonalStatisticsResult;
   createAssistantConversation: CreateAssistantConversationResult;
   /** Create a folder in a workspace's bucket. */
   createBucketFolder: CreateBucketFolderResult;
@@ -3324,10 +2809,6 @@ export type Mutation = {
   createWebapp: CreateWebappResult;
   createWorkspace: CreateWorkspaceResult;
   declineWorkspaceInvitation: DeclineWorkspaceInvitationResult;
-  deleteAccessmodAnalysis: DeleteAccessmodAnalysisResult;
-  deleteAccessmodFileset: DeleteAccessmodFilesetResult;
-  deleteAccessmodProject: DeleteAccessmodProjectResult;
-  deleteAccessmodProjectMember: DeleteAccessmodProjectMemberResult;
   /** Delete an object from a workspace's bucket. */
   deleteBucketObject: DeleteBucketObjectResult;
   deleteConnection: DeleteConnectionResult;
@@ -3362,7 +2843,6 @@ export type Mutation = {
   deleteWorkspaceDatabaseTable?: Maybe<DeleteWorkspaceDatabaseTableResult>;
   deleteWorkspaceInvitation: DeleteWorkspaceInvitationResult;
   deleteWorkspaceMember: DeleteWorkspaceMemberResult;
-  denyAccessmodAccessRequest: DenyAccessmodAccessRequestResult;
   /** Disables two-factor authentication for the currently authenticated user. */
   disableTwoFactor: DisableTwoFactorResult;
   duplicateWorkspace: DuplicateWorkspaceResult;
@@ -3384,7 +2864,6 @@ export type Mutation = {
   inviteWorkspaceMember: InviteWorkspaceMemberResult;
   issueWorkspaceToken: IssueWorkspaceTokenPayload;
   joinWorkspace: JoinWorkspaceResult;
-  launchAccessmodAnalysis: LaunchAccessmodAnalysisResult;
   launchNotebookServer: LaunchNotebookServerResult;
   /** Link a dataset with a workspace. */
   linkDataset: LinkDatasetResult;
@@ -3396,23 +2875,17 @@ export type Mutation = {
   logout: LogoutResult;
   /** Pin or unpin a dataset for a workspace. */
   pinDataset: PinDatasetResult;
-  /** Retrieves a token for a pipeline. */
-  pipelineToken: PipelineTokenResult;
-  prepareAccessmodFileDownload: PrepareAccessmodFileDownloadResult;
-  prepareAccessmodFileUpload: PrepareAccessmodFileUploadResult;
-  prepareAccessmodFilesetVisualizationDownload: PrepareAccessmodFilesetVisualizationDownloadResult;
   prepareDownloadURL?: Maybe<PrepareDownloadUrlResult>;
   /** Prepare to download an object from a workspace's bucket. */
   prepareObjectDownload: PrepareObjectDownloadResult;
   /** Prepare to upload an object to a workspace's bucket. */
   prepareObjectUpload: PrepareObjectUploadResult;
-  /** Prepare to download a file in a dataset version. */
+  /** Prepare to download a file in a dataset version. Files of public datasets can be downloaded by anyone, anonymous included. */
   prepareVersionFileDownload: PrepareVersionFileDownloadResult;
   /** Registers a new user. */
   register: RegisterResult;
   removeFromFavorites: RemoveFromFavoritesResult;
   removeWebappFromShortcuts: RemoveWebappFromShortcutsResult;
-  requestAccessmodAccess: RequestAccessmodAccessInputResult;
   resendOrganizationInvitation: ResendOrganizationInvitationResult;
   resendWorkspaceInvitation: ResendWorkspaceInvitationResult;
   /** Sends a password reset email to the user. */
@@ -3431,11 +2904,6 @@ export type Mutation = {
   /** Stops a pipeline. */
   stopPipeline: StopPipelineResult;
   testConnection: TestConnectionResult;
-  updateAccessmodAccessibilityAnalysis: UpdateAccessmodAccessibilityAnalysisResult;
-  updateAccessmodFileset: UpdateAccessmodFilesetResult;
-  updateAccessmodProject: UpdateAccessmodProjectResult;
-  updateAccessmodProjectMember: UpdateAccessmodProjectMemberResult;
-  updateAccessmodZonalStatistics: UpdateAccessmodZonalStatisticsResult;
   updateConnection: UpdateConnectionResult;
   updateDAG: UpdateDagResult;
   /** Update a dataset. */
@@ -3513,11 +2981,6 @@ export type MutationAddWebappToShortcutsArgs = {
 };
 
 
-export type MutationApproveAccessmodAccessRequestArgs = {
-  input: ApproveAccessmodAccessRequestInput;
-};
-
-
 export type MutationArchiveWorkspaceArgs = {
   input: ArchiveWorkspaceInput;
 };
@@ -3530,36 +2993,6 @@ export type MutationAuthorizeMcpConnectionArgs = {
 
 export type MutationConvertExternalCollaboratorToMemberArgs = {
   input: ConvertExternalCollaboratorToMemberInput;
-};
-
-
-export type MutationCreateAccessmodAccessibilityAnalysisArgs = {
-  input?: InputMaybe<CreateAccessmodAccessibilityAnalysisInput>;
-};
-
-
-export type MutationCreateAccessmodFileArgs = {
-  input: CreateAccessmodFileInput;
-};
-
-
-export type MutationCreateAccessmodFilesetArgs = {
-  input: CreateAccessmodFilesetInput;
-};
-
-
-export type MutationCreateAccessmodProjectArgs = {
-  input: CreateAccessmodProjectInput;
-};
-
-
-export type MutationCreateAccessmodProjectMemberArgs = {
-  input: CreateAccessmodProjectMemberInput;
-};
-
-
-export type MutationCreateAccessmodZonalStatisticsArgs = {
-  input?: InputMaybe<CreateAccessmodZonalStatisticsInput>;
 };
 
 
@@ -3645,26 +3078,6 @@ export type MutationCreateWorkspaceArgs = {
 
 export type MutationDeclineWorkspaceInvitationArgs = {
   input: DeclineWorkspaceInvitationInput;
-};
-
-
-export type MutationDeleteAccessmodAnalysisArgs = {
-  input?: InputMaybe<DeleteAccessmodAnalysisInput>;
-};
-
-
-export type MutationDeleteAccessmodFilesetArgs = {
-  input: DeleteAccessmodFilesetInput;
-};
-
-
-export type MutationDeleteAccessmodProjectArgs = {
-  input: DeleteAccessmodProjectInput;
-};
-
-
-export type MutationDeleteAccessmodProjectMemberArgs = {
-  input: DeleteAccessmodProjectMemberInput;
 };
 
 
@@ -3783,11 +3196,6 @@ export type MutationDeleteWorkspaceMemberArgs = {
 };
 
 
-export type MutationDenyAccessmodAccessRequestArgs = {
-  input: DenyAccessmodAccessRequestInput;
-};
-
-
 export type MutationDisableTwoFactorArgs = {
   input?: InputMaybe<DisableTwoFactorInput>;
 };
@@ -3853,11 +3261,6 @@ export type MutationJoinWorkspaceArgs = {
 };
 
 
-export type MutationLaunchAccessmodAnalysisArgs = {
-  input?: InputMaybe<LaunchAccessmodAnalysisInput>;
-};
-
-
 export type MutationLaunchNotebookServerArgs = {
   input: LaunchNotebookServerInput;
 };
@@ -3880,26 +3283,6 @@ export type MutationLoginArgs = {
 
 export type MutationPinDatasetArgs = {
   input: PinDatasetInput;
-};
-
-
-export type MutationPipelineTokenArgs = {
-  input: PipelineTokenInput;
-};
-
-
-export type MutationPrepareAccessmodFileDownloadArgs = {
-  input: PrepareAccessmodFileDownloadInput;
-};
-
-
-export type MutationPrepareAccessmodFileUploadArgs = {
-  input: PrepareAccessmodFileUploadInput;
-};
-
-
-export type MutationPrepareAccessmodFilesetVisualizationDownloadArgs = {
-  input: PrepareAccessmodFilesetVisualizationDownloadInput;
 };
 
 
@@ -3935,11 +3318,6 @@ export type MutationRemoveFromFavoritesArgs = {
 
 export type MutationRemoveWebappFromShortcutsArgs = {
   input: RemoveWebappFromShortcutsInput;
-};
-
-
-export type MutationRequestAccessmodAccessArgs = {
-  input: RequestAccessmodAccessInput;
 };
 
 
@@ -4005,31 +3383,6 @@ export type MutationStopPipelineArgs = {
 
 export type MutationTestConnectionArgs = {
   input: TestConnectionInput;
-};
-
-
-export type MutationUpdateAccessmodAccessibilityAnalysisArgs = {
-  input?: InputMaybe<UpdateAccessmodAccessibilityAnalysisInput>;
-};
-
-
-export type MutationUpdateAccessmodFilesetArgs = {
-  input: UpdateAccessmodFilesetInput;
-};
-
-
-export type MutationUpdateAccessmodProjectArgs = {
-  input: UpdateAccessmodProjectInput;
-};
-
-
-export type MutationUpdateAccessmodProjectMemberArgs = {
-  input: UpdateAccessmodProjectMemberInput;
-};
-
-
-export type MutationUpdateAccessmodZonalStatisticsArgs = {
-  input?: InputMaybe<UpdateAccessmodZonalStatisticsInput>;
 };
 
 
@@ -4897,20 +4250,6 @@ export type PipelineTemplateVersionPermissions = {
   update: Scalars['Boolean']['output'];
 };
 
-/** Represents the input for retrieving a pipeline token. */
-export type PipelineTokenInput = {
-  pipelineCode: Scalars['String']['input'];
-  workspaceSlug: Scalars['String']['input'];
-};
-
-/** Represents the result of retrieving a pipeline token. */
-export type PipelineTokenResult = {
-  __typename?: 'PipelineTokenResult';
-  errors: Array<PipelineError>;
-  success: Scalars['Boolean']['output'];
-  token?: Maybe<Scalars['String']['output']>;
-};
-
 /**
  * Represents the technical implementation format of a pipeline.
  *
@@ -4987,38 +4326,6 @@ export type PostgreSqlConnection = Connection & {
   type: ConnectionType;
   updatedAt?: Maybe<Scalars['DateTime']['output']>;
   user?: Maybe<User>;
-};
-
-export type PrepareAccessmodFileDownloadInput = {
-  fileId: Scalars['String']['input'];
-};
-
-export type PrepareAccessmodFileDownloadResult = {
-  __typename?: 'PrepareAccessmodFileDownloadResult';
-  downloadUrl?: Maybe<Scalars['String']['output']>;
-  success: Scalars['Boolean']['output'];
-};
-
-export type PrepareAccessmodFileUploadInput = {
-  filesetId: Scalars['String']['input'];
-  mimeType: Scalars['String']['input'];
-};
-
-export type PrepareAccessmodFileUploadResult = {
-  __typename?: 'PrepareAccessmodFileUploadResult';
-  fileUri?: Maybe<Scalars['String']['output']>;
-  success: Scalars['Boolean']['output'];
-  uploadUrl?: Maybe<Scalars['String']['output']>;
-};
-
-export type PrepareAccessmodFilesetVisualizationDownloadInput = {
-  id: Scalars['String']['input'];
-};
-
-export type PrepareAccessmodFilesetVisualizationDownloadResult = {
-  __typename?: 'PrepareAccessmodFilesetVisualizationDownloadResult';
-  success: Scalars['Boolean']['output'];
-  url?: Maybe<Scalars['String']['output']>;
 };
 
 export type PrepareDownloadUrlInput = {
@@ -5111,15 +4418,6 @@ export type PublicSavedQuery = {
 
 export type Query = {
   __typename?: 'Query';
-  accessmodAccessRequests: AccessmodAccessRequestPage;
-  accessmodAnalyses: AccessmodAnalysisPage;
-  accessmodAnalysis?: Maybe<AccessmodAnalysis>;
-  accessmodFileset?: Maybe<AccessmodFileset>;
-  accessmodFilesetRole?: Maybe<AccessmodFilesetRole>;
-  accessmodFilesetRoles: Array<AccessmodFilesetRole>;
-  accessmodFilesets: AccessmodFilesetPage;
-  accessmodProject?: Maybe<AccessmodProject>;
-  accessmodProjects: AccessmodProjectPage;
   /** The current user's duplication that is still queued or running, if any. */
   activeWorkspaceCopyRun?: Maybe<WorkspaceCopyRun>;
   aiLabels: AiLabels;
@@ -5135,7 +4433,7 @@ export type Query = {
   dagRun?: Maybe<DagRun>;
   dags: DagPage;
   databaseTable?: Maybe<DatabaseTable>;
-  /** Get a dataset by its ID. */
+  /** Get a dataset by its ID. Public datasets are returned to anyone, anonymous included. */
   dataset?: Maybe<Dataset>;
   /** Get a dataset link by its id. */
   datasetLink?: Maybe<DatasetLink>;
@@ -5143,7 +4441,7 @@ export type Query = {
   datasetLinkBySlug?: Maybe<DatasetLink>;
   /** Get a dataset by its slug. */
   datasetVersion?: Maybe<DatasetVersion>;
-  /** Get a dataset file by its id  */
+  /** Get a dataset file by its id. Files of public datasets are returned to anyone, anonymous included. */
   datasetVersionFile?: Maybe<DatasetVersionFile>;
   /** Search datasets. */
   datasets: DatasetPage;
@@ -5196,6 +4494,8 @@ export type Query = {
   pipelineVersion?: Maybe<PipelineVersion>;
   /** Retrieves a page of pipelines ordered by relevant name. */
   pipelines: PipelinesPage;
+  /** Get a public dataset by its public slug, for anyone, anonymous included. */
+  publicDataset?: Maybe<Dataset>;
   /** Retrieves a public saved query by its slug, for anyone, anonymous included. */
   publicSavedQuery?: Maybe<PublicSavedQuery>;
   /**
@@ -5228,59 +4528,6 @@ export type Query = {
   workspace?: Maybe<Workspace>;
   workspaceCopyRun?: Maybe<WorkspaceCopyRun>;
   workspaces: WorkspacePage;
-};
-
-
-export type QueryAccessmodAccessRequestsArgs = {
-  page?: InputMaybe<Scalars['Int']['input']>;
-  perPage?: InputMaybe<Scalars['Int']['input']>;
-};
-
-
-export type QueryAccessmodAnalysesArgs = {
-  page?: InputMaybe<Scalars['Int']['input']>;
-  perPage?: InputMaybe<Scalars['Int']['input']>;
-  projectId: Scalars['String']['input'];
-};
-
-
-export type QueryAccessmodAnalysisArgs = {
-  id?: InputMaybe<Scalars['String']['input']>;
-};
-
-
-export type QueryAccessmodFilesetArgs = {
-  id?: InputMaybe<Scalars['String']['input']>;
-};
-
-
-export type QueryAccessmodFilesetRoleArgs = {
-  id: Scalars['String']['input'];
-};
-
-
-export type QueryAccessmodFilesetsArgs = {
-  mode?: InputMaybe<AccessmodFilesetMode>;
-  page?: InputMaybe<Scalars['Int']['input']>;
-  perPage?: InputMaybe<Scalars['Int']['input']>;
-  projectId: Scalars['String']['input'];
-  roleId?: InputMaybe<Scalars['String']['input']>;
-  term?: InputMaybe<Scalars['String']['input']>;
-};
-
-
-export type QueryAccessmodProjectArgs = {
-  id?: InputMaybe<Scalars['String']['input']>;
-};
-
-
-export type QueryAccessmodProjectsArgs = {
-  countries?: InputMaybe<Array<Scalars['String']['input']>>;
-  orderBy?: InputMaybe<AccessmodProjectOrder>;
-  page?: InputMaybe<Scalars['Int']['input']>;
-  perPage?: InputMaybe<Scalars['Int']['input']>;
-  teams?: InputMaybe<Array<Scalars['String']['input']>>;
-  term?: InputMaybe<Scalars['String']['input']>;
 };
 
 
@@ -5464,6 +4711,11 @@ export type QueryPipelinesArgs = {
   search?: InputMaybe<Scalars['String']['input']>;
   tags?: InputMaybe<Array<Scalars['String']['input']>>;
   workspaceSlug?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+export type QueryPublicDatasetArgs = {
+  slug: Scalars['String']['input'];
 };
 
 
@@ -5748,25 +5000,6 @@ export type RemoveWebappFromShortcutsInput = {
 export type RemoveWebappFromShortcutsResult = {
   __typename?: 'RemoveWebappFromShortcutsResult';
   errors: Array<RemoveWebappFromShortcutsError>;
-  success: Scalars['Boolean']['output'];
-};
-
-export enum RequestAccessmodAccessError {
-  AlreadyExists = 'ALREADY_EXISTS',
-  Invalid = 'INVALID',
-  MustAcceptTos = 'MUST_ACCEPT_TOS'
-}
-
-export type RequestAccessmodAccessInput = {
-  acceptTos: Scalars['Boolean']['input'];
-  email: Scalars['String']['input'];
-  firstName: Scalars['String']['input'];
-  lastName: Scalars['String']['input'];
-};
-
-export type RequestAccessmodAccessInputResult = {
-  __typename?: 'RequestAccessmodAccessInputResult';
-  errors: Array<RequestAccessmodAccessError>;
   success: Scalars['Boolean']['output'];
 };
 
@@ -6314,114 +5547,6 @@ export type TestConnectionInput = {
 export type TestConnectionResult = {
   __typename?: 'TestConnectionResult';
   errors?: Maybe<Scalars['String']['output']>;
-  success: Scalars['Boolean']['output'];
-};
-
-export enum UpdateAccessmodAccessibilityAnalysisError {
-  NameDuplicate = 'NAME_DUPLICATE',
-  NotFound = 'NOT_FOUND'
-}
-
-export type UpdateAccessmodAccessibilityAnalysisInput = {
-  algorithm?: InputMaybe<AccessmodAccessibilityAnalysisAlgorithm>;
-  barrierId?: InputMaybe<Scalars['String']['input']>;
-  demId?: InputMaybe<Scalars['String']['input']>;
-  healthFacilitiesId?: InputMaybe<Scalars['String']['input']>;
-  id: Scalars['String']['input'];
-  invertDirection?: InputMaybe<Scalars['Boolean']['input']>;
-  knightMove?: InputMaybe<Scalars['Boolean']['input']>;
-  landCoverId?: InputMaybe<Scalars['String']['input']>;
-  maxTravelTime?: InputMaybe<Scalars['Int']['input']>;
-  movingSpeeds?: InputMaybe<Scalars['MovingSpeeds']['input']>;
-  name?: InputMaybe<Scalars['String']['input']>;
-  stackId?: InputMaybe<Scalars['String']['input']>;
-  stackPriorities?: InputMaybe<Scalars['StackPriorities']['input']>;
-  transportNetworkId?: InputMaybe<Scalars['String']['input']>;
-  waterAllTouched?: InputMaybe<Scalars['Boolean']['input']>;
-  waterId?: InputMaybe<Scalars['String']['input']>;
-};
-
-export type UpdateAccessmodAccessibilityAnalysisResult = {
-  __typename?: 'UpdateAccessmodAccessibilityAnalysisResult';
-  analysis?: Maybe<AccessmodAccessibilityAnalysis>;
-  errors: Array<UpdateAccessmodAccessibilityAnalysisError>;
-  success: Scalars['Boolean']['output'];
-};
-
-export enum UpdateAccessmodFilesetError {
-  NameDuplicate = 'NAME_DUPLICATE',
-  NotFound = 'NOT_FOUND',
-  PermissionDenied = 'PERMISSION_DENIED'
-}
-
-export type UpdateAccessmodFilesetInput = {
-  id: Scalars['String']['input'];
-  metadata?: InputMaybe<Scalars['AccessmodFilesetMetadata']['input']>;
-  name?: InputMaybe<Scalars['String']['input']>;
-};
-
-export type UpdateAccessmodFilesetResult = {
-  __typename?: 'UpdateAccessmodFilesetResult';
-  errors: Array<UpdateAccessmodFilesetError>;
-  fileset?: Maybe<AccessmodFileset>;
-  success: Scalars['Boolean']['output'];
-};
-
-export enum UpdateAccessmodProjectError {
-  NameDuplicate = 'NAME_DUPLICATE',
-  NotFound = 'NOT_FOUND',
-  PermissionDenied = 'PERMISSION_DENIED'
-}
-
-export type UpdateAccessmodProjectInput = {
-  description?: InputMaybe<Scalars['String']['input']>;
-  id: Scalars['String']['input'];
-  name?: InputMaybe<Scalars['String']['input']>;
-};
-
-export enum UpdateAccessmodProjectMemberError {
-  NotFound = 'NOT_FOUND',
-  NotImplemented = 'NOT_IMPLEMENTED',
-  PermissionDenied = 'PERMISSION_DENIED'
-}
-
-export type UpdateAccessmodProjectMemberInput = {
-  id: Scalars['String']['input'];
-  mode: PermissionMode;
-};
-
-export type UpdateAccessmodProjectMemberResult = {
-  __typename?: 'UpdateAccessmodProjectMemberResult';
-  errors: Array<UpdateAccessmodProjectMemberError>;
-  member?: Maybe<AccessmodProjectMember>;
-  success: Scalars['Boolean']['output'];
-};
-
-export type UpdateAccessmodProjectResult = {
-  __typename?: 'UpdateAccessmodProjectResult';
-  errors: Array<UpdateAccessmodProjectError>;
-  project?: Maybe<AccessmodProject>;
-  success: Scalars['Boolean']['output'];
-};
-
-export enum UpdateAccessmodZonalStatisticsError {
-  NameDuplicate = 'NAME_DUPLICATE',
-  NotFound = 'NOT_FOUND'
-}
-
-export type UpdateAccessmodZonalStatisticsInput = {
-  boundariesId?: InputMaybe<Scalars['String']['input']>;
-  id: Scalars['String']['input'];
-  name?: InputMaybe<Scalars['String']['input']>;
-  populationId?: InputMaybe<Scalars['String']['input']>;
-  timeThresholds?: InputMaybe<Scalars['TimeThresholds']['input']>;
-  travelTimesId?: InputMaybe<Scalars['String']['input']>;
-};
-
-export type UpdateAccessmodZonalStatisticsResult = {
-  __typename?: 'UpdateAccessmodZonalStatisticsResult';
-  analysis?: Maybe<AccessmodZonalStatistics>;
-  errors: Array<UpdateAccessmodZonalStatisticsError>;
   success: Scalars['Boolean']['output'];
 };
 
@@ -7145,7 +6270,7 @@ export type User = {
   id: Scalars['UUID']['output'];
   /** The language preference of the user. */
   language: Scalars['String']['output'];
-  /** The date of the user's last login. */
+  /** The date of the user's last login, only given to the user themselves. */
   lastLogin?: Maybe<Scalars['DateTime']['output']>;
   /** The last name of the user. */
   lastName?: Maybe<Scalars['String']['output']>;

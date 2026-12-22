@@ -1853,7 +1853,7 @@ msgstr ""
 #: hexa/pipelines/templates/pipelines/mails/run_report.html:15
 #: hexa/pipelines/templates/pipelines/mails/run_report.txt:11
 #: hexa/user_management/templates/user_management/account_creation_email.html:10
-#: hexa/user_management/templates/user_management/token.txt:7
+#: hexa/user_management/templates/user_management/mails/two_factor_code.txt
 #: hexa/workspaces/templates/workspaces/mails/invite_user.html:28
 #: hexa/workspaces/templates/workspaces/mails/invite_user.txt:20
 msgid "The OpenHEXA team"
@@ -1882,12 +1882,6 @@ msgstr ""
 
 #: hexa/pipelines/views.py:55
 msgid "The environment could not be synced"
-msgstr ""
-
-#: hexa/plugins/connector_accessmod/models.py:1473
-msgid ""
-"Designates that this user has all AccessMod-related permissions without "
-"explicitly assigning them."
 msgstr ""
 
 #: hexa/plugins/connector_airflow/models.py:96
@@ -2137,11 +2131,24 @@ msgstr ""
 msgid "Your username is"
 msgstr ""
 
-#: hexa/user_management/templates/user_management/token.txt:2
+#: config/settings/base.py
+msgid "Your OpenHEXA verification code"
+msgstr ""
+
+#: hexa/user_management/templates/user_management/mails/two_factor_code.mjml
+msgid "Your verification code"
+msgstr ""
+
+#: hexa/user_management/templates/user_management/mails/two_factor_code.mjml
+#, python-format
+msgid "This code will expire in %(validity_minutes)s minutes."
+msgstr ""
+
+#: hexa/user_management/templates/user_management/mails/two_factor_code.txt
 msgid "Enter this OTP code to verify your account:"
 msgstr ""
 
-#: hexa/user_management/templates/user_management/token.txt:4
+#: hexa/user_management/templates/user_management/mails/two_factor_code.txt
 msgid "If you weren’t expecting this email, you can safely ignore it."
 msgstr ""
 

@@ -62,7 +62,7 @@ Static webapps can call the platform's GraphQL API from their JavaScript code, t
 
 A public webapp's visitors have no OpenHEXA account and no session, so its requests run as an anonymous visitor bound to the webapp rather than as a user:
 
-- **No scopes to enable**: the `allowed_operations` list is ignored. Every public webapp can use the entry points of `PIPELINES_READ`, `PIPELINES_RUN`, `FILES_READ`, `DATASETS_READ` and `DATABASE_READ`, and nothing else — `me` and `workspace` are refused.
+- **No scopes to enable**: the `allowed_operations` list is ignored. Every public webapp can use the entry points of `PIPELINES_READ`, `PIPELINES_RUN`, `FILES_READ`, `DATASETS_READ` and `DATABASE_READ`, and nothing else — `me` and `workspace` are refused, as are the dataset entry points that require login (`datasets`, `datasetVersion`, `datasetLink` and `datasetLinkBySlug`).
 - **Public resources only**: these entry points only return what was made public in the webapp's workspace. A public saved query of the webapp's workspace can be run through `executeSavedQuery`, and the files of the workspace's `public` folder can be read (see [Files in a public webapp](#files-in-a-public-webapp)). Datasets and pipelines cannot be made public yet, so requests on them come back empty or are refused as unauthenticated.
 - **No users**: fields that return a user, such as `Dataset.createdBy` or `PipelineRun.user`, are refused, so a public page never shows who created or ran something.
 - Being signed in to OpenHEXA makes no difference: members get the same anonymous access as any visitor.

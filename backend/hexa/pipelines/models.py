@@ -12,7 +12,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.contrib.contenttypes.fields import GenericRelation
 from django.contrib.postgres.indexes import GinIndex, GistIndex
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.core.signing import Signer, TimestampSigner
+from django.core.signing import TimestampSigner
 from django.db import models, transaction
 from django.db.models import Q
 from django.utils import timezone
@@ -750,15 +750,6 @@ class Pipeline(SoftDeletedModel):
             "pipeline_templates", "PipelineTemplateVersion"
         )
         return PipelineTemplateVersion.objects.get_updates_for(self).exists()
-
-    def get_token(self):
-        return Signer().sign_object(
-            {
-                "id": str(self.id),
-                "model": self._meta.model_name,
-                "app_label": self._meta.app_label,
-            }
-        )
 
     def set_webhook_state(self, enabled: bool):
         if enabled:

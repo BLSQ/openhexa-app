@@ -1,9 +1,28 @@
 from ariadne import ObjectType, UnionType
+from graphql import GraphQLSchema
 
+from hexa.core.graphql import guard_type_fields
 from hexa.git.forgejo import ForgejoAPIError
 from hexa.user_management.utils import is_two_factor_pending
 from hexa.utils.base64_image_encode_decode import encode_base64_image
 from hexa.webapps.models import GitWebapp, SupersetWebapp, Webapp
+from hexa.workspaces.schema.types import can_view_workspace
+
+# What the visitors of a public web app may read: enough to show and embed it.
+WEBAPP_OPEN_FIELDS = {
+    "id",
+    "slug",
+    "name",
+    "description",
+    "icon",
+    "type",
+    "url",
+    "serveUrl",
+    "isPublic",
+    "showPoweredBy",
+    "pointsToOpenhexaWebapp",
+    "workspace",
+}
 
 webapp_permissions = ObjectType("WebappPermissions")
 webapp_object = ObjectType("Webapp")
@@ -165,6 +184,22 @@ def resolve_webapp_permissions_share(obj, info, **kwargs):
     request = info.context["request"]
     return request.user.is_authenticated and request.user.has_perm(
         "webapps.share_webapp", obj
+    )
+
+
+def guard_webapp_type(schema: GraphQLSchema):
+    """Close the fields of Webapp to callers who cannot see its workspace.
+
+    The `webapp` query returns public web apps to anyone, signed in or not, while the
+    source files, history and author of a web app are for its workspace only.
+    """
+    guard_type_fields(
+        schema,
+        "Webapp",
+        open_fields=WEBAPP_OPEN_FIELDS,
+        can_view=lambda info, webapp: can_view_workspace(
+            info.context["request"], webapp.workspace_id
+        ),
     )
 
 

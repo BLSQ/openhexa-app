@@ -187,6 +187,24 @@ class OrganizationSlugTest(TestCase):
         self.assertNotEqual(second.slug, first.slug)
         self.assertTrue(second.slug.startswith("collide"))
 
+    def test_a_long_name_gives_a_slug_the_git_server_accepts(self):
+        org = Organization.objects.create(
+            name="direction de surveillance epidémiologique"
+        )
+
+        self.assertEqual(org.slug, "direction-de-surveillance-epidemiologiqu")
+
+    def test_a_long_name_collision_still_fits_the_git_server(self):
+        name = "direction de surveillance epidémiologique"
+        first = Organization.objects.create(name=name)
+        first.name = "Renamed"
+        first.save()
+        second = Organization.objects.create(name=name)
+
+        self.assertNotEqual(second.slug, first.slug)
+        self.assertLessEqual(len(second.slug), 40)
+        self.assertFalse(second.slug.startswith("-") or "--" in second.slug)
+
 
 class OrganizationFilterForUserDispatchTest(TestCase):
     @classmethod

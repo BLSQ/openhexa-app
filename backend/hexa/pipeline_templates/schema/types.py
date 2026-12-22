@@ -3,7 +3,7 @@ from ariadne import EnumType, ObjectType
 from hexa.core.graphql import result_page
 from hexa.pipeline_templates.models import PipelineTemplate, PipelineTemplateVersion
 from hexa.workspaces.models import Workspace
-from hexa.workspaces.schema.types import workspace_permissions
+from hexa.workspaces.schema.types import can_view_workspace, workspace_permissions
 
 pipeline_template_permissions = ObjectType("PipelineTemplatePermissions")
 pipeline_template_version_permissions = ObjectType("PipelineTemplateVersionPermissions")
@@ -56,6 +56,10 @@ def resolve_pipeline_template_current_version(
 def resolve_pipeline_template_workspace(
     pipeline_template: PipelineTemplate, info, **kwargs
 ):
+    # Templates are listed to every user, but the Workspace type trusts its caller to
+    # have checked access: its files, connections and database are not checked again.
+    if not can_view_workspace(info.context["request"], pipeline_template.workspace_id):
+        return None
     return pipeline_template.workspace
 
 
@@ -70,7 +74,12 @@ def resolve_pipeline_template_updated_at(
 def resolve_pipeline_template_source_pipeline(
     pipeline_template: PipelineTemplate, info, **kwargs
 ):
-    return pipeline_template.source_pipeline
+    # Same reason as the workspace above: runs, versions and the webhook URL of a
+    # Pipeline are not checked again.
+    pipeline = pipeline_template.source_pipeline
+    if not can_view_workspace(info.context["request"], pipeline.workspace_id):
+        return None
+    return pipeline
 
 
 @pipeline_template_object.field("permissions")

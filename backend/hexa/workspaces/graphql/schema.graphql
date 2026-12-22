@@ -243,15 +243,15 @@ enum WorkspaceMembershipRole {
 
 extend type Query {
     # Returns a workspace by its unique identifier.
-    workspace(slug: String!): Workspace @loginRequired
+    workspace(slug: String!): Workspace
     # Returns a page of workspaces.
     workspaces(query: String, organizationId: UUID, tags: [String!], page: Int, perPage: Int): WorkspacePage!
-        @loginRequired
+
     # Returns the invitations to workspaces of the current user.
     pendingWorkspaceInvitations(page: Int! = 1, perPage: Int = 10): WorkspaceInvitationPage!
 
     # Returns a database table by its identifier.
-    databaseTable(id: String!): DatabaseTable @loginRequired
+    databaseTable(id: String!): DatabaseTable
 }
 
 """
@@ -294,6 +294,7 @@ Enum representing the possible errors that can occur when inviting a user to a w
 """
 enum InviteWorkspaceMembershipError {
     ALREADY_EXISTS
+    EMAIL_DOMAIN_NOT_ALLOWED
     INVALID_LANGUAGE
     PERMISSION_DENIED
     USER_NOT_FOUND
@@ -754,22 +755,22 @@ enum IssueWorkspaceTokenError {
 }
 
 extend type Mutation {
-    createWorkspace(input: CreateWorkspaceInput!): CreateWorkspaceResult! @loginRequired
-    updateWorkspace(input: UpdateWorkspaceInput!): UpdateWorkspaceResult! @loginRequired
-    deleteWorkspace(input: DeleteWorkspaceInput!): DeleteWorkspaceResult! @loginRequired
-    archiveWorkspace(input: ArchiveWorkspaceInput!): ArchiveWorkspaceResult! @loginRequired
-    inviteWorkspaceMember(input: InviteWorkspaceMemberInput!): InviteWorkspaceMemberResult! @loginRequired
-    updateWorkspaceMember(input: UpdateWorkspaceMemberInput!): UpdateWorkspaceMemberResult! @loginRequired
-    deleteWorkspaceMember(input: DeleteWorkspaceMemberInput!): DeleteWorkspaceMemberResult! @loginRequired
-    generateWorkspaceToken(input: GenerateWorkspaceTokenInput!): GenerateWorkspaceTokenResult! @loginRequired
-    joinWorkspace(input: JoinWorkspaceInput!): JoinWorkspaceResult! @loginRequired
+    createWorkspace(input: CreateWorkspaceInput!): CreateWorkspaceResult!
+    updateWorkspace(input: UpdateWorkspaceInput!): UpdateWorkspaceResult!
+    deleteWorkspace(input: DeleteWorkspaceInput!): DeleteWorkspaceResult!
+    archiveWorkspace(input: ArchiveWorkspaceInput!): ArchiveWorkspaceResult!
+    inviteWorkspaceMember(input: InviteWorkspaceMemberInput!): InviteWorkspaceMemberResult!
+    updateWorkspaceMember(input: UpdateWorkspaceMemberInput!): UpdateWorkspaceMemberResult!
+    deleteWorkspaceMember(input: DeleteWorkspaceMemberInput!): DeleteWorkspaceMemberResult!
+    generateWorkspaceToken(input: GenerateWorkspaceTokenInput!): GenerateWorkspaceTokenResult!
+    joinWorkspace(input: JoinWorkspaceInput!): JoinWorkspaceResult!
     declineWorkspaceInvitation(input: DeclineWorkspaceInvitationInput!): DeclineWorkspaceInvitationResult!
-        @loginRequired
-    resendWorkspaceInvitation(input: ResendWorkspaceInvitationInput!): ResendWorkspaceInvitationResult! @loginRequired
-    deleteWorkspaceInvitation(input: DeleteWorkspaceInvitationInput!): DeleteWorkspaceInvitationResult! @loginRequired
+
+    resendWorkspaceInvitation(input: ResendWorkspaceInvitationInput!): ResendWorkspaceInvitationResult!
+    deleteWorkspaceInvitation(input: DeleteWorkspaceInvitationInput!): DeleteWorkspaceInvitationResult!
     deleteWorkspaceDatabaseTable(input: DeleteWorkspaceDatabaseTableInput!): DeleteWorkspaceDatabaseTableResult
-        @loginRequired
-    issueWorkspaceToken(input: IssueWorkspaceTokenInput!): IssueWorkspaceTokenPayload! @loginRequired
+
+    issueWorkspaceToken(input: IssueWorkspaceTokenInput!): IssueWorkspaceTokenPayload!
 }
 
 """
@@ -982,9 +983,9 @@ enum DeleteConnectionError {
 
 extend type Query {
     # Returns a connection by its unique identifier.
-    connection(id: UUID!): Connection @loginRequired
+    connection(id: UUID!): Connection
     # Returns a connection by its slug and the workspace slug.
-    connectionBySlug(workspaceSlug: String!, connectionSlug: String!): Connection @loginRequired
+    connectionBySlug(workspaceSlug: String!, connectionSlug: String!): Connection
 }
 
 """
@@ -1014,13 +1015,13 @@ type TestConnectionResult {
 
 extend type Mutation {
     # Creates a connection in a workspace.
-    createConnection(input: CreateConnectionInput!): CreateConnectionResult! @loginRequired
+    createConnection(input: CreateConnectionInput!): CreateConnectionResult!
     # Updates a connection in a workspace.
-    updateConnection(input: UpdateConnectionInput!): UpdateConnectionResult! @loginRequired
+    updateConnection(input: UpdateConnectionInput!): UpdateConnectionResult!
     # Deletes a connection in a workspace.
-    deleteConnection(input: DeleteConnectionInput!): DeleteConnectionResult! @loginRequired
+    deleteConnection(input: DeleteConnectionInput!): DeleteConnectionResult!
     # Tests connection parameters without saving them.
-    testConnection(input: TestConnectionInput!): TestConnectionResult! @loginRequired
+    testConnection(input: TestConnectionInput!): TestConnectionResult!
 }
 
 extend type Organization {

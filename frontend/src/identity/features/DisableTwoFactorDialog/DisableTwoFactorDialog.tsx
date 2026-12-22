@@ -67,7 +67,7 @@ const DisableTwoFactorDialog = (props: DisableTwoFactorDialogProps) => {
             )}
           </p>
           <Input
-            placeholder="123456"
+            placeholder="••••••"
             type="number"
             required
             value={token}

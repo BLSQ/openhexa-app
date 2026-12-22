@@ -80,9 +80,9 @@ type FileResultPage {
 }
 
 extend type Query {
-  searchDatasets(query: String!, page: Int = 1, perPage: Int = 15, workspaceSlugs: [String], organizationId: UUID): DatasetResultPage! @loginRequired
-  searchPipelines(query: String!, page: Int = 1, perPage: Int = 15, workspaceSlugs: [String], organizationId: UUID, functionalType: PipelineFunctionalType): PipelineResultPage! @loginRequired
-  searchPipelineTemplates(query: String!, page: Int = 1, perPage: Int = 15, workspaceSlugs: [String], organizationId: UUID): PipelineTemplateResultPage! @loginRequired
-  searchDatabaseTables(query: String!, page: Int = 1, perPage: Int = 15, workspaceSlugs: [String], organizationId: UUID): DatabaseTableResultPage! @loginRequired
-  searchFiles(query: String!, page: Int = 1, perPage: Int = 15, workspaceSlugs: [String], organizationId: UUID, prefix: String): FileResultPage! @loginRequired
+  searchDatasets(query: String!, page: Int = 1, perPage: Int = 15, workspaceSlugs: [String], organizationId: UUID): DatasetResultPage!
+  searchPipelines(query: String!, page: Int = 1, perPage: Int = 15, workspaceSlugs: [String], organizationId: UUID, functionalType: PipelineFunctionalType): PipelineResultPage!
+  searchPipelineTemplates(query: String!, page: Int = 1, perPage: Int = 15, workspaceSlugs: [String], organizationId: UUID): PipelineTemplateResultPage!
+  searchDatabaseTables(query: String!, page: Int = 1, perPage: Int = 15, workspaceSlugs: [String], organizationId: UUID): DatabaseTableResultPage!
+  searchFiles(query: String!, page: Int = 1, perPage: Int = 15, workspaceSlugs: [String], organizationId: UUID, prefix: String): FileResultPage!
 }

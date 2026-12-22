@@ -14,6 +14,11 @@ interface UseCookieStateOptions<T> {
   options?: CookieSetOptions;
 }
 
+/**
+ * State kept in a cookie so the server can render it too. The cookie's name must
+ * be allowed in `CLIENT_COOKIE_NAMES` (`core/helpers/page.ts`), or the server
+ * never sees it and the first render falls back to `defaultValue`.
+ */
 export default function useCookieState<T>({
   name,
   defaultValue,

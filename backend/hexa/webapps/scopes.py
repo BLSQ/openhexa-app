@@ -145,9 +145,7 @@ SCOPE_GRANTS: dict[str, ScopeGrant] = {
                 "FeatureFlag": {"code", "config"},
                 "MePermissions": {
                     "adminPanel",
-                    "createAccessmodProject",
                     "createTeam",
-                    "manageAccessmodAccessRequests",
                     "superUser",
                 },
                 "Workspace": {
@@ -199,13 +197,6 @@ SCOPE_GRANTS: dict[str, ScopeGrant] = {
                 },
                 "Organization": {"id", "name", "shortName", "type", "url", "logo"},
             },
-        ),
-        # Read by the `me.permissions` flags; no AccessMod mutation is reachable.
-        permissions=frozenset(
-            {
-                "connector_accessmod.create_project",
-                "connector_accessmod.manage_access_requests",
-            }
         ),
     ),
     Scope.PIPELINES_READ: ScopeGrant(
@@ -501,6 +492,17 @@ class ScopeCheck:
     """`Type.field` for every selection outside the scopes."""
 
 
+# Dataset root fields that require login: the guard refuses them for a visitor, and
+# on the non-null `datasets` that error voids the rest of the response. Refusing them
+# at the scope check names the field to the web app's author instead.
+_REFUSED_TO_PUBLIC_WEBAPPS = {
+    "datasets",
+    "datasetVersion",
+    "datasetLink",
+    "datasetLinkBySlug",
+}
+
+
 class WebappScopePolicy:
     """Policy to resolve the schema fields and permissions a web app can use,
     given its scopes.
@@ -533,6 +535,7 @@ class WebappScopePolicy:
         if self._is_public:
             for type_name in _USER:
                 del self._allowed[type_name]
+            self._allowed["Query"] -= _REFUSED_TO_PUBLIC_WEBAPPS
         self._permissions = frozenset().union(*(grant.permissions for grant in grants))
 
     def allows(self, type_name: str, field_name: str) -> bool:

@@ -20,9 +20,6 @@ fragment WebappPlay_webapp on Webapp {
 query WebappAccess($workspaceSlug: String!, $webappSlug: String!) {
   webapp(workspaceSlug: $workspaceSlug, slug: $webappSlug) {
     ...WebappPlay_webapp
-    workspace {
-      ...WorkspaceLayout_workspace
-    }
   }
 }
 

@@ -153,9 +153,9 @@
     "next-router-mock": "^1.0.0",
     "npm-run-all2": "^8.0.0",
     "postcss": "^8.5.19",
-    "prettier": "3.9.10",
+    "prettier": "3.10.3",
     "prettier-plugin-tailwindcss": "^0.8.0",
     "tailwindcss": "4.1.17"
   },
-  "version": "5.24.2"
+  "version": "5.26.1"
 }

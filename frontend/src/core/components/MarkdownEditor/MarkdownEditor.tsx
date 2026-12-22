@@ -1,4 +1,5 @@
 import {
+  addSyntaxExtension$,
   BlockTypeSelect,
   BoldItalicUnderlineToggles,
   ChangeAdmonitionType,
@@ -23,6 +24,7 @@ import {
   MDXEditor,
   MDXEditorProps,
   quotePlugin,
+  realmPlugin,
   Separator,
   StrikeThroughSupSubToggles,
   thematicBreakPlugin,
@@ -51,6 +53,18 @@ function normalizeCodeBlockLanguages(markdown: string): string {
     return "```txt";
   });
 }
+
+/**
+ * Makes the markdown parser read HTML as plain text, as MDXEditor's own `mdxMd`
+ * extension does. `suppressHtmlProcessing` alone still yields HTML nodes, which
+ * the editor stops loading at and the image plugin handles on its own.
+ */
+const disableRawHtmlPlugin = realmPlugin({
+  init: (realm) =>
+    realm.pubIn({
+      [addSyntaxExtension$]: { disable: { null: ["htmlFlow", "htmlText"] } },
+    }),
+});
 
 export type MarkdownEditorProps = MDXEditorProps & {
   sm?: boolean;
@@ -99,6 +113,7 @@ const MarkdownEditor = ({
       linkDialogPlugin(),
       markdownShortcutPlugin(),
       imagePlugin({ disableImageResize: false }),
+      disableRawHtmlPlugin(),
       toolbarPlugin({
         toolbarClassName: styles.toolbar,
         toolbarContents: () => (
@@ -173,6 +188,9 @@ const MarkdownEditor = ({
         plugins={plugins}
         readOnly={readOnly}
         {...delegated}
+        // Raw HTML in stored markdown would otherwise become live DOM (stored XSS).
+        // Kept after the spread so callers cannot turn it back on.
+        suppressHtmlProcessing
       />
     </div>
   );

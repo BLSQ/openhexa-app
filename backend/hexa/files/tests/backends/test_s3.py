@@ -45,6 +45,8 @@ class S3StorageTest(StorageTestMixin, TestCase):
         )
         self.assertEqual(rule["AllowedHeaders"], ["*"])
         self.assertIn("ETag", rule["ExposeHeaders"])
+        self.assertIn("Content-Range", rule["ExposeHeaders"])
+        self.assertIn("Accept-Ranges", rule["ExposeHeaders"])
         self.assertEqual(rule["MaxAgeSeconds"], 3600)
 
     def test_create_bucket_enables_versioning(self):

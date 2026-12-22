@@ -16,8 +16,8 @@ type LaunchNotebookServerResult {
     errors: [LaunchNotebookServerError!]!
 }
 extend type Query {
-    notebooksUrl: URL! @loginRequired
+    notebooksUrl: URL!
 }
 extend type Mutation {
-    launchNotebookServer(input: LaunchNotebookServerInput!): LaunchNotebookServerResult! @loginRequired
+    launchNotebookServer(input: LaunchNotebookServerInput!): LaunchNotebookServerResult!
 }

@@ -14,6 +14,7 @@ from django.test.utils import CaptureQueriesContext
 
 from hexa.core.test import GraphQLTestCase
 from hexa.databases.utils import TableNotFound
+from hexa.security_events.models import SecurityEvent, SecurityEventType
 from hexa.user_management.models import (
     AiSettings,
     Feature,
@@ -1187,6 +1188,35 @@ class WorkspaceTest(GraphQLTestCase):
         )
         self.assertIn(self.WORKSPACE, self.USER_SABRINA.workspace_set.all())
 
+    @override_settings(SIGNUP_BLOCKED_EMAIL_DOMAINS={"blocked.com"})
+    def test_invite_workspace_member_blocked_domain(self):
+        self.client.force_login(self.USER_WORKSPACE_ADMIN)
+        r = self.run_query(
+            """
+            mutation inviteWorkspaceMember($input: InviteWorkspaceMemberInput!) {
+                inviteWorkspaceMember(input: $input) {
+                    success
+                    errors
+                }
+            }
+            """,
+            {
+                "input": {
+                    "workspaceSlug": self.WORKSPACE.slug,
+                    "userEmail": "someone@blocked.com",
+                    "role": WorkspaceMembershipRole.EDITOR,
+                }
+            },
+        )
+        self.assertEqual(
+            {"success": False, "errors": ["EMAIL_DOMAIN_NOT_ALLOWED"]},
+            r["data"]["inviteWorkspaceMember"],
+        )
+        self.assertFalse(
+            WorkspaceInvitation.objects.filter(email="someone@blocked.com").exists()
+        )
+        self.assertEqual(0, len(mail.outbox))
+
     def test_invite_workspace_member_workspace_not_found(self):
         self.client.force_login(self.USER_WORKSPACE_ADMIN)
         r = self.run_query(
@@ -1577,6 +1607,18 @@ class WorkspaceTest(GraphQLTestCase):
         }
     }
     """
+
+    def test_generate_workspace_token_is_recorded(self):
+        self.client.force_login(self.USER_JULIA)
+        self.run_query(
+            self.GENERATE_TOKEN_MUTATION, {"input": {"slug": self.WORKSPACE_2.slug}}
+        )
+
+        event = SecurityEvent.objects.get(type=SecurityEventType.WORKSPACE_TOKEN_ISSUED)
+        self.assertEqual(
+            (event.actor_id, event.workspace_id, event.details["token_type"]),
+            (self.USER_JULIA.id, self.WORKSPACE_2.id, "membership"),
+        )
 
     def test_generate_workspace_token_org_admin_without_membership(self):
         self.assertFalse(
@@ -2223,13 +2265,7 @@ class WorkspaceTest(GraphQLTestCase):
             }
             """,
         )
-        self.assertEqual(
-            {
-                "totalItems": 0,
-                "items": [],
-            },
-            r["data"]["pendingWorkspaceInvitations"],
-        )
+        self.assertEqual("UNAUTHENTICATED", r["errors"][0]["extensions"]["code"])
 
     def test_pending_workspace_invitations(self):
         self.client.force_login(self.USER_PENDING)

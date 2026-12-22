@@ -14,7 +14,9 @@ from ..models import (
     DatasetVersion,
     DatasetVersionFile,
     FileUploadError,
+    check_principal_perm,
 )
+from .types import reaches_public_datasets
 
 mutations = MutationType()
 
@@ -295,6 +297,14 @@ def resolve_create_version_file(_, info, **kwargs):
                 file = version.get_file_by_name(mutation_input["uri"])
                 if get_blob(file.uri) is not None:
                     return {"success": False, "errors": ["ALREADY_EXISTS"]}
+                # Resuming a pending upload hands out a signed upload URL, so it
+                # needs the same permission as creating the file.
+                check_principal_perm(
+                    request.user,
+                    version.dataset.workspace_id,
+                    "datasets.create_dataset_version_file",
+                    version,
+                )
             except DatasetVersionFile.DoesNotExist:
                 file = DatasetVersionFile.objects.create_if_has_perm(
                     principal=request.user,
@@ -323,9 +333,9 @@ def resolve_version_file_download(_, info, **kwargs):
     mutation_input = kwargs["input"]
 
     try:
-        file = DatasetVersionFile.objects.filter_for_user(request.user).get(
-            id=mutation_input["file_id"]
-        )
+        file = DatasetVersionFile.objects.filter_for_user(
+            request.user, include_public=reaches_public_datasets(request)
+        ).get(id=mutation_input["file_id"])
         # We only get the file if the user or pipeline can see the dataset either by direct access or via a link.
         # FIXME: Implement a better permission system to be able to check if the pipeline can download the file.
         if not isinstance(request.user, PipelineRunUser) and not request.user.has_perm(

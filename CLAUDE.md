@@ -155,6 +155,7 @@ The frontend uses **domain-driven architecture** with TypeScript:
 -   Backend GraphQL schemas in `{app}/graphql/schema.graphql`
 -   Frontend queries in `{domain}/graphql/*.graphql`, these are picked up by codegen to auto-generate Typescripts typed queries
 -   Schema combines all Django app schemas into unified API
+-   **Login by default**: every field of `Query` and `Mutation` requires a logged-in user (`guard_root_fields` in `backend/hexa/user_management/schema/directives.py`). A user who has set up two-factor authentication, or must (like superusers), must also have entered their code. To open a field to anonymous callers, mark it `@public` and add it to `OpenRootFieldsTest` (`hexa/user_management/tests/test_directives.py`); its resolver must then decide what an anonymous caller gets.
 -   **Web app scopes**: web apps reach GraphQL through a proxy that only allows the fields listed in `SCOPE_GRANTS` (`backend/hexa/webapps/scopes.py`). If web apps need a new field, add it there and cover it with a test that goes through the proxy (see `hexa/webapps/tests/test_graphql_proxy.py`).
 -   Use fragments to reuse parts of a query.
 

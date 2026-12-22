@@ -284,10 +284,17 @@ class OrganizationType(models.TextChoices):
     NGO = "NGO", _("Non-governmental")
 
 
+ORGANIZATION_SLUG_MAX_LENGTH = 40
+
+
 def create_organization_slug(name, max_attempts=10):
+    """Make a unique slug that is also a valid Forgejo organization name."""
     suffix = ""
     for attempt in range(max_attempts):
-        slug = slugify(name[: 200 - len(suffix)] + suffix)
+        slug = (
+            slugify(name, max_length=ORGANIZATION_SLUG_MAX_LENGTH - len(suffix))
+            + suffix
+        )
         if not Organization.objects.filter(slug=slug).exists():
             return slug
         suffix = "-" + secrets.token_hex(3)

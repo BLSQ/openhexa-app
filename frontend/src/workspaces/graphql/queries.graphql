@@ -152,15 +152,15 @@ query WorkspaceSavedQuerySlugById($workspaceSlug: String!, $id: ID!) {
 }
 
 # The permalink page of a public saved query. `publicSavedQuery` is what anyone
-# may read of it, the SQL aside. `savedQueryBySlug` only answers members: it is
-# asked for to send them to the Data Studio when the query is not public.
-query PublicSavedQueryPage($slug: String!) {
+# may read of it, the SQL aside. `savedQueryBySlug` requires login and only answers
+# members: it is asked for, when logged in, to send them to the Data Studio.
+query PublicSavedQueryPage($slug: String!, $loggedIn: Boolean!) {
   publicSavedQuery(slug: $slug) {
     slug
     name
     description
   }
-  savedQueryBySlug(slug: $slug) {
+  savedQueryBySlug(slug: $slug) @include(if: $loggedIn) {
     id
     slug
     workspace {
@@ -503,6 +503,7 @@ query WorkspaceDatasetsPage(
           slug
           description
           visibility
+          publicSlug
           updatedAt
           workspace {
             slug

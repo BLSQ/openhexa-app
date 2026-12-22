@@ -666,23 +666,6 @@ type StopPipelineResult {
 }
 
 """
-Represents the input for retrieving a pipeline token.
-"""
-input PipelineTokenInput {
-  workspaceSlug: String!  # The slug of the workspace where the pipeline is located.
-  pipelineCode: String!  # The code of the pipeline.
-}
-
-"""
-Represents the result of retrieving a pipeline token.
-"""
-type PipelineTokenResult {
-  success: Boolean!  # Indicates if the pipeline token was retrieved successfully.
-  errors: [PipelineError!]!  # The list of errors that occurred during the retrieval of the pipeline token.
-  token: String  # The pipeline token.
-}
-
-"""
 Represents the input for uploading a pipeline.
 """
 input UploadPipelineInput {
@@ -866,102 +849,100 @@ extend type Query {
   """
   Retrieves a page of pipelines ordered by relevant name.
   """
-  pipelines(workspaceSlug: String, name: String, search: String, tags: [String!], functionalType: PipelineFunctionalType, lastRunStates: [PipelineRunStatus!], page: Int, perPage: Int, orderBy: PipelineOrderBy): PipelinesPage! @loginRequired
+  pipelines(workspaceSlug: String, name: String, search: String, tags: [String!], functionalType: PipelineFunctionalType, lastRunStates: [PipelineRunStatus!], page: Int, perPage: Int, orderBy: PipelineOrderBy): PipelinesPage!
 
   """
   Retrieves a pipeline by ID.
   """
-  pipeline(id: UUID!): Pipeline @loginRequired
+  pipeline(id: UUID!): Pipeline
 
   """
   Retrieves a pipeline version by ID.
   """
-  pipelineVersion(id: UUID!): PipelineVersion @loginRequired
+  pipelineVersion(id: UUID!): PipelineVersion
 
   """
   Retrieves a pipeline by workspace slug and code.
   """
-  pipelineByCode(workspaceSlug: String!, code: String!): Pipeline @loginRequired
+  pipelineByCode(workspaceSlug: String!, code: String!): Pipeline
 
   """
   Retrieves a pipeline run by ID.
   """
-  pipelineRun(id: UUID!): PipelineRun @loginRequired
+  pipelineRun(id: UUID!): PipelineRun
 
   """
   Resolves the list of choices for a parameter backed by a workspace file.
   Returns a list of string values read from the file at the time of the call.
   """
-  pipelineParameterChoices(pipelineVersionId: UUID!, parameterCode: String!): [String!] @loginRequired
+  pipelineParameterChoices(pipelineVersionId: UUID!, parameterCode: String!): [String!]
 }
 
 extend type Mutation {
   """
   Creates a new pipeline.
   """
-  createPipeline(input: CreatePipelineInput!): CreatePipelineResult! @loginRequired
+  createPipeline(input: CreatePipelineInput!): CreatePipelineResult!
 
   """
   Updates an existing pipeline.
   """
-  updatePipeline(input: UpdatePipelineInput!): UpdatePipelineResult! @loginRequired
+  updatePipeline(input: UpdatePipelineInput!): UpdatePipelineResult!
 
   """
   Deletes a pipeline.
   """
-  deletePipeline(input: DeletePipelineInput): DeletePipelineResult! @loginRequired
+  deletePipeline(input: DeletePipelineInput): DeletePipelineResult!
 
   """
   Runs a pipeline.
   """
-  runPipeline(input: RunPipelineInput): RunPipelineResult! @loginRequired
+  runPipeline(input: RunPipelineInput): RunPipelineResult!
 
   """
   Stops a pipeline.
   """
-  stopPipeline(input: StopPipelineInput!): StopPipelineResult! @loginRequired
-
-  """
-  Retrieves a token for a pipeline.
-  """
-  pipelineToken(input: PipelineTokenInput!): PipelineTokenResult!
+  stopPipeline(input: StopPipelineInput!): StopPipelineResult!
 
   """
   Uploads a pipeline.
   """
-  uploadPipeline(input: UploadPipelineInput!): UploadPipelineResult!
+  uploadPipeline(input: UploadPipelineInput!): UploadPipelineResult! @loginRequired
 
   """
   Updates a pipeline version.
   """
-  updatePipelineVersion(input: UpdatePipelineVersionInput!): UpdatePipelineVersionResult!
+  updatePipelineVersion(input: UpdatePipelineVersionInput!): UpdatePipelineVersionResult! @loginRequired
 
+  # The five mutations below are called by a run with its token and check for it
+  # themselves. They are open so that a run whose token is no longer accepted keeps
+  # getting PIPELINE_NOT_FOUND in the payload rather than an authentication error.
   """
   Logs a message for a pipeline.
   """
-  logPipelineMessage(input: LogPipelineMessageInput!): LogPipelineMessageResult!
+  logPipelineMessage(input: LogPipelineMessageInput!): LogPipelineMessageResult! @public
 
   """
   Updates the progress of a pipeline.
   """
-  updatePipelineProgress(input: UpdatePipelineProgressInput!): UpdatePipelineProgressResult!
+  updatePipelineProgress(input: UpdatePipelineProgressInput!): UpdatePipelineProgressResult! @public
 
   """
   Adds an output to a pipeline.
   """
-  addPipelineOutput(input: AddPipelineOutputInput!): AddPipelineOutputResult!
+  addPipelineOutput(input: AddPipelineOutputInput!): AddPipelineOutputResult! @public
 
   """
   Saves the py-spy profile of the current pipeline run.
   Must be called by an authenticated pipeline run that has profiling enabled.
   """
-  uploadPipelineRunProfile(input: UploadPipelineRunProfileInput!): UploadPipelineRunProfileResult!
+  uploadPipelineRunProfile(input: UploadPipelineRunProfileInput!): UploadPipelineRunProfileResult! @public
 
   """
   Updates the heartbeat timestamp for the current pipeline run.
   Must be called by an authenticated pipeline run.
   """
-  updatePipelineHeartbeat: UpdatePipelineHeartbeatResult!
+  updatePipelineHeartbeat: UpdatePipelineHeartbeatResult! @public
 
   """
   Deletes a pipeline version.
@@ -971,7 +952,7 @@ extend type Mutation {
   """
   Generates a webhook URL for a pipeline.
   """
-  generatePipelineWebhookUrl(input: GeneratePipelineWebhookUrlInput!): GeneratePipelineWebhookUrlResult!
+  generatePipelineWebhookUrl(input: GeneratePipelineWebhookUrlInput!): GeneratePipelineWebhookUrlResult! @loginRequired
 
   """
   Adds a recipient to a pipeline.

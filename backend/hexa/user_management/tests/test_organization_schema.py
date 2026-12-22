@@ -556,6 +556,38 @@ class OrganizationInvitationTest(GraphQLTestCase, OrganizationTestMixin):
         )
         mock_send_invite.assert_not_called()
 
+    @override_settings(SIGNUP_BLOCKED_EMAIL_DOMAINS={"blocked.com"})
+    @patch("hexa.user_management.schema.mutations.send_organization_invite")
+    def test_invite_organization_member_blocked_domain(self, mock_send_invite):
+        self.client.force_login(self.owner)
+        r = self.run_query(
+            """
+            mutation InviteOrganizationMember($input: InviteOrganizationMemberInput!) {
+                inviteOrganizationMember(input: $input) {
+                    success
+                    errors
+                }
+            }
+            """,
+            {
+                "input": {
+                    "organizationId": str(self.organization.id),
+                    "userEmail": "someone@blocked.com",
+                    "organizationRole": "MEMBER",
+                    "workspaceInvitations": [],
+                }
+            },
+        )
+
+        self.assertEqual(
+            {"success": False, "errors": ["EMAIL_DOMAIN_NOT_ALLOWED"]},
+            r["data"]["inviteOrganizationMember"],
+        )
+        self.assertFalse(
+            OrganizationInvitation.objects.filter(email="someone@blocked.com").exists()
+        )
+        mock_send_invite.assert_not_called()
+
     def test_invite_organization_member_unauthorized(self):
         self.client.force_login(self.member)
         r = self.run_query(
@@ -1395,6 +1427,24 @@ class CreateOrganizationTest(GraphQLTestCase, OrganizationTestMixin):
         )
         self.assertEqual(invitation.role, OrganizationMembershipRole.OWNER)
         mock_send_invite.assert_called_once_with(invitation)
+
+    @override_settings(SIGNUP_BLOCKED_EMAIL_DOMAINS={"blocked.com"})
+    def test_create_organization_owner_on_blocked_domain(self):
+        self.client.force_login(self.superuser)
+        r = self.run_query(
+            """
+            mutation CreateOrganization($input: CreateOrganizationInput!) {
+                createOrganization(input: $input) { success errors }
+            }
+            """,
+            {"input": self._create_input("someone@blocked.com", "Blocked Org")},
+        )
+
+        self.assertEqual(
+            {"success": False, "errors": ["INVALID_EMAIL"]},
+            r["data"]["createOrganization"],
+        )
+        self.assertFalse(Organization.objects.filter(name="Blocked Org").exists())
 
     @patch("hexa.user_management.schema.mutations.send_organization_invite")
     def test_create_organization_without_monthly_ai_budget(self, mock_send_invite):

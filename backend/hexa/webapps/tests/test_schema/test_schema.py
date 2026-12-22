@@ -1,8 +1,10 @@
 from unittest.mock import ANY, patch
 
+from config.schema import schema
 from hexa.core.test import GraphQLTestCase
 from hexa.user_management.models import User
-from hexa.webapps.models import Webapp
+from hexa.webapps.models import GitWebapp, Webapp
+from hexa.webapps.schema.types import WEBAPP_OPEN_FIELDS
 from hexa.workspaces.models import (
     WorkspaceMembership,
     WorkspaceMembershipRole,
@@ -626,4 +628,193 @@ class WebappsTest(GraphQLTestCase):
         self.assertTrue(response["data"]["removeFromFavorites"]["success"])
         self.assertFalse(
             self.USER_ROOT.favorite_webapps.filter(id=self.WEBAPP.id).exists()
+        )
+
+
+class PublicWebappWorkspaceTest(GraphQLTestCase):
+    """A public web app is readable by anyone, its workspace is not."""
+
+    QUERY = """
+        query ($workspaceSlug: String!, $slug: String!) {
+            webapp(workspaceSlug: $workspaceSlug, slug: $slug) {
+                name
+                workspace { %s }
+            }
+        }
+    """
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.MEMBER = User.objects.create_user("member@bluesquarehub.com", "password")
+        cls.OUTSIDER = User.objects.create_user(
+            "outsider@bluesquarehub.com", "password"
+        )
+        cls.WORKSPACE = create_workspace(name="WS", description="Members only")
+        WorkspaceMembership.objects.create(
+            user=cls.MEMBER,
+            workspace=cls.WORKSPACE,
+            role=WorkspaceMembershipRole.ADMIN,
+        )
+        cls.WEBAPP = Webapp.objects.create(
+            name="Public Webapp",
+            slug="public-webapp",
+            subdomain="public-webapp",
+            url="http://example.com",
+            workspace=cls.WORKSPACE,
+            created_by=cls.MEMBER,
+            is_public=True,
+        )
+
+    def query_workspace(self, fields):
+        return self.run_query(
+            self.QUERY % fields,
+            {"workspaceSlug": self.WORKSPACE.slug, "slug": self.WEBAPP.slug},
+        )
+
+    def test_anonymous_visitor_reads_which_workspace_it_is(self):
+        response = self.query_workspace("slug name")
+        self.assertNotIn("errors", response)
+        self.assertEqual(
+            {"slug": self.WORKSPACE.slug, "name": "WS"},
+            response["data"]["webapp"]["workspace"],
+        )
+
+    def test_anonymous_visitor_cannot_read_the_workspace_content(self):
+        for fields in (
+            "connections { slug }",
+            "bucket { name objects { items { key } } }",
+            "database { tables { items { name } } }",
+            "datasets { items { id } }",
+            "members { totalItems }",
+            "permissions { update }",
+        ):
+            with self.subTest(fields=fields):
+                response = self.query_workspace(fields)
+                self.assertIn("errors", response)
+                self.assertIsNone(response["data"]["webapp"])
+
+    def test_anonymous_visitor_gets_null_for_optional_fields(self):
+        response = self.query_workspace("description dockerImage")
+        self.assertEqual(
+            {"description": None, "dockerImage": None},
+            response["data"]["webapp"]["workspace"],
+        )
+
+    def test_user_outside_the_workspace_cannot_read_its_content(self):
+        self.client.force_login(self.OUTSIDER)
+        response = self.query_workspace("slug connections { slug }")
+        self.assertIn("errors", response)
+        self.assertIsNone(response["data"]["webapp"])
+
+    def test_member_reads_the_workspace(self):
+        self.client.force_login(self.MEMBER)
+        response = self.query_workspace("description connections { slug }")
+        self.assertNotIn("errors", response)
+        self.assertEqual(
+            {"description": "Members only", "connections": []},
+            response["data"]["webapp"]["workspace"],
+        )
+
+
+class PublicWebappFieldsTest(GraphQLTestCase):
+    """Visitors of a public web app read what shows it, not what is behind it."""
+
+    QUERY = """
+        query ($workspaceSlug: String!, $slug: String!) {
+            webapp(workspaceSlug: $workspaceSlug, slug: $slug) { %s }
+        }
+    """
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.MEMBER = User.objects.create_user("member@bluesquarehub.com", "password")
+        cls.OUTSIDER = User.objects.create_user(
+            "outsider@bluesquarehub.com", "password"
+        )
+        cls.WORKSPACE = create_workspace(name="WS")
+        WorkspaceMembership.objects.create(
+            user=cls.MEMBER,
+            workspace=cls.WORKSPACE,
+            role=WorkspaceMembershipRole.ADMIN,
+        )
+        cls.WEBAPP = Webapp.objects.create(
+            name="Public Webapp",
+            slug="public-webapp",
+            subdomain="public-webapp",
+            url="http://example.com",
+            workspace=cls.WORKSPACE,
+            created_by=cls.MEMBER,
+            is_public=True,
+        )
+
+    def query_webapp(self, fields):
+        return self.run_query(
+            self.QUERY % fields,
+            {"workspaceSlug": self.WORKSPACE.slug, "slug": self.WEBAPP.slug},
+        )
+
+    def test_every_field_outside_the_open_ones_is_guarded(self):
+        fields = schema.type_map["Webapp"].fields
+        unguarded = {
+            name
+            for name, field in fields.items()
+            if not getattr(field.resolve, "is_guarded", False)
+        }
+        self.assertEqual(WEBAPP_OPEN_FIELDS, unguarded)
+
+    def test_anonymous_visitor_reads_what_the_play_page_needs(self):
+        response = self.query_webapp(
+            "slug name type url serveUrl isPublic showPoweredBy pointsToOpenhexaWebapp"
+        )
+        self.assertNotIn("errors", response)
+        self.assertEqual("Public Webapp", response["data"]["webapp"]["name"])
+        self.assertEqual("http://example.com", response["data"]["webapp"]["url"])
+
+    def test_outsiders_cannot_read_the_author_or_the_source(self):
+        for user in (None, self.OUTSIDER):
+            if user:
+                self.client.force_login(user)
+            for fields in ("createdBy { email }", "source { __typename }"):
+                with self.subTest(user=user, fields=fields):
+                    response = self.query_webapp(fields)
+                    self.assertIn("errors", response)
+                    self.assertIsNone(response["data"]["webapp"])
+
+    @patch("hexa.git.mixins.get_forgejo_client")
+    def test_outsiders_get_no_files_or_history(self, mock_get_client):
+        mock_get_client.return_value.get_commits.return_value = []
+        mock_get_client.return_value.get_repository_files.return_value = []
+        GitWebapp.objects.create(
+            workspace=self.WORKSPACE,
+            name="Public Static Webapp",
+            slug="public-static-webapp",
+            subdomain="public-static-webapp",
+            type=Webapp.WebappType.STATIC,
+            created_by=self.MEMBER,
+            repository="public-static-webapp",
+            is_public=True,
+        )
+
+        def query():
+            return self.run_query(
+                self.QUERY % "files { path } versions { items { id } }",
+                {"workspaceSlug": self.WORKSPACE.slug, "slug": "public-static-webapp"},
+            )["data"]["webapp"]
+
+        for user in (None, self.OUTSIDER):
+            if user:
+                self.client.force_login(user)
+            with self.subTest(user=user):
+                self.assertEqual({"files": None, "versions": None}, query())
+        mock_get_client.assert_not_called()
+
+        self.client.force_login(self.MEMBER)
+        self.assertEqual({"files": [], "versions": {"items": []}}, query())
+
+    def test_member_reads_the_author(self):
+        self.client.force_login(self.MEMBER)
+        response = self.query_webapp("createdBy { email } source { __typename }")
+        self.assertNotIn("errors", response)
+        self.assertEqual(
+            {"email": self.MEMBER.email}, response["data"]["webapp"]["createdBy"]
         )

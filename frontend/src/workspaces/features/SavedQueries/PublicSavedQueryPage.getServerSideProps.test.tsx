@@ -66,12 +66,18 @@ describe("PublicSavedQueryPage getServerSideProps", () => {
 
   it("renders a public query for an anonymous visitor", async () => {
     anonymous();
-    mockClient({ publicSavedQuery });
+    const client = mockClient({ publicSavedQuery });
 
     const result: any = await getServerSideProps(buildCtx("my-query"));
 
     expect(result.redirect).toBeUndefined();
     expect(result.props).toMatchObject({ querySlug: "my-query" });
+    // `savedQueryBySlug` requires login: it must not be asked for a visitor.
+    expect(client.query).toHaveBeenCalledWith(
+      expect.objectContaining({
+        variables: { slug: "my-query", loggedIn: false },
+      }),
+    );
   });
 
   // The query may exist but not be public: a login may be what is missing.
@@ -113,11 +119,19 @@ describe("PublicSavedQueryPage getServerSideProps", () => {
   // A public query is shown on its permalink even to members.
   it("renders a public query for a member", async () => {
     loggedIn();
-    mockClient({ publicSavedQuery, savedQueryBySlug: memberSavedQuery });
+    const client = mockClient({
+      publicSavedQuery,
+      savedQueryBySlug: memberSavedQuery,
+    });
 
     const result: any = await getServerSideProps(buildCtx("my-query"));
 
     expect(result.redirect).toBeUndefined();
     expect(result.props).toMatchObject({ querySlug: "my-query" });
+    expect(client.query).toHaveBeenCalledWith(
+      expect.objectContaining({
+        variables: { slug: "my-query", loggedIn: true },
+      }),
+    );
   });
 });

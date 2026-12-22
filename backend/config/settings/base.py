@@ -17,6 +17,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from corsheaders.defaults import default_headers
+from disposable_email_domains import blocklist as disposable_email_domains
 from django.utils.translation import gettext_lazy as _
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -30,6 +31,13 @@ SECRET_KEY = os.environ.get("SECRET_KEY")
 
 # SECURITY WARNING: keep the encryption key used in production secret!
 ENCRYPTION_KEY = os.environ.get("ENCRYPTION_KEY")
+# Retired keys, comma-separated: still accepted for decryption while the
+# reencrypt_secrets command moves existing values to ENCRYPTION_KEY.
+ENCRYPTION_KEY_FALLBACKS = [
+    key.strip()
+    for key in os.environ.get("ENCRYPTION_KEY_FALLBACKS", "").split(",")
+    if key.strip()
+]
 
 # JWT Workspace Token Settings
 OPENHEXA_JWT_PRIVATE_KEY = os.environ.get("OPENHEXA_JWT_PRIVATE_KEY")
@@ -54,6 +62,24 @@ X_FRAME_OPTIONS = "SAMEORIGIN"
 DEBUG = os.environ.get("DEBUG", "false") == "true"
 
 ALLOW_SELF_REGISTRATION = os.environ.get("ALLOW_SELF_REGISTRATION", "false") == "true"
+
+# Email domains that cannot get an account, even when invited: disposable inbox providers, plus
+# any listed in the environment. Subdomains are blocked too. Existing accounts are not affected.
+SIGNUP_BLOCKED_EMAIL_DOMAINS = disposable_email_domains | {
+    domain.strip().lower()
+    for domain in os.environ.get(
+        "SIGNUP_BLOCKED_EMAIL_DOMAINS", "euploading.com"
+    ).split(",")
+    if domain.strip()
+}
+
+# When set, only these email domains and their subdomains can get an account, even when invited.
+# Existing accounts are not affected.
+SIGNUP_ALLOWED_EMAIL_DOMAINS = {
+    domain.strip().lower()
+    for domain in os.environ.get("SIGNUP_ALLOWED_EMAIL_DOMAINS", "").split(",")
+    if domain.strip()
+}
 
 # Off by default so that existing buckets with a top-level "public" folder are never exposed
 # without an explicit opt-in from the instance operator.
@@ -224,8 +250,9 @@ if "CORS_ALLOWED_ORIGIN_REGEXES" in os.environ:
 CORS_PATTERNS = [
     r"^/graphql/(\w+/)?",
     r"^/analytics/track/",
-    # Public files set a wildcard origin themselves, incompatible with credentialed CORS
-    r"^/files/(?![-a-z0-9]+/public/)[\w/]+/?$",
+    # Public files and download links set a wildcard origin themselves, incompatible
+    # with credentialed CORS
+    r"^/files/(?![-a-z0-9]+/public/|dl/)[\w/]+/?$",
     r"^/mcp/",
     r"^/oauth/",
     r"^/\.well-known/",
@@ -237,6 +264,8 @@ CORS_ALLOW_CREDENTIALS = True
 
 CORS_ALLOW_HEADERS = list(default_headers) + [
     "sentry-trace",
+    # Web app pages read filesystem download links in slices
+    "range",
 ]
 
 # CSRF
@@ -353,7 +382,6 @@ INSTALLED_APPS = [
     "hexa.plugins.connector_s3",
     "hexa.plugins.connector_airflow",
     "hexa.plugins.connector_postgresql",
-    "hexa.plugins.connector_accessmod",
     "hexa.workspaces",
     "hexa.databases",
     "hexa.data_studio",
@@ -368,6 +396,7 @@ INSTALLED_APPS = [
     "hexa.assistant",
     "hexa.mcp",
     "hexa.workspace_copier",
+    "hexa.security_events",
     "django_otp",
     "django_otp.plugins.otp_static",
     "django_otp.plugins.otp_email",
@@ -396,6 +425,7 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "hexa.core.middlewares.set_remote_addr_from_forwarded_for",
+    "hexa.security_events.middlewares.request_context_middleware",
     "hexa.user_management.middlewares.TwoFactorMiddleware",
     "hexa.user_management.middlewares.UserLanguageMiddleware",
     "hexa.plugins.connector_airflow.middlewares.dag_run_authentication_middleware",
@@ -681,9 +711,16 @@ ASSISTANT_MANAGED_AGENT_MODELS = os.environ.get("ASSISTANT_MANAGED_AGENT_MODELS"
 ASSISTANT_MODEL_PRICES = os.environ.get("ASSISTANT_MODEL_PRICES", "")
 
 # Two Factor Authentication
-OTP_EMAIL_BODY_TEMPLATE_PATH = "user_management/token.txt"
+OTP_EMAIL_BODY_TEMPLATE_PATH = "user_management/mails/two_factor_code.txt"
 OTP_EMAIL_SENDER = DEFAULT_FROM_EMAIL
-OTP_EMAIL_SUBJECT = "OpenHEXA Verification Token"
+OTP_EMAIL_SUBJECT = _("Your OpenHEXA verification code")
+OTP_EMAIL_TOKEN_VALIDITY = 5 * 60
+# Keep in sync with the countdown of the login page (OtpCodeFields.tsx)
+OTP_EMAIL_COOLDOWN_DURATION = 60
+# Codes are sent by email: turning this off is the way in for instances without a mail server.
+SUPERUSER_TWO_FACTOR_REQUIRED = (
+    os.environ.get("SUPERUSER_TWO_FACTOR_REQUIRED", "true") == "true"
+)
 
 # Workspace Database settings
 WORKSPACES_DATABASE_ROLE = os.environ.get("WORKSPACES_DATABASE_ROLE")
@@ -833,10 +870,6 @@ if os.environ.get("STORAGE", "local") == "google-cloud":
     GS_BUCKET_NAME = os.environ.get("STORAGE_BUCKET")
     GS_FILE_OVERWRITE = False
     MEDIA_ROOT = None
-
-ACCESSMOD_BUCKET_NAME = os.environ.get("ACCESSMOD_BUCKET_NAME")
-ACCESSMOD_MANAGE_REQUESTS_URL = os.environ.get("ACCESSMOD_MANAGE_REQUESTS_URL")
-ACCESSMOD_SET_PASSWORD_URL = os.environ.get("ACCESSMOD_SET_PASSWORD_URL")
 
 # Git server settings
 GIT_SERVER_URL = os.environ.get("GIT_SERVER_URL", "http://forgejo:3000")

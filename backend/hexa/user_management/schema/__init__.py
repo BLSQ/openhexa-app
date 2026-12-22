@@ -2,9 +2,9 @@ import pathlib
 
 from ariadne import load_schema_from_path
 
+from .directives import LoginRequiredDirective, PublicDirective
 from .mutations import bindables as mutations_bindables
 from .queries import bindables as queries_bindables
-from .types import LoginRequiredDirective
 from .types import bindables as types_bindables
 
 identity_type_defs = load_schema_from_path(
@@ -13,4 +13,7 @@ identity_type_defs = load_schema_from_path(
 
 identity_bindables = types_bindables + queries_bindables + mutations_bindables
 
-identity_directives = {"loginRequired": LoginRequiredDirective}
+identity_directives = {
+    "loginRequired": LoginRequiredDirective,
+    "public": PublicDirective,
+}

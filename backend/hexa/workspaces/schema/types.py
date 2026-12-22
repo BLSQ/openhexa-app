@@ -4,15 +4,17 @@ from ariadne import EnumType, InterfaceType, ObjectType
 from django.conf import settings
 from django.db.models import OuterRef, Subquery
 from django.http import HttpRequest
+from graphql import GraphQLSchema
 from openhexa.toolbox.dhis2.api import DHIS2ToolboxError
 from openhexa.toolbox.iaso.api_client import IASOError
 
-from hexa.core.graphql import result_page
+from hexa.core.graphql import guard_type_fields, is_visible_to_request, result_page
 from hexa.files.public import public_files_base_url, public_folder_exists
 from hexa.pipelines.authentication import PipelineRunUser
 from hexa.pipelines.models import Pipeline, PipelineRun
 from hexa.tags.models import Tag
 from hexa.user_management.models import OrganizationMembership
+from hexa.user_management.utils import is_two_factor_pending_for_request
 
 from ..models import (
     Connection,
@@ -42,6 +44,45 @@ dhis2_connection = ObjectType("DHIS2Connection")
 dhis2_metadata_type = EnumType("DHIS2MetadataType", DHIS2MetadataQueryType)
 iaso_connection = ObjectType("IASOConnection")
 iaso_metadata_type = EnumType("IASOMetadataType", IASOMetadataQueryType)
+
+
+# What anyone holding a Workspace may read. Invitations, shared datasets and public web
+# apps show a workspace to people outside it, who only need to know which one it is.
+WORKSPACE_OPEN_FIELDS = {"slug", "name", "countries", "organization"}
+
+
+def can_view_workspace(request: HttpRequest, workspace_id) -> bool:
+    """Whether the user of the request can see this workspace, archived or not.
+
+    For resolvers that hand out a workspace, or something inside one, from an object
+    that users outside the workspace can also read (a pipeline template, for instance).
+    A session still waiting for its second factor sees none.
+    """
+    if is_two_factor_pending_for_request(request):
+        return False
+    return is_visible_to_request(
+        request,
+        "_visible_workspaces",
+        lambda: Workspace.objects.filter_for_user(request.user, include_archived=True),
+        workspace_id,
+    )
+
+
+def guard_workspace_type(schema: GraphQLSchema):
+    """Close the fields of Workspace to callers who cannot see the workspace.
+
+    The fields of a workspace (files, database, connections, datasets...) trust that
+    whoever returned the workspace checked access, which resolvers reaching one from
+    another object have repeatedly missed.
+    """
+    guard_type_fields(
+        schema,
+        "Workspace",
+        open_fields=WORKSPACE_OPEN_FIELDS,
+        can_view=lambda info, workspace: can_view_workspace(
+            info.context["request"], workspace.pk
+        ),
+    )
 
 
 @connection_permissions_object.field("update")

@@ -18,6 +18,7 @@ from hexa.pipelines.models import (
     PipelineRunTrigger,
     PipelineVersion,
 )
+from hexa.security_events.models import SecurityEvent, SecurityEventType
 from hexa.user_management.models import Organization, User
 from hexa.workspaces.audit import WorkspaceScopeAudit, audit_extensions
 from hexa.workspaces.authentication import WorkspaceToken
@@ -197,8 +198,21 @@ class WorkspaceScopeAuditTest(GraphQLTestCase):
         response = self.query_with_token(WORKSPACE_QUERY, {"slug": self.OTHER.slug})
         self.assertEqual(response["data"]["workspace"]["slug"], self.OTHER.slug)
 
-        self.assertRecorded(
+        usage = self.assertRecorded(
             TokenScopeVerdict.OUT_OF_SCOPE, {str(self.OTHER.id): "none"}
+        )
+        event = SecurityEvent.objects.get(type=SecurityEventType.TOKEN_OUT_OF_SCOPE)
+        self.assertEqual(
+            (event.actor_id, event.workspace_id, event.target_id),
+            (self.USER.id, self.SCOPE.id, str(usage.id)),
+        )
+
+    def test_request_within_the_token_workspace_records_no_security_event(self):
+        self.query_with_token(WORKSPACE_QUERY, {"slug": self.SCOPE.slug})
+        self.assertFalse(
+            SecurityEvent.objects.filter(
+                type=SecurityEventType.TOKEN_OUT_OF_SCOPE
+            ).exists()
         )
 
     def test_organization_shared_dataset_is_cross_reachable(self):

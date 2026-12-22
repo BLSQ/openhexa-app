@@ -24,6 +24,7 @@ from hexa.databases.query_text import (
 from hexa.databases.schema import database_object
 from hexa.git.exceptions import GitError
 from hexa.user_management.models import ServicePrincipal
+from hexa.user_management.utils import is_two_factor_pending
 from hexa.webapps.models import PublicWebappUser
 from hexa.workspaces.models import Workspace
 from hexa.workspaces.schema.types import workspace_object, workspace_permissions
@@ -257,12 +258,18 @@ def _saved_queries_reachable_by_permalink(request: HttpRequest):
     visible = _visible_saved_queries(request)
     if isinstance(request.user, ServicePrincipal | PublicWebappUser):
         return visible
-    # `pk__in` rather than `|`: `filter_for_user` returns a distinct queryset, except
-    # for superusers, and Django refuses to combine distinct and non-distinct ones.
-    return SavedQuery.objects.filter(
-        Q(pk__in=visible)
-        | Q(visibility=SavedQueryVisibility.PUBLIC, workspace__archived=False)
-    ).select_related("created_by", "workspace", "workspace__organization")
+    public = Q(visibility=SavedQueryVisibility.PUBLIC, workspace__archived=False)
+    if is_two_factor_pending(request):
+        # Until the second factor is passed, the user reaches what anyone does.
+        reachable = public
+    else:
+        # `pk__in` rather than `|`: `filter_for_user` returns a distinct queryset,
+        # except for superusers, and Django refuses to combine distinct and
+        # non-distinct ones.
+        reachable = Q(pk__in=visible) | public
+    return SavedQuery.objects.filter(reachable).select_related(
+        "created_by", "workspace", "workspace__organization"
+    )
 
 
 @data_studio_queries.field("savedQuery")

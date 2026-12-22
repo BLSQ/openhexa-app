@@ -314,6 +314,9 @@ export const getServerSideProps = createGetServerSideProps({
       WorkspaceWebappPageQueryVariables
     >({
       query: WorkspaceWebappPageDocument,
+      // A public web app of a workspace the user is not in comes back with errors on
+      // its member-only fields: with partial data it ends as a 404, not a 500.
+      errorPolicy: "all",
       variables: {
         workspaceSlug: ctx.params!.workspaceSlug as string,
         webappSlug: ctx.params!.webappSlug as string,
