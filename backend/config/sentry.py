@@ -4,6 +4,7 @@ import os
 import sentry_sdk
 from sentry_sdk.integrations.django import DjangoIntegration
 from sentry_sdk.integrations.logging import LoggingIntegration, ignore_logger
+from sentry_sdk.scrubber import DEFAULT_DENYLIST, EventScrubber
 
 from hexa.user_management.errors import AuthenticationError
 
@@ -70,5 +71,8 @@ def setup_sentry(dsn):
         traces_sampler=sentry_tracer_sampler,
         before_send=before_send,
         send_default_pii=True,
+        event_scrubber=EventScrubber(
+            denylist=[*DEFAULT_DENYLIST, "x-hub-token"], send_default_pii=True
+        ),
         environment=os.environ.get("SENTRY_ENVIRONMENT"),
     )

@@ -2485,6 +2485,7 @@ export enum IssueWorkspaceTokenError {
   ConfigMissingPrivateKey = 'CONFIG_MISSING_PRIVATE_KEY',
   InputInvalid = 'INPUT_INVALID',
   MembershipRequired = 'MEMBERSHIP_REQUIRED',
+  PermissionDenied = 'PERMISSION_DENIED',
   RoleUnresolved = 'ROLE_UNRESOLVED',
   WorkspaceNotFound = 'WORKSPACE_NOT_FOUND'
 }

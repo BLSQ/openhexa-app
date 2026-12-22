@@ -1,9 +1,27 @@
+import hmac
 import typing
 
 import requests
 from django.conf import settings
+from django.http import HttpRequest
+from django.utils.crypto import constant_time_compare
 
 REQUEST_TIMEOUT = 30
+
+
+def is_hub_request(request: HttpRequest, purpose: str) -> bool:
+    """Whether JupyterHub itself sent the request, rather than a user's browser.
+
+    The header is derived from the API token and `purpose`, so that leaking it gives no
+    control over the hub, and only allows the action it was made for. Must match
+    `hub_proof` in openhexa-notebooks.
+    """
+    if not settings.HUB_API_TOKEN:
+        return False
+    expected = hmac.new(
+        settings.HUB_API_TOKEN.encode(), purpose.encode(), "sha256"
+    ).hexdigest()
+    return constant_time_compare(request.headers.get("X-Hub-Token", ""), expected)
 
 
 def get_user(username: str) -> typing.Optional[typing.Mapping[str, typing.Any]]:

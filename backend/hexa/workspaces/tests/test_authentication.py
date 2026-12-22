@@ -1,10 +1,13 @@
 import time
+from datetime import timedelta
 from unittest.mock import patch
 
 from django.conf import settings
 from django.core.signing import Signer
-from django.test import TestCase
+from django.test import TestCase, override_settings
+from django.utils import timezone
 
+from hexa.notebooks.models import NotebookSession
 from hexa.user_management.models import (
     Organization,
     OrganizationMembership,
@@ -14,6 +17,7 @@ from hexa.user_management.models import (
 from hexa.workspaces.authentication import (
     IdentityToken,
     MembershipToken,
+    NotebookToken,
     WorkspaceToken,
 )
 from hexa.workspaces.models import (
@@ -197,3 +201,101 @@ class WorkspaceTokenAuthenticationTest(TestCase):
             )
         )
         self.assertIsNone(WorkspaceToken.authenticate(Signer().sign_object([1, 2])))
+
+
+class NotebookTokenTest(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.ORG = Organization.objects.create(name="Notebook Org")
+        cls.ADMIN = User.objects.create_user("nb-admin@openhexa.org", "password")
+        OrganizationMembership.objects.create(
+            organization=cls.ORG, user=cls.ADMIN, role=OrganizationMembershipRole.ADMIN
+        )
+        cls.EDITOR = User.objects.create_user("nb-editor@openhexa.org", "password")
+        cls.WORKSPACE = create_workspace(
+            cls.ADMIN, name="Notebook Workspace", organization=cls.ORG
+        )
+        cls.MEMBERSHIP = WorkspaceMembership.objects.create(
+            workspace=cls.WORKSPACE,
+            user=cls.EDITOR,
+            role=WorkspaceMembershipRole.EDITOR,
+        )
+
+    def start_server(self):
+        session, key = NotebookSession.objects.start(
+            user=self.EDITOR, workspace=self.WORKSPACE
+        )
+        return NotebookToken(session, key).sign()
+
+    def test_round_trip(self):
+        token = WorkspaceToken.authenticate(self.start_server())
+
+        self.assertIsInstance(token, NotebookToken)
+        self.assertEqual((token.user, token.workspace), (self.EDITOR, self.WORKSPACE))
+
+    def test_starting_a_server_ends_the_previous_token(self):
+        previous = self.start_server()
+        current = self.start_server()
+
+        self.assertIsNone(WorkspaceToken.authenticate(previous))
+        self.assertIsNotNone(WorkspaceToken.authenticate(current))
+
+    def test_rejected_once_the_user_left_the_workspace(self):
+        signed = self.start_server()
+        self.MEMBERSHIP.delete()
+
+        self.assertIsNone(WorkspaceToken.authenticate(signed))
+
+    def test_key_is_stored_hashed(self):
+        session, key = NotebookSession.objects.start(
+            user=self.EDITOR, workspace=self.WORKSPACE
+        )
+        session.refresh_from_db()
+
+        self.assertNotIn(key, session.key_hash)
+        self.assertEqual(NotebookSession.hash_key(key), session.key_hash)
+
+    def test_rejected_with_the_stored_hash_as_key(self):
+        session, _ = NotebookSession.objects.start(
+            user=self.EDITOR, workspace=self.WORKSPACE
+        )
+        forged = Signer().sign_object({"type": "notebook", "key": session.key_hash})
+
+        self.assertIsNone(WorkspaceToken.authenticate(forged))
+
+    def test_rejected_without_a_string_key(self):
+        self.start_server()
+        for key in (None, 1, ["x"]):
+            with self.subTest(key=key):
+                forged = Signer().sign_object({"type": "notebook", "key": key})
+                self.assertIsNone(WorkspaceToken.authenticate(forged))
+
+    @override_settings(NOTEBOOK_TOKEN_EXPIRE_SECONDS=60)
+    def test_expires_after_a_while(self):
+        signed = self.start_server()
+        session = NotebookSession.objects.get(user=self.EDITOR)
+
+        session.started_at = timezone.now() - timedelta(seconds=59)
+        session.save()
+        self.assertIsNotNone(WorkspaceToken.authenticate(signed))
+
+        session.started_at = timezone.now() - timedelta(seconds=61)
+        session.save()
+        self.assertIsNone(WorkspaceToken.authenticate(signed))
+
+    def test_key_of(self):
+        session, key = NotebookSession.objects.start(
+            user=self.EDITOR, workspace=self.WORKSPACE
+        )
+        signed = NotebookToken(session, key).sign()
+        session.delete()
+
+        self.assertEqual(key, NotebookToken.key_of(signed))
+        for raw in (
+            "garbage",
+            signed + "x",
+            MembershipToken(self.MEMBERSHIP).sign(),
+            Signer().sign_object({"type": "notebook", "key": 1}),
+        ):
+            with self.subTest(raw=raw):
+                self.assertIsNone(NotebookToken.key_of(raw))

@@ -11,4 +11,5 @@ urlpatterns = [
     path("authenticate/", views.authenticate, name="authenticate"),
     path("default-credentials/", views.default_credentials, name="default-credentials"),
     path("credentials/", views.credentials, name="credentials"),
+    path("end-session/", views.end_session, name="end-session"),
 ]

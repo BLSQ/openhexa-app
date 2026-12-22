@@ -752,6 +752,7 @@ enum IssueWorkspaceTokenError {
     CONFIG_MISSING_PRIVATE_KEY
     ROLE_UNRESOLVED
     CLOCK_ERROR
+    PERMISSION_DENIED
 }
 
 extend type Mutation {

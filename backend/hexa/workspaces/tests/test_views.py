@@ -1,12 +1,14 @@
+import hmac
 from urllib.parse import quote
 
 from django.core.signing import Signer
-from django.test import Client
+from django.test import Client, override_settings
 from django.urls import reverse
 from django_otp import DEVICE_ID_SESSION_KEY
 
 from hexa.core.test import TestCase
 from hexa.databases.api import get_db_server_credentials
+from hexa.notebooks.models import NotebookSession
 from hexa.pipelines.models import Pipeline, PipelineRunState, PipelineRunTrigger
 from hexa.security_events.models import SecurityEvent, SecurityEventType
 from hexa.user_management.models import (
@@ -18,6 +20,7 @@ from hexa.user_management.models import (
 from hexa.workspaces.authentication import (
     IdentityToken,
     MembershipToken,
+    NotebookToken,
     WorkspaceToken,
 )
 from hexa.workspaces.models import (
@@ -72,14 +75,14 @@ class ViewsTest(TestCase):
             cls.USER_JULIA, zipfile=b"", parameters=[], name="Version"
         )
 
-    def test_workspace_credentials_401_no_permission(self):
-        """User without any access to workspace gets 401"""
+    def test_workspace_credentials_403_no_permission(self):
+        """User without any access to workspace gets 403"""
         self.client.force_login(self.USER_JANE)
         response = self.client.post(
             reverse("workspaces:credentials"),
             data={"workspace": self.WORKSPACE.slug},
         )
-        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.status_code, 403)
 
     def test_workspace_credentials_anonymous(self):
         response = self.client.post(
@@ -94,7 +97,7 @@ class ViewsTest(TestCase):
         )
         self.assertEqual(response.status_code, 400)
 
-    def test_workspace_credentials_for_notebooks_401(self):
+    def test_workspace_credentials_for_notebooks_403(self):
         self.client.force_login(self.USER_REBECCA)
         response = self.client.post(
             reverse(
@@ -102,7 +105,7 @@ class ViewsTest(TestCase):
             ),
             data={"workspace": self.WORKSPACE.slug},
         )
-        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.status_code, 403)
 
     def test_workspace_for_notebooks_credentials_200(self):
         self.client.force_login(self.USER_JULIA)
@@ -147,6 +150,62 @@ class ViewsTest(TestCase):
                 user=self.USER_JULIA
             ).notebooks_server_hash,
         )
+
+    def fetch_notebook_token(self, **headers):
+        self.client.force_login(self.USER_JULIA)
+        response = self.client.post(
+            reverse("workspaces:credentials"),
+            data={"workspace": self.WORKSPACE.slug},
+            **headers,
+        )
+        return WorkspaceToken.authenticate(response.json()["env"]["HEXA_TOKEN"])
+
+    @override_settings(HUB_API_TOKEN="hub-secret")
+    def test_credentials_give_a_notebook_token_to_the_hub_only(self):
+        proof = hmac.new(b"hub-secret", b"workspace-credentials", "sha256").hexdigest()
+        token = self.fetch_notebook_token(HTTP_X_HUB_TOKEN=proof)
+        self.assertIsInstance(token, NotebookToken)
+        self.assertEqual(
+            (token.user, token.workspace), (self.USER_JULIA, self.WORKSPACE)
+        )
+
+        for headers in ({}, {"HTTP_X_HUB_TOKEN": "hub-secret"}):
+            with self.subTest(headers=headers):
+                self.assertIsInstance(
+                    self.fetch_notebook_token(**headers), MembershipToken
+                )
+
+    @override_settings(HUB_API_TOKEN="")
+    def test_credentials_give_no_notebook_token_without_a_configured_hub(self):
+        proof = hmac.new(b"", b"workspace-credentials", "sha256").hexdigest()
+        for value in ("", proof):
+            with self.subTest(value=value):
+                self.assertIsInstance(
+                    self.fetch_notebook_token(HTTP_X_HUB_TOKEN=value), MembershipToken
+                )
+
+    @override_settings(HUB_API_TOKEN="hub-secret")
+    def test_credentials_refused_to_notebook_tokens(self):
+        session, key = NotebookSession.objects.start(
+            user=self.USER_JULIA, workspace=self.WORKSPACE
+        )
+        token = NotebookToken(session, key).sign()
+        proof = hmac.new(b"hub-secret", b"workspace-credentials", "sha256").hexdigest()
+
+        for headers in ({}, {"HTTP_X_HUB_TOKEN": proof}):
+            with self.subTest(headers=headers):
+                response = Client().post(
+                    reverse("workspaces:credentials"),
+                    data={"workspace": self.WORKSPACE.slug},
+                    HTTP_AUTHORIZATION=f"Bearer {token}",
+                    **headers,
+                )
+                self.assertEqual(403, response.status_code)
+
+        event = SecurityEvent.objects.filter(
+            type=SecurityEventType.CREDENTIALS_REFUSED
+        ).first()
+        self.assertEqual(403, event.details["status"])
 
     def test_workspace_credentials_401_when_two_factor_pending(self):
         self.USER_JULIA.emaildevice_set.create(name="default", user=self.USER_JULIA)

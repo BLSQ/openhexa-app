@@ -14,6 +14,7 @@ from django.test.utils import CaptureQueriesContext
 
 from hexa.core.test import GraphQLTestCase
 from hexa.databases.utils import TableNotFound
+from hexa.notebooks.models import NotebookSession
 from hexa.security_events.models import SecurityEvent, SecurityEventType
 from hexa.user_management.models import (
     AiSettings,
@@ -24,6 +25,7 @@ from hexa.user_management.models import (
     OrganizationMembershipRole,
     User,
 )
+from hexa.workspaces.authentication import NotebookToken
 from hexa.workspaces.models import (
     Workspace,
     WorkspaceInvitation,
@@ -1690,6 +1692,23 @@ class WorkspaceTest(GraphQLTestCase):
         r = self.run_query(
             self.GENERATE_TOKEN_MUTATION, {"input": {"slug": self.WORKSPACE.slug}}
         )
+        self.assertEqual(
+            {"success": False, "errors": ["PERMISSION_DENIED"], "token": None},
+            r["data"]["generateWorkspaceToken"],
+        )
+
+    def test_generate_workspace_token_denied_to_notebooks(self):
+        session, key = NotebookSession.objects.start(
+            user=self.USER_JULIA, workspace=self.WORKSPACE_2
+        )
+        token = NotebookToken(session, key).sign()
+
+        r = self.run_query(
+            self.GENERATE_TOKEN_MUTATION,
+            {"input": {"slug": self.WORKSPACE_2.slug}},
+            headers={"HTTP_AUTHORIZATION": f"Bearer {token}"},
+        )
+
         self.assertEqual(
             {"success": False, "errors": ["PERMISSION_DENIED"], "token": None},
             r["data"]["generateWorkspaceToken"],
