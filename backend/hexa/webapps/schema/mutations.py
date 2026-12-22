@@ -8,9 +8,9 @@ from django.db import IntegrityError, transaction
 from django.http import HttpRequest
 
 from hexa.analytics.api import track
+from hexa.files.utils import is_safe_relative_path
 from hexa.git.enums import FileEncoding
 from hexa.git.forgejo import ForgejoAPIError
-from hexa.git.paths import is_safe_repo_path
 from hexa.superset.models import SupersetInstance
 from hexa.utils.base64_image_encode_decode import decode_base64_image
 from hexa.webapps.models import (
@@ -290,7 +290,7 @@ def resolve_edit_webapp_file(_, info, **kwargs):
     except GitWebapp.DoesNotExist:
         return {"success": False, "errors": ["TYPE_MISMATCH"], "webapp": None}
 
-    if not is_safe_repo_path(input["path"]):
+    if not is_safe_relative_path(input["path"]):
         return {"success": False, "errors": ["PATH_NOT_FOUND"], "webapp": None}
 
     try:

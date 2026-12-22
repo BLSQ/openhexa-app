@@ -8,6 +8,7 @@ import requests
 from django.conf import settings
 
 from hexa.core.text_files import decode_text
+from hexa.files.utils import is_safe_relative_path
 from hexa.git.client import GitClient
 from hexa.git.enums import FileEncoding, TreeEntryType
 from hexa.git.exceptions import (
@@ -17,7 +18,6 @@ from hexa.git.exceptions import (
     GitRefNotFound,
     GitServerUnavailable,
 )
-from hexa.git.paths import is_safe_repo_path
 
 logger = logging.getLogger(__name__)
 
@@ -90,7 +90,7 @@ def _ref_segment(ref: str) -> str:
     empty segments are refused before encoding, so the check does not rely on every layer
     between here and Forgejo keeping `%2F` encoded.
     """
-    if not is_safe_repo_path(ref):
+    if not is_safe_relative_path(ref):
         raise GitRefNotFound(ref)
     return quote(ref, safe="")
 
@@ -101,7 +101,7 @@ def _file_path(path: str) -> str:
     The HTTP client collapses `..` segments before sending, so they would climb out of the
     repository; no file in a git tree can have such a path anyway.
     """
-    if not is_safe_repo_path(path):
+    if not is_safe_relative_path(path):
         raise GitFileNotFound(path)
     return quote(path, safe="/")
 

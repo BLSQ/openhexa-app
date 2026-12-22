@@ -3,8 +3,8 @@ from django.conf import settings
 from django.http import HttpRequest
 
 from hexa.core.graphql import result_page
+from hexa.files.utils import is_safe_relative_path
 from hexa.git.exceptions import GitFileNotFound, GitFileTooLarge
-from hexa.git.paths import is_safe_repo_path
 from hexa.superset.models import SupersetInstance
 from hexa.webapps.models import GitWebapp, Webapp, WebappFileBinaryError
 from hexa.workspaces.models import Workspace
@@ -78,7 +78,7 @@ def resolve_read_webapp_file(_, info, **kwargs):
         return {"success": False, "errors": ["WEBAPP_NOT_FOUND"]}
 
     path = kwargs["path"]
-    if not is_safe_repo_path(path):
+    if not is_safe_relative_path(path):
         return {"success": False, "errors": ["PATH_NOT_FOUND"]}
     try:
         content = webapp.get_file_content(path)

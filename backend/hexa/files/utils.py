@@ -9,14 +9,24 @@ class RangeNotSatisfiable(Exception):
     pass
 
 
+def is_safe_relative_path(path: str) -> bool:
+    """Whether `path`, taken as written, is relative with no empty, `.` or `..` segment.
+
+    For paths sent on as they are, such as Git file paths and refs, which an HTTP client
+    would collapse and so climb out of the repository's URL. Accepts every other name Git
+    allows, such as `backup~.txt`.
+    """
+    if not path or "\x00" in path:
+        return False
+    return all(segment not in ("", ".", "..") for segment in path.split("/"))
+
+
 def is_safe_path(path: str, allow_tilde: bool = False) -> bool:
     if "\x00" in path or ("~" in path and not allow_tilde):
         return False
     normalized = posixpath.normpath(path)
-    if normalized.startswith("/"):
-        return False
-    parts = normalized.split("/")
-    return ".." not in parts
+    # normpath turns an empty path into ".", which has always been accepted here.
+    return normalized == "." or is_safe_relative_path(normalized)
 
 
 def parse_byte_range(header: str | None, size: int) -> tuple[int, int] | None:
