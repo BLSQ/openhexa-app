@@ -4,6 +4,7 @@ from uuid import UUID
 
 from ariadne import (
     ScalarType,
+    convert_camel_case_to_snake,
     load_schema_from_path,
     make_executable_schema,
 )
@@ -87,6 +88,17 @@ def serialize_opaque_id(value):
     return base64.b64encode(value.encode("utf-8")).decode("utf-8")
 
 
+def convert_schema_name(graphql_name, *_):
+    """Keep lowercase names such as ``alpha3`` or ``password1`` unchanged.
+
+    Ariadne 1.x would turn them into ``alpha_3`` and ``password_1``, which no
+    longer match the argument and input keys our resolvers read.
+    """
+    if graphql_name.lower() == graphql_name:
+        return graphql_name
+    return convert_camel_case_to_snake(graphql_name)
+
+
 type_defs = load_schema_from_path(
     f"{pathlib.Path(__file__).parent.resolve()}/graphql/schema.graphql"
 )
@@ -140,7 +152,7 @@ schema = make_executable_schema(
         *mcp_bindables,
         *workspace_copier_bindables,
     ],
-    convert_names_case=True,
+    convert_names_case=convert_schema_name,
     directives=identity_directives,
 )
 guard_workspace_type(schema)

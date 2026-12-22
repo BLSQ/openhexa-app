@@ -235,8 +235,9 @@ googleapis-common-protos[grpc]==1.70.0
     #   grpc-google-iam-v1
     #   grpcio-status
     #   opentelemetry-exporter-otlp-proto-http
-graphql-core==3.2.14
+graphql-core==3.2.13
     # via
+    #   -r requirements.in
     #   ariadne
     #   ariadne-codegen
     #   openhexa-sdk
