@@ -1,12 +1,14 @@
+import re
 from unittest.mock import ANY, MagicMock, patch
 from urllib.parse import urlparse
 
+import responses
 from django.contrib.sessions.backends.db import SessionStore
 from django.test import override_settings
 
 from hexa.core.test import GraphQLTestCase
 from hexa.git.exceptions import GitFileNotFound, GitFileTooLarge
-from hexa.git.forgejo import ForgejoAPIError
+from hexa.git.forgejo import ForgejoAPIError, ForgejoClient
 from hexa.user_management.models import User
 from hexa.webapps.models import GitWebapp, Webapp
 from hexa.workspaces.models import (
@@ -1506,6 +1508,24 @@ class ReadWebappFileTest(GraphQLTestCase):
         self.assertEqual(result["totalLines"], 3)
 
     @patch("hexa.git.mixins.get_forgejo_client")
+    def test_read_webapp_file_with_a_tilde_in_its_name(self, mock_get_client):
+        mock_get_client.return_value.get_file.return_value = b"old"
+
+        self.client.force_login(self.USER)
+        response = self.run_query(
+            READ_WEBAPP_FILE_QUERY,
+            {
+                "workspaceSlug": self.WS.slug,
+                "webappSlug": "read-file-app",
+                "path": "backup~.txt",
+            },
+        )
+
+        result = response["data"]["readWebappFile"]
+        self.assertTrue(result["success"], result)
+        self.assertEqual(result["content"], "old")
+
+    @patch("hexa.git.mixins.get_forgejo_client")
     def test_read_webapp_file_not_found(self, mock_get_client):
         mock_get_client.return_value.get_file.side_effect = GitFileNotFound(
             "missing.html"
@@ -1577,3 +1597,132 @@ class ReadWebappFileTest(GraphQLTestCase):
         result = response["data"]["readWebappFile"]
         self.assertFalse(result["success"])
         self.assertEqual(result["errors"], ["WEBAPP_NOT_FOUND"])
+
+
+WEBAPP_FILES_AT_REF_QUERY = """
+    query webappFilesAtRef($workspaceSlug: String!, $slug: String!, $ref: String) {
+        webapp(workspaceSlug: $workspaceSlug, slug: $slug) {
+            files(ref: $ref) {
+                path
+            }
+        }
+    }
+"""
+
+FORGEJO_URL = "http://forgejo-test:3000"
+REF_TRAVERSAL = "../../../../../repos/search?limit=50#"
+PATH_TRAVERSAL = "../../../other-org/other-repo/contents/query.sql"
+
+
+@patch(
+    "hexa.git.mixins.get_forgejo_client",
+    new=lambda: ForgejoClient(url=FORGEJO_URL, username="admin", password="admin"),
+)
+class GitWebappTraversalTest(GraphQLTestCase):
+    """A workspace member must not reach other Forgejo endpoints or repositories by
+    putting `..` in a ref or path: the web app's own repository is all they can read.
+    """
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.VIEWER = User.objects.create_user("traversal-viewer@test.com", "password")
+        cls.EDITOR = User.objects.create_user("traversal-editor@test.com", "password")
+        cls.WS = create_workspace(name="Traversal WS", slug="traversal-ws")
+        WorkspaceMembership.objects.create(
+            user=cls.VIEWER, workspace=cls.WS, role=WorkspaceMembershipRole.VIEWER
+        )
+        WorkspaceMembership.objects.create(
+            user=cls.EDITOR, workspace=cls.WS, role=WorkspaceMembershipRole.EDITOR
+        )
+        cls.GIT_WEBAPP = GitWebapp.objects.create(
+            workspace=cls.WS,
+            name="Traversal App",
+            slug="traversal-app",
+            subdomain="traversal-app",
+            type=Webapp.WebappType.STATIC,
+            created_by=cls.EDITOR,
+            repository="webapp-traversalrepo",
+            published_commit="abc123",
+        )
+
+    def setUp(self):
+        super().setUp()
+        self.forgejo = responses.RequestsMock(assert_all_requests_are_fired=False)
+        self.forgejo.start()
+        self.addCleanup(self.forgejo.stop)
+        self.forgejo.get(re.compile(r".*"), json={}, status=404)
+
+    def assertRequestsStayInTheRepository(self):
+        prefix = f"/api/v1/repos/{self.GIT_WEBAPP.git_org.slug}/{self.GIT_WEBAPP.repository}/"
+        for call in self.forgejo.calls:
+            url = urlparse(call.request.url)
+            self.assertTrue(url.path.startswith(prefix), url.path)
+            self.assertNotIn("limit=50", url.query)
+
+    def test_commit_diff_ref_cannot_leave_the_repository(self):
+        self.client.force_login(self.VIEWER)
+        for ref in [REF_TRAVERSAL, "..", "."]:
+            with self.subTest(ref=ref):
+                response = self.run_query(
+                    COMMIT_DIFF_QUERY,
+                    {
+                        "workspaceSlug": self.WS.slug,
+                        "slug": "traversal-app",
+                        "ref": ref,
+                    },
+                )
+
+                self.assertIsNone(response["data"]["webapp"]["commitDiff"])
+        self.assertRequestsStayInTheRepository()
+
+    def test_files_ref_cannot_leave_the_repository(self):
+        self.client.force_login(self.VIEWER)
+        for ref in [REF_TRAVERSAL, ".."]:
+            with self.subTest(ref=ref):
+                response = self.run_query(
+                    WEBAPP_FILES_AT_REF_QUERY,
+                    {
+                        "workspaceSlug": self.WS.slug,
+                        "slug": "traversal-app",
+                        "ref": ref,
+                    },
+                )
+
+                self.assertEqual(response["data"]["webapp"]["files"], [])
+        self.assertRequestsStayInTheRepository()
+
+    def test_read_webapp_file_refuses_a_path_that_climbs_out(self):
+        self.client.force_login(self.VIEWER)
+        response = self.run_query(
+            READ_WEBAPP_FILE_QUERY,
+            {
+                "workspaceSlug": self.WS.slug,
+                "webappSlug": "traversal-app",
+                "path": PATH_TRAVERSAL,
+            },
+        )
+
+        result = response["data"]["readWebappFile"]
+        self.assertFalse(result["success"])
+        self.assertEqual(result["errors"], ["PATH_NOT_FOUND"])
+        self.assertIsNone(result["content"])
+        self.assertEqual(len(self.forgejo.calls), 0)
+
+    def test_edit_webapp_file_refuses_a_path_that_climbs_out(self):
+        self.client.force_login(self.EDITOR)
+        response = self.run_query(
+            EDIT_WEBAPP_FILE_MUTATION,
+            {
+                "input": {
+                    "id": str(self.GIT_WEBAPP.id),
+                    "path": PATH_TRAVERSAL,
+                    "oldString": "a",
+                    "newString": "b",
+                }
+            },
+        )
+
+        result = response["data"]["editWebappFile"]
+        self.assertFalse(result["success"])
+        self.assertEqual(result["errors"], ["PATH_NOT_FOUND"])
+        self.assertEqual(len(self.forgejo.calls), 0)

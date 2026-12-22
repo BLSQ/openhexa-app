@@ -2,6 +2,7 @@ from ariadne import ObjectType, UnionType
 from graphql import GraphQLSchema
 
 from hexa.core.graphql import guard_type_fields
+from hexa.git.exceptions import GitRefNotFound
 from hexa.git.forgejo import ForgejoAPIError
 from hexa.user_management.utils import is_two_factor_pending
 from hexa.utils.base64_image_encode_decode import encode_base64_image
@@ -144,7 +145,7 @@ def resolve_commit_diff(webapp: Webapp, info, ref: str, **kwargs):
     git_webapp = GitWebapp.objects.get(pk=webapp.pk)
     try:
         return git_webapp.get_commit_diff(ref)
-    except ForgejoAPIError:
+    except (ForgejoAPIError, GitRefNotFound):
         return None
 
 
@@ -159,7 +160,7 @@ def resolve_files(
         return git_webapp.get_files(
             ref=ref, include_binary_content=include_binary_content
         )
-    except ForgejoAPIError:
+    except (ForgejoAPIError, GitRefNotFound):
         return []
 
 

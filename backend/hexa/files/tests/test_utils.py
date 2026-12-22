@@ -1,6 +1,11 @@
 from unittest import TestCase
 
-from hexa.files.utils import RangeNotSatisfiable, is_safe_path, parse_byte_range
+from hexa.files.utils import (
+    RangeNotSatisfiable,
+    is_safe_path,
+    is_safe_relative_path,
+    parse_byte_range,
+)
 
 UNSAFE_PATHS = [
     "/etc/passwd",
@@ -50,6 +55,36 @@ class IsSafePathTest(TestCase):
                 self.assertFalse(is_safe_path(path))
                 self.assertTrue(is_safe_path(path, allow_tilde=True))
         self.assertFalse(is_safe_path("~/../../secret", allow_tilde=True))
+
+
+class IsSafeRelativePathTest(TestCase):
+    def test_accepts_names_git_allows(self):
+        for path in [
+            "index.html",
+            "src/index.html",
+            "backup~.txt",
+            "assets/my folder/données.json",
+            "feature/new-ui",
+            "a..b/c.d",
+        ]:
+            with self.subTest(path=path):
+                self.assertTrue(is_safe_relative_path(path))
+
+    def test_refuses_paths_that_could_leave_the_repository(self):
+        for path in [
+            "",
+            ".",
+            "..",
+            "./index.html",
+            "src//index.html",
+            "src/../index.html",
+            "../other-org/other-repo",
+            "/etc/passwd",
+            "src/",
+            "index.html\x00.png",
+        ]:
+            with self.subTest(path=path):
+                self.assertFalse(is_safe_relative_path(path))
 
 
 class ParseByteRangeTest(TestCase):

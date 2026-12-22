@@ -10,6 +10,10 @@ class GitFileNotFound(GitError):
     """A requested file path does not exist in the repository."""
 
 
+class GitRefNotFound(GitError):
+    """A ref or commit sha that cannot name anything in the repository."""
+
+
 class GitFileTooLarge(GitError):
     """A blob exists but the backend refused to return its content."""
 

@@ -9,7 +9,12 @@ import requests
 import responses
 from django.test import TestCase, override_settings
 
-from hexa.git.exceptions import GitFileNotFound, GitFileTooLarge, GitServerUnavailable
+from hexa.git.exceptions import (
+    GitFileNotFound,
+    GitFileTooLarge,
+    GitRefNotFound,
+    GitServerUnavailable,
+)
 from hexa.git.forgejo import (
     MAX_INLINE_BLOB_SIZE,
     REQUEST_TIMEOUT,
@@ -389,6 +394,161 @@ class ForgejoClientUnavailableTest(TestCase):
             self._client().get_files_tree("my-repo")
 
         self.assertNotIsInstance(ctx.exception, GitServerUnavailable)
+
+
+class ForgejoClientPathTraversalTest(TestCase):
+    """User-supplied refs and paths must not move the admin-authenticated request
+    out of the repository it was made for.
+    """
+
+    REPO_PREFIX = "/api/v1/repos/my-org/my-repo/"
+    # Refs with `..` are refused before sending (ForgejoClientRefTest); this one tries to
+    # add its own query and cut off the rest of the URL instead.
+    QUERY_INJECTION = "main?limit=50#"
+
+    def _client(self):
+        return ForgejoClient(url=FORGEJO_URL, username=USERNAME, password=PASSWORD)
+
+    def _requested_path(self):
+        return requests.utils.urlparse(responses.calls[0].request.url).path
+
+    @responses.activate
+    def test_commit_diff_ref_stays_in_the_repository(self):
+        responses.get(re.compile(r".*"), body="", status=404)
+
+        with self.assertRaises(ForgejoAPIError):
+            self._client().get_commit_diff("my-org", "my-repo", self.QUERY_INJECTION)
+
+        self.assertTrue(
+            self._requested_path().startswith(f"{self.REPO_PREFIX}git/commits/")
+        )
+        self.assertEqual(
+            requests.utils.urlparse(responses.calls[0].request.url).query, ""
+        )
+
+    @responses.activate
+    def test_commit_ref_stays_in_the_repository(self):
+        responses.get(re.compile(r".*"), json={}, status=404)
+
+        with self.assertRaises(ForgejoAPIError):
+            self._client().get_commit("my-org", "my-repo", self.QUERY_INJECTION)
+
+        self.assertTrue(
+            self._requested_path().startswith(f"{self.REPO_PREFIX}git/commits/")
+        )
+
+    @responses.activate
+    def test_commit_exists_ref_stays_in_the_repository(self):
+        responses.get(re.compile(r".*"), json={}, status=404)
+
+        self.assertFalse(
+            self._client().commit_exists("my-org", "my-repo", self.QUERY_INJECTION)
+        )
+        self.assertTrue(
+            self._requested_path().startswith(f"{self.REPO_PREFIX}git/commits/")
+        )
+
+    @responses.activate
+    def test_files_tree_ref_stays_in_the_repository(self):
+        responses.get(re.compile(r".*"), json={}, status=404)
+
+        with self.assertRaises(ForgejoAPIError):
+            self._client().get_files_tree(
+                "my-repo", self.QUERY_INJECTION, org_slug="my-org"
+            )
+
+        self.assertTrue(
+            self._requested_path().startswith(f"{self.REPO_PREFIX}git/trees/")
+        )
+
+    @responses.activate
+    def test_get_file_refuses_a_path_that_climbs_out(self):
+        for path in [
+            "../../../other-org/other-repo/contents/query.sql",
+            "src/../../other-repo/contents/x",
+            "./index.html",
+            "/etc/passwd",
+        ]:
+            with self.subTest(path=path), self.assertRaises(GitFileNotFound):
+                self._client().get_file("my-repo", path, "main", org_slug="my-org")
+
+        self.assertEqual(len(responses.calls), 0)
+
+    @responses.activate
+    def test_stream_file_refuses_a_path_that_climbs_out(self):
+        with self.assertRaises(GitFileNotFound):
+            self._client().stream_file(
+                "my-repo", "../../other-org/other-repo/raw/a.js", org_slug="my-org"
+            )
+
+        self.assertEqual(len(responses.calls), 0)
+
+
+class ForgejoClientRefTest(TestCase):
+    """Refs with a dot or empty segment are refused before any request; others are sent
+    as one encoded segment.
+    """
+
+    def _client(self):
+        return ForgejoClient(url=FORGEJO_URL, username=USERNAME, password=PASSWORD)
+
+    @responses.activate
+    def test_refs_with_a_dot_or_empty_segment_are_refused(self):
+        client = self._client()
+        for ref in [
+            "",
+            ".",
+            "..",
+            "feature/../main",
+            "feature//x",
+            "./main",
+            "main/",
+            "../../../../../repos/search?limit=50#",
+        ]:
+            with self.subTest(ref=ref):
+                with self.assertRaises(GitRefNotFound):
+                    client.get_commit("my-org", "my-repo", ref)
+                with self.assertRaises(GitRefNotFound):
+                    client.get_commit_diff("my-org", "my-repo", ref)
+                with self.assertRaises(GitRefNotFound):
+                    client.get_files_tree("my-repo", ref, org_slug="my-org")
+                self.assertFalse(client.commit_exists("my-org", "my-repo", ref))
+
+        self.assertEqual(len(responses.calls), 0)
+
+    @responses.activate
+    def test_branch_with_a_slash_is_sent_as_one_segment(self):
+        responses.get(re.compile(r".*"), json={"tree": []}, status=200)
+
+        self._client().get_files_tree("my-repo", "feature/new-ui", org_slug="my-org")
+        self._client().get_commit("my-org", "my-repo", "feature/new-ui")
+
+        self.assertTrue(
+            responses.calls[0].request.url.startswith(
+                f"{FORGEJO_URL}/api/v1/repos/my-org/my-repo/git/trees/feature%2Fnew-ui?"
+            )
+        )
+        self.assertEqual(
+            responses.calls[1].request.url,
+            f"{FORGEJO_URL}/api/v1/repos/my-org/my-repo/git/commits/feature%2Fnew-ui",
+        )
+
+    @responses.activate
+    def test_nested_path_with_spaces_and_unicode_is_kept(self):
+        content = base64.b64encode(b"{}").decode()
+        responses.get(re.compile(r".*"), json={"content": content}, status=200)
+
+        data = self._client().get_file(
+            "my-repo", "assets/my folder/données.json", "main", org_slug="my-org"
+        )
+
+        self.assertEqual(data, b"{}")
+        self.assertTrue(
+            responses.calls[0].request.url.startswith(
+                f"{FORGEJO_URL}/api/v1/repos/my-org/my-repo/contents/"
+                "assets/my%20folder/donn%C3%A9es.json?"
+            )
+        )
 
 
 class ForgejoClientCommitFilesTest(TestCase):
