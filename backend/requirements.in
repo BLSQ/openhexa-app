@@ -35,7 +35,7 @@ uvicorn
 dhis2.py
 
 # connector_s3
-boto3==1.44.23
+boto3==1.45.0
 moto[s3]
 
 # connector_airflow
