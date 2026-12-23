@@ -1,6 +1,8 @@
 from django.conf import settings
 from oauth2_provider.oauth2_validators import OAuth2Validator
 
+from hexa.oauth.scopes import MCP_SCOPE
+
 ALLOWED_GRANT_TYPES = {"authorization_code", "refresh_token"}
 
 
@@ -14,7 +16,17 @@ class OpenHEXAOAuth2Validator(OAuth2Validator):
     Only the authorization code and refresh token grants are accepted, whatever
     the application is configured with: the others (e.g. password) mint tokens
     without going through the login flow and its 2FA check.
+
+    The MCP scope cannot be combined with another one: its consent screen only
+    shows MCP tools, so the user would grant the other scope without knowing.
     """
+
+    def validate_scopes(self, client_id, scopes, client, request, *args, **kwargs):
+        if MCP_SCOPE in scopes and set(scopes) != {MCP_SCOPE}:
+            return False
+        return super().validate_scopes(
+            client_id, scopes, client, request, *args, **kwargs
+        )
 
     def validate_grant_type(
         self, client_id, grant_type, client, request, *args, **kwargs

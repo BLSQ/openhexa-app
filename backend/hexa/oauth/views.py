@@ -207,7 +207,8 @@ class OAuthAuthorizeView(AuthorizationView):
 
     def get(self, request, *args, **kwargs):
         scopes = request.GET.get("scope", "").split()
-        if MCP_SCOPE in scopes and request.user.is_authenticated:
+        # Combined scopes go on to the base view, where the validator refuses them.
+        if scopes == [MCP_SCOPE] and request.user.is_authenticated:
             params = urlencode(
                 {
                     name: request.GET[name]

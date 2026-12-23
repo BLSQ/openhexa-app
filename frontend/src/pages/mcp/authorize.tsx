@@ -22,6 +22,7 @@ import { ReactElement, useRef, useState } from "react";
 import { toast } from "react-toastify";
 
 const WORKSPACES_PAGE_SIZE = 1000;
+const MCP_SCOPE = "openhexa:mcp";
 
 const OAUTH_FIELDS = [
   "client_id",
@@ -158,6 +159,12 @@ AuthorizePage.getLayout = (page: ReactElement) => (
 export const getServerSideProps = createGetServerSideProps({
   requireAuth: true,
   async getServerSideProps(ctx: GetServerSidePropsContext, client) {
+    // This page can be opened directly, and it only shows MCP tools: submitting
+    // any other scope would grant it without the user knowing.
+    if (ctx.query.scope !== MCP_SCOPE) {
+      return { notFound: true };
+    }
+
     const clientId = (ctx.query.client_id as string) ?? "";
     const { data } = await client.query<McpAuthorizationRequestQuery>({
       query: McpAuthorizationRequestDocument,
