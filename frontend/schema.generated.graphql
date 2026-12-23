@@ -1164,8 +1164,9 @@ type Database {
 
   """
   Runs a read-only SQL query against the workspace database and returns the result.
-  `maxRows` caps the number of returned rows; it defaults to 50 when omitted and is
-  itself capped to a server-side hard limit. `origin` identifies where the query comes
+  `maxRows` caps the number of returned rows; it defaults to 50 when omitted, must be
+  at least 1 (INVALID_PAGINATION otherwise) and is itself capped to a server-side hard
+  limit. `origin` identifies where the query comes
   from for auditing purposes; it defaults to OTHER.
   """
   executeSQL(maxRows: Int, origin: ExecuteSQLOrigin, query: String!): ExecuteSQLResult!

@@ -401,6 +401,21 @@ class DatabaseUtilsTest(TestCase):
         self.assertEqual(2, result["row_count"])
         self.assertTrue(result["truncated"])
 
+    def test_execute_database_query_clamps_non_positive_max_rows_to_one(self):
+        # psycopg2's fetchmany() reads a negative size as "every remaining row",
+        # so a negative max_rows must never reach it.
+        for max_rows in (0, -1, -2, -100_000):
+            with self.subTest(max_rows=max_rows):
+                with self.settings(WORKSPACE_DATABASE_QUERY_MAX_ROWS=2):
+                    result = execute_database_query(
+                        self.WORKSPACE,
+                        PreparedQuery.from_text("SELECT generate_series(1, 100) AS id"),
+                        max_rows=max_rows,
+                    )
+
+                self.assertEqual([{"id": 1}], result["rows"])
+                self.assertTrue(result["truncated"])
+
     def test_execute_database_query_does_not_truncate_explain_plan(self):
         # A tight row cap must not clip an EXPLAIN plan: its multi-line tree
         # comes back whole even though max_rows is smaller than the line count.

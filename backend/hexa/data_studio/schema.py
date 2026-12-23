@@ -109,6 +109,8 @@ def resolve_database_execute_sql(
             "errors": ["MULTIPLE_STATEMENTS"],
             "error_message": str(e),
         }
+    except PaginationError as e:
+        return {"success": False, "errors": [e.code], "error_message": str(e)}
     except QueryCanceled as e:
         return {
             "success": False,
