@@ -42,12 +42,9 @@ class StatementCountTest(unittest.TestCase):
       2. No write/DDL can be smuggled in alongside a read (the role blocks the
          write itself, but stacking is the first line of defence).
 
-    Both rely entirely on sqlparse splitting statements exactly the way
-    PostgreSQL does. sqlparse is a third-party parser pinned in requirements.txt;
-    an upgrade could silently change its splitting of dollar-quotes, string
-    literals or comments and quietly weaken the endpoint. These tests turn that
-    parser-version dependency into something CI will catch -- they don't need a
-    database, so they stay fast.
+    The text has to hold a single statement for sqlparse and for our own reading of
+    PostgreSQL's quoting rules. These tests catch a change in either, such as a
+    sqlparse upgrade, and don't need a database, so they stay fast.
     """
 
     def test_allows_single_statements_with_embedded_semicolons(self):
@@ -82,6 +79,32 @@ class StatementCountTest(unittest.TestCase):
             with self.subTest(query=query):
                 with self.assertRaises(MultipleStatementsError):
                     PreparedQuery.from_text(query)
+
+    def test_rejects_statements_hidden_from_sqlparse(self):
+        # sqlparse reads a backslash as an escape in any string; PostgreSQL only
+        # does so in E'...' strings, so it sees the quote closing earlier.
+        for query in [
+            r"SELECT '\'; SET statement_timeout = 0; SELECT pg_sleep(3) --'",
+            r"SELECT 'a\'; SELECT 2; --'",
+            r"SELECT U&'\'; SELECT 2; --'",
+            r"SELECT fooE'\'; SELECT 2; --'",
+            "SELECT 1 # 2; SELECT 3",
+            "/* /* */ ' */ SELECT 1; SELECT 2 --'",
+        ]:
+            with self.subTest(query=query):
+                with self.assertRaises(MultipleStatementsError):
+                    PreparedQuery.from_text(query)
+
+    def test_allows_single_statements_with_postgresql_specific_quoting(self):
+        for query in [
+            r"SELECT E'\'; SELECT 2 --'",
+            r"SELECT '\d+;' AS pattern",
+            "/* /* */ ; SELECT 2 */ SELECT 1",
+            "SELECT $a$ ; $b$ ; $a$ AS x",
+            "SELECT 'it''s; fine' AS \"a;\"\"b\"",
+        ]:
+            with self.subTest(query=query):
+                PreparedQuery.from_text(query)
 
     def test_ignores_comment_only_statements(self):
         for query, body in [

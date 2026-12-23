@@ -27,6 +27,53 @@ class RunSavedQueryTest(SavedQueryTestMixin, GraphQLTestCase):
         saved_query = self.create_saved_query(content=content)
         return run_saved_query(self.request, saved_query, **kwargs)
 
+    def test_supported_template_patterns(self):
+        """Placeholders keep working wherever PostgreSQL accepts a value."""
+        text = {"name": "s", "type": "STRING"}
+        number = {"name": "i", "type": "INTEGER"}
+        texts = {"name": "l", "type": "STRING", "multiple": True}
+        demo = "SELECT id FROM demo WHERE "
+        for content, parameter, value, expected in [
+            (demo + "label = ANY({{ l }})", texts, ["apple", "date"], [1, 4]),
+            (demo + "label <> ALL({{ l }}) AND id < 3", texts, ["apple"], [2]),
+            (
+                demo + "label IN ({% for x in l %}{{ x }}"
+                "{% if not loop.last %}, {% endif %}{% endfor %})",
+                texts,
+                ["apple", "date"],
+                [1, 4],
+            ),
+            (demo + "id = 1 {% if s %}AND label = {{ s }}{% endif %}", text, None, [1]),
+            (demo + "({{ s }} IS NULL OR label = {{ s }})", text, "date", [4]),
+            (demo + "label LIKE {{ '%' ~ s ~ '%' }}", text, "nan", [2]),
+            (demo + "label LIKE '%' || {{ s }} || '%'", text, "nan", [2]),
+            (demo + "id = {{ i }} -- it's a note; really", number, 3, [3]),
+            (demo + r"id = {{ i }} AND label <> E'it\'s '", number, 3, [3]),
+            (demo + "id = {{ i }} AND label <> $$it's; $$", number, 3, [3]),
+            (demo + r"label ~ '^\w+$' AND id = {{ i }}", number, 3, [3]),
+            (
+                "SELECT 1 AS id WHERE INTERVAL {{ s }} > INTERVAL '1 day'",
+                text,
+                "3 days",
+                [1],
+            ),
+            (
+                "SELECT count(*) AS id FROM demo"
+                " GROUP BY left(label, {{ i }}) HAVING left(label, {{ i }}) = 'a'",
+                number,
+                1,
+                [2],
+            ),
+        ]:
+            with self.subTest(content):
+                saved_query = self.create_saved_query(
+                    content=content, parameters=[parameter]
+                )
+                result = run_saved_query(
+                    self.request, saved_query, parameters={parameter["name"]: value}
+                )
+                self.assertEqual(expected, sorted(row["id"] for row in result["rows"]))
+
     def test_unwrapped_call_reports_only_the_cap(self):
         result = self._run("SELECT id FROM demo ORDER BY id", max_rows=2)
 

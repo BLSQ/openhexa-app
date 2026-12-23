@@ -6,6 +6,7 @@ import unicodedata
 from dataclasses import dataclass, replace
 from typing import Protocol
 
+import regex
 import sqlparse
 from psycopg2 import sql
 from psycopg2.sql import Composable
@@ -64,6 +65,51 @@ def _clean(text: str) -> str:
 
 def _is_verbatim(token_type) -> bool:
     return any(token_type in group for group in _VERBATIM_TOKEN_TYPES)
+
+
+# PostgreSQL's own quoting rules, which sqlparse gets wrong in several places: a
+# string or comment that ends earlier than sqlparse thinks can hide a statement.
+# See https://www.postgresql.org/docs/current/sql-syntax-lexical.html. They assume
+# standard_conforming_strings = on, which the executing side pins.
+#
+# An unterminated construct runs to the end of the text (\Z), and the possessive
+# quantifiers (*+, ++) keep matching fast on hostile input.
+_LINE_COMMENT = r"--[^\n\r]*+"
+# Block comments nest, hence the recursion.
+_BLOCK_COMMENT = r"(?P<block>/\*(?:(?&block)|(?!\*/).)*+(?:\*/|\Z))"
+# Backslash escapes only exist in E'...' strings. One continued on another line
+# keeps them, even though its next part starts with a bare quote.
+_STRING_GAP = rf"(?:[ \t\n\r\f\v]|{_LINE_COMMENT}[\n\r])*+"
+_ESCAPE_STRING = rf"E(?:'(?:[^'\\]|\\.|'')*+(?:'|\Z){_STRING_GAP})++"
+_STRING = r"'(?:[^']|'')*+(?:'|\Z)"
+_QUOTED_IDENTIFIER = r'"(?:[^"]|"")*+(?:"|\Z)'
+_LETTER = r"A-Z_\x80-\U0010ffff"
+_DOLLAR_STRING = rf"(?P<tag>\$(?:[{_LETTER}][{_LETTER}0-9]*+)?\$).*?(?:(?P=tag)|\Z)"
+# Names are matched only to skip them: the E of `nameE'...'` opens nothing.
+_NAME = rf"[{_LETTER}][{_LETTER}0-9$]*+"
+
+_QUOTED_OR_COMMENT = regex.compile(
+    rf"(?P<comment>{_LINE_COMMENT}|{_BLOCK_COMMENT})"
+    rf"|(?P<quoted>{_ESCAPE_STRING}|{_STRING}|{_QUOTED_IDENTIFIER}|{_DOLLAR_STRING})"
+    rf"|{_NAME}",
+    regex.DOTALL | regex.IGNORECASE,
+)
+
+
+def _code_only(text: str) -> str:
+    """``text`` as PostgreSQL reads it, with comments and quoted content blanked."""
+
+    def blank(match) -> str:
+        if match["comment"]:
+            return " "
+        return "''" if match["quoted"] else match.group()
+
+    return _QUOTED_OR_COMMENT.sub(blank, text)
+
+
+def _count_statements(text: str) -> int:
+    """Count the ``;``-separated statements, ignoring those without any code."""
+    return sum(bool(part.strip()) for part in _code_only(text).split(";"))
 
 
 def sanitize_sql(text: str) -> str:
@@ -184,11 +230,12 @@ class PreparedQuery:
 
         Rejecting stacked statements is load-bearing for the executeSQL endpoint
         (see the tests): it is what prevents a ``SET statement_timeout = 0``
-        from being run before the query.
+        from being run before the query. The text must hold a single statement both
+        for sqlparse and by PostgreSQL's quoting rules.
         """
         sql_text = sanitize_sql(text)
         statements = [s for s in sqlparse.parse(sql_text) if not _is_comment_only(s)]
-        if len(statements) > 1:
+        if len(statements) > 1 or _count_statements(sql_text) > 1:
             raise MultipleStatementsError(
                 "Only a single SQL statement can be executed."
             )
@@ -393,13 +440,21 @@ def _reject_verbatim_placeholders(text: str, token: str) -> None:
     # close that region and append statements -- after ``from_text`` counted
     # them. Refusing the placeholder is the only safe answer: quoting cannot
     # protect text that is already inside a quoted region.
-    for token_type, value in Lexer.get_default_instance().get_tokens(text):
-        if token in value and _is_verbatim(token_type):
-            raise UnsafePlaceholderError(
-                "A parameter cannot be placed inside a string literal, a quoted"
-                " identifier or a comment; write WHERE name = {{ q }} rather"
-                " than WHERE name = '{{ q }}'."
-            )
+    #
+    # Each placeholder is read as the string it will become: it must stand on its own,
+    # not extend an E'...' string, where a backslash could escape the closing quote.
+    bound = f"'{token}'"
+    strings = [
+        match["quoted"] or ""
+        for match in _QUOTED_OR_COMMENT.finditer(text.replace(token, bound))
+    ]
+    standalone = sum(s.count(bound) for s in strings if not s.replace(bound, ""))
+    if standalone != text.count(token):
+        raise UnsafePlaceholderError(
+            "A parameter cannot be placed inside a string literal, a quoted"
+            " identifier or a comment; write WHERE name = {{ q }} rather"
+            " than WHERE name = '{{ q }}'."
+        )
 
 
 def to_psycopg2(rendered: RenderedTemplate) -> PreparedQuery:

@@ -109,6 +109,14 @@ def _set_statement_timeout(cursor, timeout_ms: int) -> None:
     )
 
 
+def _pin_string_syntax(cursor) -> None:
+    """Have strings read the way ``query_text`` reads them.
+
+    A role may change this default for itself with ``ALTER ROLE ... SET``.
+    """
+    cursor.execute("SET LOCAL standard_conforming_strings = on")
+
+
 def execute_database_query(
     workspace: Workspace,
     prepared: PreparedQuery,
@@ -142,6 +150,7 @@ def execute_database_query(
         conn = get_workspace_database_ro_connection(workspace)
         with conn.cursor(cursor_factory=RealDictCursor) as cursor:
             _set_statement_timeout(cursor, timeout_ms)
+            _pin_string_syntax(cursor)
             started_at = time.perf_counter()
             cursor.execute(prepared.sql, prepared.params)
             # cursor.description is None for statements that do not return rows
@@ -185,6 +194,7 @@ def count_database_rows(
         conn = get_workspace_database_ro_connection(workspace)
         with conn.cursor() as cursor:
             _set_statement_timeout(cursor, timeout_ms)
+            _pin_string_syntax(cursor)
             cursor.execute(counted.sql, counted.params)
             return cursor.fetchone()[0]
     finally:
@@ -235,6 +245,7 @@ def stream_database_query(
         # cursor below shares the same transaction these settings apply to.
         with conn.cursor() as setup_cursor:
             _set_statement_timeout(setup_cursor, timeout_ms)
+            _pin_string_syntax(setup_cursor)
             setup_cursor.execute(
                 sql.SQL(
                     "SET LOCAL idle_in_transaction_session_timeout = {timeout};"
@@ -289,6 +300,7 @@ def validate_query(workspace: Workspace, query: str) -> None:
         conn = get_workspace_database_ro_connection(workspace)
         with conn.cursor() as cursor:
             _set_statement_timeout(cursor, _VALIDATE_QUERY_TIMEOUT_MS)
+            _pin_string_syntax(cursor)
             cursor.execute(
                 prepared.sql if prepared.is_explain else "EXPLAIN " + prepared.sql
             )

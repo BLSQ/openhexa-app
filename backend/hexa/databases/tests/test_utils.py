@@ -1,6 +1,8 @@
+from contextlib import closing
 from datetime import datetime
 from unittest import mock
 
+from psycopg2 import sql
 from psycopg2.errors import (
     InsufficientPrivilege,
     QueryCanceled,
@@ -566,6 +568,23 @@ class DatabaseUtilsTest(TestCase):
                         PreparedQuery.from_text(statement),
                         timeout_ms=100,
                     )
+
+    def _set_ro_role_default(self, clause):
+        role = sql.Identifier(self.WORKSPACE.db_ro_username)
+        with closing(get_workspace_database_ro_connection(self.WORKSPACE)) as conn:
+            with conn, conn.cursor() as cursor:
+                cursor.execute(sql.SQL("ALTER ROLE {} " + clause).format(role))
+
+    def test_role_settings_cannot_change_how_strings_are_read(self):
+        """A role may alter its own defaults, which would move the closing quotes."""
+        self._set_ro_role_default("SET standard_conforming_strings = off")
+        self.addCleanup(self._set_ro_role_default, "RESET standard_conforming_strings")
+        # Built by hand: sqlparse reads this one the non-standard way and rejects it.
+        prepared = PreparedQuery(
+            sql=r"SELECT 'a\' || '; SELECT 2 --' AS x", is_explain=False
+        )
+        result = execute_database_query(self.WORKSPACE, prepared)
+        self.assertEqual([{"x": "a\\; SELECT 2 --"}], result["rows"])
 
     def test_execute_database_query_blocks_filesystem_and_credential_access(self):
         """The read-only role cannot reach the host or other roles' credentials.
