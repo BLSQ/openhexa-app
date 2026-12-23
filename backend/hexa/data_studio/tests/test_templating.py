@@ -141,6 +141,37 @@ class RenderTest(SimpleTestCase):
                 with self.assertRaises(UnsafePlaceholderError):
                     to_psycopg2(rendered)
 
+    def test_a_placeholder_postgresql_reads_as_verbatim_is_refused(self):
+        for label, content in (
+            ("nested comment", "SELECT 1 /* /* */ {{ d }} */"),
+            ("dollar quote without a space", "SELECT 'a'=$${{ d }}$$"),
+            ("escape string prefix", "SELECT E{{ d }}"),
+            ("glued to an escape string", "SELECT E'a'{{ d }}"),
+            ("continuing an escape string", "SELECT E'a' -- note\n {{ d }}"),
+        ):
+            with self.subTest(label):
+                rendered = render(
+                    content, [parameter("d")], {"d": "*/; SELECT current_user --"}
+                )
+                with self.assertRaises(UnsafePlaceholderError):
+                    to_psycopg2(rendered)
+
+    def test_a_placeholder_completing_an_identifier_is_fine(self):
+        rendered = render(
+            "SELECT * FROM sales_{{ y }}{{ m }}",
+            [parameter("y", "INTEGER"), parameter("m", "INTEGER")],
+            {"y": 2026, "m": 12},
+        )
+        self.assertEqual("SELECT * FROM sales_%s%s", to_psycopg2(rendered).sql)
+
+    def test_a_placeholder_after_a_backslash_literal_is_fine(self):
+        rendered = render(
+            r"SELECT * FROM t WHERE a = '\' AND b = {{ d }} AND c = 'x'",
+            [parameter("d")],
+            {"d": "v"},
+        )
+        self.assertEqual(1, to_psycopg2(rendered).sql.count("%s"))
+
     def test_a_placeholder_next_to_a_verbatim_region_is_fine(self):
         rendered = render(
             "SELECT * FROM t WHERE a = 'lit' AND b = {{ d }} -- d is bound\n"
