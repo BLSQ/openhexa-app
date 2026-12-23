@@ -348,6 +348,17 @@ class SavedQuery(Base, SoftDeletedModel, GitRepoMixin):
                 self.content if new_content is None else new_content, parameters
             )
 
+            # Visitors run a public query's SQL on the strength of whoever made it
+            # public, so only those may change it. Checked on where the query ends
+            # up: an author taking it out of public may change it on the way.
+            sql_changed = content_changed or parameters != self.parameters
+            if (
+                sql_changed
+                and self.is_public
+                and not principal.has_perm("data_studio.share_saved_query", self)
+            ):
+                raise PermissionDenied
+
             # Initializing the repo before the new content is applied, so an old query
             # starts its history with the SQL it already had rather than at this edit.
             if content_changed and not self.has_history:
