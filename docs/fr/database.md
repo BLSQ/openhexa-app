@@ -94,6 +94,8 @@ Un lien public (`/queries/<slug>`) affiche le nom, la description et le résulta
     - Les administrateurs de l'espace de travail
     - Les administrateurs et propriétaires de l'organisation
 
+    Tant qu'une requête est publique, seules ces personnes peuvent modifier son SQL ou ses paramètres ; les autres membres peuvent toujours la renommer, modifier sa description ou en enregistrer une copie.
+
     Les mêmes personnes peuvent repasser une requête publique en **Workspace**. Rendre une requête **Privé** reste la décision de son seul auteur. Une requête privée ne peut être rendue publique que par son auteur.
 
 Pour rendre une requête publique, ouvrez-la dans le Data Studio, cliquez sur sa visibilité dans la barre d'outils et choisissez **Public**. Copiez le lien depuis le bouton **Lien public** de la barre d'outils, ou ouvrez-le depuis la liste des requêtes enregistrées. Les membres de l'espace de travail qui ouvrent le lien disposent d'un bouton **Ouvrir dans le Data Studio** pour revenir à la requête.
