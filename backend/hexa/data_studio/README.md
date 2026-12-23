@@ -45,6 +45,11 @@ workspace are not shown there: like a web app, the visitor gets the result, not 
   to hand what they read to anyone on the internet. The same
   people can take a public query back to `WORKSPACE`; making it `PRIVATE` stays the author's
   call alone, as for any other query.
+- **Who changes a public query's SQL.** Since visitors run it on the strength of whoever made
+  it public, `update_if_has_perm` also requires `share_saved_query` to change the `content`
+  or `parameters` of a query that is public after the edit. Name and description stay open
+  to anyone who may edit the query, and an author taking it out of public may change the
+  SQL in the same edit.
 - **What a visitor reads.** `filter_for_user` keeps public queries to their workspace, like
   any other query, and so does `savedQueryBySlug`. A visitor reads a public query through
   `publicSavedQuery`, whose `PublicSavedQuery` type has no field for the SQL, the author or

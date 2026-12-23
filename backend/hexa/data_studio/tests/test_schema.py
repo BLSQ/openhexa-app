@@ -1905,3 +1905,26 @@ class PublicSavedQueryTest(SavedQueryTestMixin, GraphQLTestCase):
             },
             r["data"]["updateSavedQuery"],
         )
+
+    def test_viewer_author_cannot_rewrite_a_public_query_through_the_api(self):
+        query = self.create_saved_query(user=self.USER_VIEWER)
+        query.update_if_has_perm(
+            principal=self.USER_ADMIN, visibility=SavedQueryVisibility.PUBLIC
+        )
+        self.client.force_login(self.USER_VIEWER)
+
+        r = self.run_query(
+            """
+            mutation ($input: UpdateSavedQueryInput!) {
+                updateSavedQuery(input: $input) { success errors }
+            }
+            """,
+            {"input": {"id": str(query.id), "content": "SELECT 2"}},
+        )
+
+        self.assertEqual(
+            {"success": False, "errors": ["PERMISSION_DENIED"]},
+            r["data"]["updateSavedQuery"],
+        )
+        query.refresh_from_db()
+        self.assertEqual("SELECT 1", query.content)
