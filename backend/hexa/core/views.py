@@ -1,9 +1,37 @@
 from logging import getLogger
 
+from ariadne.exceptions import HttpBadRequestError
+from ariadne.graphql import graphql_sync
+from ariadne_django.views import GraphQLView as AriadneGraphQLView
 from django.db import connection
-from django.http import HttpRequest, HttpResponse, HttpResponseServerError, JsonResponse
+from django.http import (
+    HttpRequest,
+    HttpResponse,
+    HttpResponseBadRequest,
+    HttpResponseServerError,
+    JsonResponse,
+)
 
 logger = getLogger(__name__)
+
+
+class GraphQLView(AriadneGraphQLView):
+    """GraphQL view that answers 400 only when a request is rejected before it runs.
+
+    Since ariadne 1.0, ariadne-django answers 400 whenever ``data`` is null, for
+    example when a non-nullable root field raises a permission error. Clients
+    expect 200 with the error in the body, as before.
+    """
+
+    def post(self, request: HttpRequest, *args, **kwargs):
+        try:
+            data = self.extract_data_from_request(request)
+        except HttpBadRequestError as error:
+            return HttpResponseBadRequest(error.message)
+        _, result = graphql_sync(self.schema, data, **self.get_kwargs_graphql(request))
+        # Requests rejected while parsing or validating come back without a "data" key.
+        status_code = 200 if "data" in result else 400
+        return JsonResponse(result, status=status_code)
 
 
 def ready(request: HttpRequest) -> HttpResponse:

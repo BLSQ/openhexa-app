@@ -18,13 +18,13 @@ Including another URLconf
 
 import allauth.urls
 import django_sql_dashboard
-from ariadne_django.views import GraphQLView
 from django.conf import settings
 from django.contrib import admin
 from django.urls import include, path, re_path
 from oauth2_provider.views import AuthorizationView, RevokeTokenView, TokenView
 
 from hexa.app import get_hexa_app_configs
+from hexa.core.views import GraphQLView
 from hexa.mcp.views import mcp_endpoint
 from hexa.oauth.views import forgejo_authorize
 from hexa.user_management.sso.sso_views import (
