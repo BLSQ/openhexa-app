@@ -63,11 +63,13 @@ def create_server(
     server_response.raise_for_status()
 
 
-def server_ready(username: str, server_name: str = "") -> bool:
+def server_ready(
+    username: str, server_name: str = "", timeout: int = REQUEST_TIMEOUT
+) -> bool:
     r = requests.get(
         f"{settings.NOTEBOOKS_HUB_URL}/api/users/{username}",
         headers={"Authorization": f"token {settings.HUB_API_TOKEN}"},
-        timeout=REQUEST_TIMEOUT,
+        timeout=timeout,
     )
     r.raise_for_status()
     user_model = r.json()

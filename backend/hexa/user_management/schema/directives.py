@@ -108,7 +108,8 @@ def _guarded_resolver(field, access: RootFieldAccess):
             or principal.is_authenticated
             or (access.allow_public_webapp and isinstance(principal, PublicWebappUser))
         ):
-            raise AuthenticationError
+            # Set by the middleware that recognized the caller's token but refused it
+            raise AuthenticationError(getattr(request, "authentication_error", None))
 
         return resolver(obj, info, **kwargs)
 

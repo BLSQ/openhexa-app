@@ -793,7 +793,10 @@ type ConnectionField {
     # The code of the field.
     code: String!
 
-    # The value of the field.
+    """
+    The value of the field. Null for a secret field, unless the caller is a pipeline run
+    or a notebook of the connection's workspace.
+    """
     value: String
 
     # Indicates whether the field is a secret.

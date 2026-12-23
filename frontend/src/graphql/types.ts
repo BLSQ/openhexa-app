@@ -374,6 +374,10 @@ export type ConnectionField = {
   createdAt: Scalars['DateTime']['output'];
   secret: Scalars['Boolean']['output'];
   updatedAt?: Maybe<Scalars['DateTime']['output']>;
+  /**
+   * The value of the field. Null for a secret field, unless the caller is a pipeline run
+   * or a notebook of the connection's workspace.
+   */
   value?: Maybe<Scalars['String']['output']>;
 };
 

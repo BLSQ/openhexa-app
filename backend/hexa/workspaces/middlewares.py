@@ -2,7 +2,7 @@ from logging import getLogger
 
 from django.http import HttpRequest
 
-from hexa.workspaces.authentication import WorkspaceToken
+from hexa.workspaces.authentication import NotebookToken, WorkspaceToken
 
 logger = getLogger(__name__)
 
@@ -29,6 +29,9 @@ def workspace_token_authentication_middleware(get_response):
                 request.workspace = token.workspace
                 request.workspace_token = token
                 request.bypass_two_factor = True
+            elif NotebookToken.key_of(raw_token) is not None:
+                # SDKs show it to the user, who would not know why their code stopped working
+                request.authentication_error = NotebookToken.ENDED_MESSAGE
 
         return get_response(request)
 

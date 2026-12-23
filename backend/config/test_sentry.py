@@ -4,6 +4,7 @@ from django.test import TestCase
 from graphql import GraphQLError
 
 from hexa.user_management.errors import AuthenticationError
+from hexa.workspaces.errors import SecretValueUnavailable
 
 from .sentry import setup_sentry
 
@@ -34,6 +35,12 @@ class SentryBeforeSendTest(TestCase):
         auth_error = AuthenticationError()
         graphql_error = GraphQLError("Resolver requires an authenticated user")
         graphql_error.__cause__ = auth_error
+        event = {"tags": {}}
+        self.assertIsNone(self.before_send(event, self._make_hint(graphql_error)))
+
+    def test_filters_graphql_wrapped_secret_value_unavailable(self):
+        graphql_error = GraphQLError("The secret fields of connection 'db' ...")
+        graphql_error.__cause__ = SecretValueUnavailable("db", "not_a_notebook")
         event = {"tags": {}}
         self.assertIsNone(self.before_send(event, self._make_hint(graphql_error)))
 
