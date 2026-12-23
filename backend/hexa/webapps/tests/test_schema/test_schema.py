@@ -770,6 +770,17 @@ class PublicWebappFieldsTest(GraphQLTestCase):
         self.assertEqual("Public Webapp", response["data"]["webapp"]["name"])
         self.assertEqual("http://example.com", response["data"]["webapp"]["url"])
 
+    def test_public_webapp_of_an_archived_workspace_is_not_found(self):
+        self.WORKSPACE.archived = True
+        self.WORKSPACE.save()
+        for user in (None, self.OUTSIDER, self.MEMBER):
+            if user:
+                self.client.force_login(user)
+            with self.subTest(user=user):
+                response = self.query_webapp("name description")
+                self.assertNotIn("errors", response)
+                self.assertIsNone(response["data"]["webapp"])
+
     def test_outsiders_cannot_read_the_author_or_the_source(self):
         for user in (None, self.OUTSIDER):
             if user:

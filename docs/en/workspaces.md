@@ -139,3 +139,5 @@ If the password is compromised, you can invalidate it and create a new one in th
 
 ## Archive
 Admins can also archive the workspace. Click **Archive**.
+
+Archiving a workspace also takes its web apps offline, including public ones and those on a custom domain: visitors get a "page not found" error.

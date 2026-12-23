@@ -2014,8 +2014,12 @@ class PublicWebappGraphQLProxyTest(TestCase):
         )
         self.WORKSPACE.archived = True
         self.WORKSPACE.save()
-        result = self._execute_saved_query(saved_query.slug)
-        self.assertEqual(["SAVED_QUERY_NOT_FOUND"], result["errors"])
+        response = self._graphql_post(
+            f'query {{ executeSavedQuery(input: {{ slug: "{saved_query.slug}" }}) '
+            "{ success errors } }"
+        )
+        self.assertEqual(response.status_code, 404)
+        self.assertFalse(QueryLog.objects.exists())
 
     def _enable_public_files(self):
         self.WORKSPACE.slug = "public-proxy-ws"
@@ -2085,18 +2089,12 @@ class PublicWebappGraphQLProxyTest(TestCase):
 
     def test_cannot_download_a_public_file_while_public_files_are_off(self):
         self._enable_public_files()
-        for instance_enabled, workspace_enabled, archived in [
-            (False, True, False),
-            (True, False, False),
-            (True, True, True),
-        ]:
+        for instance_enabled, workspace_enabled in [(False, True), (True, False)]:
             with self.subTest(
                 instance_enabled=instance_enabled,
                 workspace_enabled=workspace_enabled,
-                archived=archived,
             ):
                 self.WORKSPACE.public_files_enabled = workspace_enabled
-                self.WORKSPACE.archived = archived
                 self.WORKSPACE.save()
                 with override_settings(PUBLIC_FILES_ENABLED=instance_enabled):
                     result = self._prepare_download("public/maps/tiles 1.pmtiles")
