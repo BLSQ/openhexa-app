@@ -1,5 +1,8 @@
 ariadne
 ariadne_django
+# graphql-core 3.2.14 passes a second argument to enum parse_value, which ariadne 1.1.1's
+# patched parse_value does not accept, so every enum variable is rejected
+graphql-core>=3.2.12,<3.2.14
 colorhash
 cryptography
 Django>=5.2.17
@@ -88,7 +91,7 @@ pydantic-ai-slim[anthropic,google,openai]==2.69.0
 pydantic-evals==2.69.0
 genai-prices==0.2.5
 anthropic[vertex]
-logfire==4.41.0
+logfire==5.2.0
 vcrpy
 
 # OAuth

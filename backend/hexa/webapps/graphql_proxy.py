@@ -2,7 +2,6 @@ import hashlib
 import json
 
 import sentry_sdk
-from ariadne_django.views import GraphQLView
 from django.conf import settings
 from django.core.cache import cache
 from django.http import HttpRequest, JsonResponse
@@ -11,6 +10,7 @@ from graphql import parse as gql_parse
 
 from config.schema import schema
 from hexa.analytics.api import track
+from hexa.core.views import GraphQLView
 from hexa.webapps.models import Webapp
 from hexa.webapps.scopes import ungrantable_fields
 from hexa.webapps.utils import is_local_dev_origin, is_preview_host

@@ -4,8 +4,10 @@ import os
 import sentry_sdk
 from sentry_sdk.integrations.django import DjangoIntegration
 from sentry_sdk.integrations.logging import LoggingIntegration, ignore_logger
+from sentry_sdk.scrubber import DEFAULT_DENYLIST, EventScrubber
 
 from hexa.user_management.errors import AuthenticationError
+from hexa.workspaces.errors import SecretValueUnavailable
 
 
 def setup_sentry(dsn):
@@ -34,6 +36,9 @@ def setup_sentry(dsn):
             return None
         # Authentication errors are also expected user errors, and can be caused by various issues (expired token, misconfiguration, etc.)
         if _is_chained_exception(hint, AuthenticationError):
+            return None
+        # Raised to tell SDK users how to define a connection outside OpenHEXA.
+        if _is_chained_exception(hint, SecretValueUnavailable):
             return None
         # Webapp GraphQL errors are caused by external clients using outdated or incorrect API queries.
         # They are expected and do not warrant a Sentry report.
@@ -70,5 +75,8 @@ def setup_sentry(dsn):
         traces_sampler=sentry_tracer_sampler,
         before_send=before_send,
         send_default_pii=True,
+        event_scrubber=EventScrubber(
+            denylist=[*DEFAULT_DENYLIST, "x-hub-token"], send_default_pii=True
+        ),
         environment=os.environ.get("SENTRY_ENVIRONMENT"),
     )

@@ -27,6 +27,7 @@ from hexa.workspaces.models import Workspace
 from .models import QueryLog
 from .pagination import (
     CursorPage,
+    InvalidPagination,
     OffsetPage,
     PageRequest,
     PaginationError,
@@ -216,8 +217,10 @@ def run_and_log_database_query(
     """
     ensure_can_run_query(request, workspace, query, origin, saved_query=saved_query)
     try:
+        if max_rows is not None and max_rows < 1:
+            raise InvalidPagination("maxRows must be at least 1.")
         prepared = PreparedQuery.from_text(query)
-    except MultipleStatementsError as e:
+    except (MultipleStatementsError, InvalidPagination) as e:
         log_rejected_query(
             request, workspace, query, origin, str(e), saved_query=saved_query
         )

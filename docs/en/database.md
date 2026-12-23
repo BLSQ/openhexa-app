@@ -94,6 +94,8 @@ A public link (`/queries/<slug>`) shows the query's name, description and result
     - Workspace admins
     - Organization admins and owners
 
+    While a query is public, only these people can change its SQL or its parameters; other members can still rename it or edit its description, or save a copy.
+
     The same people can take a public query back to **Workspace**. Making a query **Private** remains the author's decision only. A private query can only be made public by its author.
 
 To make a query public, open it in the Data Studio, click its visibility in the toolbar and choose **Public**. Copy the link from the **Public link** button in the toolbar, or open it from the saved queries list. Workspace members who open the link get an **Open in Data Studio** button to go back to the query.

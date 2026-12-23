@@ -4,6 +4,7 @@ from django.test import TestCase
 from graphql import GraphQLError
 
 from hexa.user_management.errors import AuthenticationError
+from hexa.workspaces.errors import SecretValueUnavailable
 
 from .sentry import setup_sentry
 
@@ -13,9 +14,17 @@ class SentryBeforeSendTest(TestCase):
         with patch("sentry_sdk.init") as mock_init:
             setup_sentry("https://fake@sentry.io/123")
             self.before_send = mock_init.call_args[1]["before_send"]
+            self.scrubber = mock_init.call_args[1]["event_scrubber"]
 
     def _make_hint(self, exc):
         return {"exc_info": (type(exc), exc, None)}
+
+    def test_scrubs_secret_headers(self):
+        headers = {"X-Hub-Token": "s3cret", "Authorization": "s3cret", "Host": "app"}
+        self.scrubber.scrub_event({"request": {"headers": headers}})
+        self.assertEqual("app", headers["Host"])
+        for name in ("X-Hub-Token", "Authorization"):
+            self.assertNotEqual("s3cret", headers[name])
 
     def test_filters_authentication_error(self):
         exc = AuthenticationError()
@@ -26,6 +35,12 @@ class SentryBeforeSendTest(TestCase):
         auth_error = AuthenticationError()
         graphql_error = GraphQLError("Resolver requires an authenticated user")
         graphql_error.__cause__ = auth_error
+        event = {"tags": {}}
+        self.assertIsNone(self.before_send(event, self._make_hint(graphql_error)))
+
+    def test_filters_graphql_wrapped_secret_value_unavailable(self):
+        graphql_error = GraphQLError("The secret fields of connection 'db' ...")
+        graphql_error.__cause__ = SecretValueUnavailable("db", "not_a_notebook")
         event = {"tags": {}}
         self.assertIsNone(self.before_send(event, self._make_hint(graphql_error)))
 

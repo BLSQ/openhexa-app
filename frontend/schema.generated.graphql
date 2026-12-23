@@ -349,6 +349,11 @@ type ConnectionField {
   createdAt: DateTime!
   secret: Boolean!
   updatedAt: DateTime
+
+  """
+  The value of the field. Null for a secret field, unless the caller is a pipeline run
+  or a notebook of the connection's workspace.
+  """
   value: String
 }
 
@@ -1164,8 +1169,9 @@ type Database {
 
   """
   Runs a read-only SQL query against the workspace database and returns the result.
-  `maxRows` caps the number of returned rows; it defaults to 50 when omitted and is
-  itself capped to a server-side hard limit. `origin` identifies where the query comes
+  `maxRows` caps the number of returned rows; it defaults to 50 when omitted, must be
+  at least 1 (INVALID_PAGINATION otherwise) and is itself capped to a server-side hard
+  limit. `origin` identifies where the query comes
   from for auditing purposes; it defaults to OTHER.
   """
   executeSQL(maxRows: Int, origin: ExecuteSQLOrigin, query: String!): ExecuteSQLResult!
@@ -2589,6 +2595,7 @@ enum IssueWorkspaceTokenError {
   CONFIG_MISSING_PRIVATE_KEY
   INPUT_INVALID
   MEMBERSHIP_REQUIRED
+  PERMISSION_DENIED
   ROLE_UNRESOLVED
   WORKSPACE_NOT_FOUND
 }

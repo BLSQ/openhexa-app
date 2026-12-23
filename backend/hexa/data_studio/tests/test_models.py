@@ -240,6 +240,17 @@ class SavedQueryModelTest(SavedQueryTestMixin, TestCase):
         with self.assertRaises(PermissionDenied):
             query.update_if_has_perm(principal=self.USER_EDITOR, name="Nope")
 
+    def test_update_of_a_query_made_private_since_it_was_loaded_denied(self):
+        query = self.create_saved_query(user=self.USER_VIEWER)
+        stale = SavedQuery.objects.get(id=query.id)
+        query.update_if_has_perm(
+            principal=self.USER_VIEWER, visibility=SavedQueryVisibility.PRIVATE
+        )
+        with self.assertRaises(PermissionDenied):
+            stale.update_if_has_perm(principal=self.USER_EDITOR, name="Nope")
+        query.refresh_from_db()
+        self.assertEqual("My query", query.name)
+
     def test_author_changes_visibility(self):
         query = self.create_saved_query(
             user=self.USER_VIEWER, visibility=SavedQueryVisibility.PRIVATE
@@ -427,6 +438,99 @@ class SavedQueryPublicVisibilityTest(SavedQueryTestMixin, TestCase):
         )
         query.refresh_from_db()
         self.assertEqual(SavedQueryVisibility.PRIVATE, query.visibility)
+
+    def _published_by_admin(self, author, content="SELECT {{ a }}"):
+        query = self.create_saved_query(
+            user=author,
+            content=content,
+            parameters=[{"name": "a", "type": "INTEGER"}],
+        )
+        query.update_if_has_perm(
+            principal=self.USER_ADMIN, visibility=SavedQueryVisibility.PUBLIC
+        )
+        return query
+
+    def test_viewer_author_cannot_change_the_sql_of_a_public_query(self):
+        query = self._published_by_admin(self.USER_VIEWER)
+        with self.assertRaises(PermissionDenied):
+            query.update_if_has_perm(
+                principal=self.USER_VIEWER, content="SELECT * FROM secrets"
+            )
+        query.refresh_from_db()
+        self.assertEqual("SELECT {{ a }}", query.content)
+
+    def test_viewer_author_cannot_change_the_parameters_of_a_public_query(self):
+        query = self._published_by_admin(self.USER_VIEWER)
+        with self.assertRaises(PermissionDenied):
+            query.update_if_has_perm(
+                principal=self.USER_VIEWER,
+                parameters=[{"name": "a", "type": "STRING"}],
+            )
+        query.refresh_from_db()
+        self.assertEqual("INTEGER", query.parameters[0]["type"])
+
+    def test_viewer_author_still_edits_the_details_of_a_public_query(self):
+        query = self._published_by_admin(self.USER_VIEWER)
+        query.update_if_has_perm(
+            principal=self.USER_VIEWER, name="Renamed", description="New"
+        )
+        query.refresh_from_db()
+        self.assertEqual(("Renamed", "New"), (query.name, query.description))
+
+    def test_echoing_the_sql_of_a_public_query_is_not_a_change(self):
+        query = self._published_by_admin(self.USER_VIEWER)
+        query.update_if_has_perm(
+            principal=self.USER_VIEWER,
+            name="Renamed",
+            content=query.content,
+            parameters=query.parameters,
+        )
+        query.refresh_from_db()
+        self.assertEqual("Renamed", query.name)
+
+    def test_non_author_editor_cannot_change_the_sql_of_a_public_query(self):
+        query = self._published_by_admin(self.USER_VIEWER)
+        with self.assertRaises(PermissionDenied):
+            query.update_if_has_perm(principal=self.USER_EDITOR, content="SELECT 2")
+
+    def test_demoted_author_cannot_change_the_sql_of_their_public_query(self):
+        query = self.create_saved_query(
+            user=self.USER_EDITOR, visibility=SavedQueryVisibility.PUBLIC
+        )
+        WorkspaceMembership.objects.filter(
+            workspace=self.WORKSPACE, user=self.USER_EDITOR
+        ).update(role=WorkspaceMembershipRole.VIEWER)
+        with self.assertRaises(PermissionDenied):
+            query.update_if_has_perm(principal=self.USER_EDITOR, content="SELECT 2")
+
+    def test_those_who_may_share_change_the_sql_of_a_public_query(self):
+        query = self._published_by_admin(self.USER_EDITOR)
+        query.update_if_has_perm(principal=self.USER_EDITOR, content="SELECT 2")
+        query.update_if_has_perm(principal=self.USER_ADMIN, content="SELECT 3")
+        query.refresh_from_db()
+        self.assertEqual("SELECT 3", query.content)
+
+    def test_author_changes_the_sql_while_making_a_public_query_private(self):
+        query = self._published_by_admin(self.USER_VIEWER)
+        query.update_if_has_perm(
+            principal=self.USER_VIEWER,
+            visibility=SavedQueryVisibility.PRIVATE,
+            content="SELECT 2",
+        )
+        query.refresh_from_db()
+        self.assertEqual(
+            (SavedQueryVisibility.PRIVATE, "SELECT 2"),
+            (query.visibility, query.content),
+        )
+
+    def test_refused_sql_change_records_no_version(self):
+        query = self._published_by_admin(self.USER_VIEWER)
+        with (
+            patch.object(SavedQuery, "commit_version") as commit_version,
+            self.assertRaises(PermissionDenied),
+        ):
+            query.update_if_has_perm(principal=self.USER_VIEWER, content="SELECT 2")
+        commit_version.assert_not_called()
 
     def test_filter_for_user_keeps_public_queries_to_their_workspace(self):
         # Only the permalink lookups reach public queries from outside (see schema.py)

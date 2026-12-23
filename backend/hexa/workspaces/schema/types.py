@@ -394,17 +394,32 @@ def resolve_workspace_connection_fields(obj, info, **kwargs):
 
 @connection_field_object.field("value")
 def resolve_connection_field_value(obj: ConnectionField, info, **kwargs):
-    request: HttpRequest = info.context["request"]
-    if obj.secret is False:
+    if not obj.secret or _may_read_secrets(info.context["request"], obj.connection):
         return obj.value
-    # FIXME this is a temporary solution to allow pipelines to see the secrets
-    if (
-        isinstance(request.user, PipelineRunUser)
-        and request.user.pipeline_run.pipeline.workspace == obj.connection.workspace
+    # Browser sessions and other principals never get secrets: they are write-only.
+    return None
+
+
+def _may_read_secrets(request: HttpRequest, connection: Connection) -> bool:
+    """Whether the request may read the secret values of `connection`.
+
+    Only pipeline runs and notebooks of its workspace may, and the editors of connections
+    listed in `CONNECTION_SLUGS_WITH_READABLE_SECRETS`. Other workspace tokens get an
+    error rather than False, so that SDKs tell their users why.
+    """
+    if isinstance(request.user, PipelineRunUser):
+        return (
+            request.user.pipeline_run.pipeline.workspace_id == connection.workspace_id
+        )
+    if connection.slug in settings.CONNECTION_SLUGS_WITH_READABLE_SECRETS and (
+        request.user.has_perm("workspaces.update_connection", connection)
     ):
-        return obj.value
-    if request.user.has_perm("workspaces.update_connection", obj.connection):
-        return obj.value
+        return True
+    token = getattr(request, "workspace_token", None)
+    if token is None:
+        return False
+    token.authorize_secret_read(connection)
+    return True
 
 
 @dhis2_connection.field("queryMetadata")

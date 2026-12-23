@@ -274,6 +274,27 @@ class ExecuteSqlTest(GraphQLTestCase):
         self.assertEqual(2, log.row_count)
         self.assertTrue(log.truncated)
 
+    def test_execute_sql_rejects_non_positive_max_rows(self):
+        self.client.force_login(self.USER_SABRINA)
+
+        for max_rows in (0, -2):
+            with self.subTest(max_rows=max_rows):
+                QueryLog.objects.all().delete()
+                with mock.patch(
+                    "hexa.data_studio.query_runner.execute_database_query"
+                ) as execute:
+                    result = self._execute_sql(
+                        "SELECT generate_series(1, 10)", max_rows=max_rows
+                    )
+
+                execute.assert_not_called()
+                self.assertFalse(result["success"])
+                self.assertEqual(["INVALID_PAGINATION"], result["errors"])
+                self.assertEqual("maxRows must be at least 1.", result["errorMessage"])
+                self.assertIsNone(result["rows"])
+                log = self._get_single_query_log()
+                self.assertEqual(QueryLog.Status.REJECTED, log.status)
+
     def test_execute_sql_error(self):
         self.client.force_login(self.USER_SABRINA)
 

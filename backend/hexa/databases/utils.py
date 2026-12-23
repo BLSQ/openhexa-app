@@ -121,7 +121,7 @@ def execute_database_query(
     statements are rejected, so the caller handles ``MultipleStatementsError``),
     possibly wrapped by ``paginate``. A per-statement timeout is set so that a
     single request cannot hold database resources for an extended period of time.
-    At most ``max_rows`` rows are returned, capped to
+    At most ``max_rows`` rows are returned, clamped between 1 and
     ``settings.WORKSPACE_DATABASE_QUERY_MAX_ROWS``; ``truncated`` indicates whether
     the result was capped. ``rows`` are JSON-safe; ``first_row`` and ``last_row``
     are the ends of the page as psycopg2 returned them (``None`` without rows), for
@@ -134,7 +134,9 @@ def execute_database_query(
     hard_limit = settings.WORKSPACE_DATABASE_QUERY_MAX_ROWS
     # A plan is bounded by query complexity, so let it through the hard limit
     # in full rather than clipping it to the (small) requested row cap.
-    max_rows = hard_limit if prepared.is_explain else min(max_rows, hard_limit)
+    # The floor matters as much as the ceiling: psycopg2's fetchmany() reads a
+    # negative size as "every remaining row", which would bypass the hard limit.
+    max_rows = hard_limit if prepared.is_explain else max(1, min(max_rows, hard_limit))
     conn = None
     try:
         conn = get_workspace_database_ro_connection(workspace)

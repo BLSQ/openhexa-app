@@ -374,6 +374,10 @@ export type ConnectionField = {
   createdAt: Scalars['DateTime']['output'];
   secret: Scalars['Boolean']['output'];
   updatedAt?: Maybe<Scalars['DateTime']['output']>;
+  /**
+   * The value of the field. Null for a secret field, unless the caller is a pipeline run
+   * or a notebook of the connection's workspace.
+   */
   value?: Maybe<Scalars['String']['output']>;
 };
 
@@ -1139,8 +1143,9 @@ export type Database = {
   credentials?: Maybe<DatabaseCredentials>;
   /**
    * Runs a read-only SQL query against the workspace database and returns the result.
-   * `maxRows` caps the number of returned rows; it defaults to 50 when omitted and is
-   * itself capped to a server-side hard limit. `origin` identifies where the query comes
+   * `maxRows` caps the number of returned rows; it defaults to 50 when omitted, must be
+   * at least 1 (INVALID_PAGINATION otherwise) and is itself capped to a server-side hard
+   * limit. `origin` identifies where the query comes
    * from for auditing purposes; it defaults to OTHER.
    */
   executeSQL: ExecuteSqlResult;
@@ -2485,6 +2490,7 @@ export enum IssueWorkspaceTokenError {
   ConfigMissingPrivateKey = 'CONFIG_MISSING_PRIVATE_KEY',
   InputInvalid = 'INPUT_INVALID',
   MembershipRequired = 'MEMBERSHIP_REQUIRED',
+  PermissionDenied = 'PERMISSION_DENIED',
   RoleUnresolved = 'ROLE_UNRESOLVED',
   WorkspaceNotFound = 'WORKSPACE_NOT_FOUND'
 }

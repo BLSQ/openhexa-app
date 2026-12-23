@@ -1,13 +1,16 @@
 from unittest.mock import MagicMock, patch
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
 from openhexa.graphql.graphql_client.exceptions import GraphQLClientError
 
+from hexa.user_management.models import User
 from hexa.workspace_copier.endpoints import Endpoint
 from hexa.workspace_copier.options import CopyOptions
 from hexa.workspace_copier.progress import NullReporter
 from hexa.workspace_copier.resources.connections import ConnectionsCopier
 from hexa.workspace_copier.results import CopyResult
+from hexa.workspaces.models import Connection, ConnectionType
+from hexa.workspaces.tests.testutils import create_workspace
 
 
 def _conn(slug, fields):
@@ -120,3 +123,67 @@ class ConnectionsCopierTest(SimpleTestCase):
 
         self.assertEqual(values, {"host": "h", "password": ""})
         self.assertEqual(self.result.connections.warnings, [])
+
+
+class ConnectionsCopierLocalSecretsTest(TestCase):
+    """Secrets the source API redacts are read from this server's database."""
+
+    def setUp(self):
+        user = User.objects.create_user("copier@bluesquarehub.com", "pw")
+        self.workspace = create_workspace(slug="src")
+        self.connection = Connection.objects.create(
+            workspace=self.workspace,
+            user=user,
+            name="DB",
+            slug="db",
+            connection_type=ConnectionType.POSTGRESQL,
+        )
+        self.connection.fields.create(code="password", value="pw", secret=True)
+        self.target = Endpoint(MagicMock(), "tgt")
+        self.target.client.create_connection.return_value = MagicMock(
+            success=True, connection=MagicMock()
+        )
+        self.result = CopyResult()
+
+    def _copy(self, source_slug, connection_id, options=CopyOptions()):
+        conn = _conn("db", [{"code": "password", "value": None, "secret": True}])
+        conn["id"] = connection_id
+        with patch(
+            "hexa.workspace_copier.resources.connections._list_connections",
+            side_effect=[[conn], []],
+        ):
+            ConnectionsCopier().copy(
+                Endpoint(MagicMock(), source_slug),
+                self.target,
+                self.result,
+                NullReporter(),
+                options=options,
+            )
+        fields = self.target.client.create_connection.call_args.kwargs["input"].fields
+        return {f.code: f.value for f in fields}
+
+    def test_secret_read_from_database_when_source_is_this_server(self):
+        values = self._copy("src", str(self.connection.id))
+
+        self.assertEqual({"password": "pw"}, values)
+        self.assertEqual([], self.result.connections.warnings)
+
+    def test_secret_left_empty_when_source_is_another_server(self):
+        values = self._copy("src", "6f1a3c1e-0000-4000-8000-000000000000")
+
+        self.assertEqual({"password": ""}, values)
+        self.assertEqual(1, len(self.result.connections.warnings))
+
+    def test_secret_of_another_workspace_is_not_read(self):
+        values = self._copy("other", str(self.connection.id))
+
+        self.assertEqual({"password": ""}, values)
+
+    def test_secret_not_read_when_excluded(self):
+        values = self._copy(
+            "src",
+            str(self.connection.id),
+            CopyOptions(include_connection_secrets=False),
+        )
+
+        self.assertEqual({"password": ""}, values)
