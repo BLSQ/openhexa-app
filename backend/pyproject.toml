@@ -1,6 +1,6 @@
 [project]
 name = "openhexa-app"
-version = "5.26.1"
+version = "5.27.0"
 authors = [
     {name = "BLSQ", email = "tech@bluesquarehub.com"},
 ]
