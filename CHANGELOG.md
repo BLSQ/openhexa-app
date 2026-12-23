@@ -1,5 +1,27 @@
 # Changelog
 
+## [5.27.0](https://github.com/BLSQ/openhexa-app/compare/5.26.1...5.27.0) (2026-12-23)
+
+
+### Features
+
+* **connections:** hide connection secret fields in UI (HEXA-1986) ([#2382](https://github.com/BLSQ/openhexa-app/issues/2382)) ([56cf0b6](https://github.com/BLSQ/openhexa-app/commit/56cf0b6689ecc77bf89bf284b6d6073f6a43d1d3))
+* **connections:** hide connection secrets from API layer (HEXA-1986) (HEXA-2031) ([#2403](https://github.com/BLSQ/openhexa-app/issues/2403)) ([539ca69](https://github.com/BLSQ/openhexa-app/commit/539ca691ae9d0c0e0184bb5185c3a697c8912e81))
+* **notebooks:** notebook tokens per session (HEXA-1986) ([#2383](https://github.com/BLSQ/openhexa-app/issues/2383)) ([057926f](https://github.com/BLSQ/openhexa-app/commit/057926f49a2a8cc7509f88a47f9eaa81224aecd3))
+
+
+### Bug Fixes
+
+* automatic account creation and signup for Google users (HEXA-1970) ([#2324](https://github.com/BLSQ/openhexa-app/issues/2324)) ([d424b85](https://github.com/BLSQ/openhexa-app/commit/d424b8510027309693d22ddfe79ad3b618a7b986))
+* **data-studio:** protect the SQL of public queries (HEXA-2034) ([#2421](https://github.com/BLSQ/openhexa-app/issues/2421)) ([98bf2af](https://github.com/BLSQ/openhexa-app/commit/98bf2af68ad9e6a1f96a7c2a7ffddf7ac6c5a74f))
+* follow PostgreSQL quoting rules in the single-statement guard (HEXA-2040) ([#2420](https://github.com/BLSQ/openhexa-app/issues/2420)) ([4487dff](https://github.com/BLSQ/openhexa-app/commit/4487dff0e269681946614df15441f6a13316de55))
+* keep user-supplied refs and paths inside the web app's Forgejo repository(HEXA-2038) ([#2401](https://github.com/BLSQ/openhexa-app/issues/2401)) ([397662b](https://github.com/BLSQ/openhexa-app/commit/397662ba469f97ef3d7eb697e0890f77eaa357de))
+* **mcp:** accept only the MCP scope on the MCP consent screen (HEXA-2037) ([#2414](https://github.com/BLSQ/openhexa-app/issues/2414)) ([51d3ddf](https://github.com/BLSQ/openhexa-app/commit/51d3ddf8e6aacfde6c0055827c9d328b098ac6be))
+* read repositories on behalf of users with a read-only Forgejo token ([#2404](https://github.com/BLSQ/openhexa-app/issues/2404)) ([2b77c28](https://github.com/BLSQ/openhexa-app/commit/2b77c28e04192f5d7080895f333706679cf46abf))
+* reject negative maxRows in executeSQL (HEXA-2039) ([#2418](https://github.com/BLSQ/openhexa-app/issues/2418)) ([0c05c15](https://github.com/BLSQ/openhexa-app/commit/0c05c153aff73bb42d8d248ed204af49ca91ed1f))
+* show HTML in markdown descriptions as text in the editor ([#2397](https://github.com/BLSQ/openhexa-app/issues/2397)) ([a50f857](https://github.com/BLSQ/openhexa-app/commit/a50f857307319b730a83e3033a1d9285320b336e))
+* **webapps:** take web apps offline when their workspace is archived (HEXA-2041) ([#2413](https://github.com/BLSQ/openhexa-app/issues/2413)) ([bbe7d69](https://github.com/BLSQ/openhexa-app/commit/bbe7d69f5f51d67495975f5687fe7f553acee933))
+
 ## [5.26.1](https://github.com/BLSQ/openhexa-app/compare/5.26.0...5.26.1) (2026-12-19)
 
 
