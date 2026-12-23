@@ -735,8 +735,9 @@ class Connection(models.Model):
         ]
 
     def resolve_field_values(self, fields: list[dict]) -> dict[str, str | None]:
-        """Return the value of each given field by code, with stored values for `None`.
+        """Return the value of each given field by code.
 
+        The stored value stands in for a `None` or omitted one.
         Raise `SecretValueRequired` if a stored secret would become plain, or be sent to
         another server than the one it was entered for.
         """
@@ -744,7 +745,7 @@ class Connection(models.Model):
         values = {}
         kept_secrets = []
         for field in fields:
-            code, value = field["code"], field["value"]
+            code, value = field["code"], field.get("value")
             if value is None and code in stored:
                 value = stored[code].value
                 if stored[code].secret:
@@ -765,8 +766,9 @@ class Connection(models.Model):
     def set_fields(self, user: User, fields: list[dict]) -> list[str]:
         """Make the connection's fields match `fields` and return the codes that changed.
 
-        A `None` value or secret flag keeps the stored one, so clients that cannot read a
-        secret can still save the other fields. Fields that are not given are deleted.
+        A `None` or omitted value or secret flag keeps the stored one, so clients that
+        cannot read a secret can still save the other fields. Fields that are not given
+        are deleted.
         """
         self.resolve_field_values(fields)
         existing = {f.code: f for f in self.fields.all()}
@@ -779,7 +781,8 @@ class Connection(models.Model):
                 updates = {
                     key: field[key]
                     for key in ("value", "secret")
-                    if field[key] is not None and field[key] != getattr(current, key)
+                    if field.get(key) is not None
+                    and field[key] != getattr(current, key)
                 }
                 if not updates:
                     continue

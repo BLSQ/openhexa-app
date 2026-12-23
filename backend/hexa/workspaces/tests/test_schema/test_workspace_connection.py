@@ -516,6 +516,64 @@ class ConnectionTest(GraphQLTestCase):
             r["data"]["updateConnection"],
         )
 
+    def test_create_connection_optional_values_omitted(self):
+        self.client.force_login(self.USER_SABRINA)
+        r = self.run_query(
+            """
+            mutation createConnection($input:CreateConnectionInput!) {
+                createConnection(input: $input) {
+                    success
+                    errors
+                }
+            }
+            """,
+            {
+                "input": {
+                    "workspaceSlug": self.WORKSPACE.slug,
+                    "name": "Public bucket",
+                    "type": ConnectionType.S3,
+                    "fields": [
+                        {"code": "bucket_name", "value": "bucket", "secret": False},
+                        {"code": "access_key_id", "secret": False},
+                        {"code": "access_key_secret", "secret": True},
+                    ],
+                }
+            },
+        )
+        self.assertEqual({"success": True, "errors": []}, r["data"]["createConnection"])
+        connection = self.WORKSPACE.connections.get(name="Public bucket")
+        self.assertEqual(
+            {"bucket_name": "bucket", "access_key_id": "", "access_key_secret": ""},
+            {f.code: f.value for f in connection.fields.all()},
+        )
+
+    def test_update_connection_omitted_value_keeps_stored_one(self):
+        self.WORKSPACE_CONNECTION.set_fields(
+            self.USER_SABRINA,
+            [{"code": "password", "value": "stored", "secret": True}],
+        )
+        self.client.force_login(self.USER_SABRINA)
+        r = self.run_query(
+            """
+            mutation updateConnection($input:UpdateConnectionInput!) {
+                updateConnection(input: $input) {
+                    success
+                    errors
+                }
+            }
+            """,
+            {
+                "input": {
+                    "id": str(self.WORKSPACE_CONNECTION.id),
+                    "fields": [{"code": "password", "secret": True}],
+                }
+            },
+        )
+        self.assertEqual({"success": True, "errors": []}, r["data"]["updateConnection"])
+        self.assertEqual(
+            "stored", self.WORKSPACE_CONNECTION.fields.get(code="password").value
+        )
+
     def test_create_connection_invalid_slug(self):
         self.client.force_login(self.USER_SABRINA)
         r = self.run_query(
