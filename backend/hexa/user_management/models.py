@@ -228,7 +228,7 @@ class AiSettings(models.Model):
 
     class Model(models.TextChoices):
         HAIKU = "haiku", "Claude Haiku 4.5"
-        OPUS = "opus", "Claude Opus 4.6"
+        OPUS = "opus", "Claude Opus 5.5"
         SONNET = "sonnet", "Claude Sonnet 4.6"
 
     organization = models.OneToOneField(
