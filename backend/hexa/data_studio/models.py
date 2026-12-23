@@ -313,9 +313,6 @@ class SavedQuery(Base, SoftDeletedModel, GitRepoMixin):
 
     def update_if_has_perm(self, principal: User, **kwargs):
         """Apply an edit, recording a version when the SQL changed."""
-        if not principal.has_perm("data_studio.update_saved_query", self):
-            raise PermissionDenied
-
         content = kwargs.get("content")
         new_content = sanitize_sql(content) if content is not None else None
 
@@ -327,6 +324,10 @@ class SavedQuery(Base, SoftDeletedModel, GitRepoMixin):
                     "workspace__organization"
                 )
             )
+            # Checked on the locked row: the author may have made the query private
+            # since this instance was loaded.
+            if not principal.has_perm("data_studio.update_saved_query", self):
+                raise PermissionDenied
 
             content_changed = new_content is not None and new_content != self.content
 

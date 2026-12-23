@@ -240,6 +240,17 @@ class SavedQueryModelTest(SavedQueryTestMixin, TestCase):
         with self.assertRaises(PermissionDenied):
             query.update_if_has_perm(principal=self.USER_EDITOR, name="Nope")
 
+    def test_update_of_a_query_made_private_since_it_was_loaded_denied(self):
+        query = self.create_saved_query(user=self.USER_VIEWER)
+        stale = SavedQuery.objects.get(id=query.id)
+        query.update_if_has_perm(
+            principal=self.USER_VIEWER, visibility=SavedQueryVisibility.PRIVATE
+        )
+        with self.assertRaises(PermissionDenied):
+            stale.update_if_has_perm(principal=self.USER_EDITOR, name="Nope")
+        query.refresh_from_db()
+        self.assertEqual("My query", query.name)
+
     def test_author_changes_visibility(self):
         query = self.create_saved_query(
             user=self.USER_VIEWER, visibility=SavedQueryVisibility.PRIVATE
