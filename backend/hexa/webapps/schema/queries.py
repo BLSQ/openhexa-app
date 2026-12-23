@@ -19,7 +19,7 @@ def resolve_webapp(_, info, **kwargs):
 
     request: HttpRequest = info.context["request"]
     try:
-        workspace = Workspace.objects.get(slug=kwargs["workspace_slug"])
+        workspace = Workspace.objects.get(slug=kwargs["workspace_slug"], archived=False)
         webapp = Webapp.objects.get(workspace=workspace, slug=kwargs["slug"])
 
         if (
