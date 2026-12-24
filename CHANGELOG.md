@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.27.1](https://github.com/BLSQ/openhexa-app/compare/5.27.0...5.27.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **connections:** accept connection fields sent without a value ([#2422](https://github.com/BLSQ/openhexa-app/issues/2422)) ([2494b92](https://github.com/BLSQ/openhexa-app/commit/2494b927267766f35715e244cee023585a147c00))
+
 ## [5.27.0](https://github.com/BLSQ/openhexa-app/compare/5.26.1...5.27.0) (2026-12-23)
 
 
