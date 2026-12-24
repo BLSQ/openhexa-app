@@ -492,7 +492,7 @@ def resolve_test_connection(_, info, **kwargs):
 
     connection_id = mutation_input.get("connection_id")
     if connection_id is None:
-        fields = {f["code"]: f["value"] for f in mutation_input["fields"]}
+        fields = {f["code"]: f.get("value") for f in mutation_input["fields"]}
         connection_type = mutation_input["type"]
     else:
         try:

@@ -1291,6 +1291,28 @@ class TestConnectionTest(GraphQLTestCase):
         mock_client.head_bucket.assert_called_once_with(Bucket="my-bucket")
 
     @patch("hexa.workspaces.connection_utils.boto3")
+    def test_test_connection_optional_values_omitted(self, mock_boto3):
+        self.client.force_login(self.USER_EDITOR)
+        r = self.run_query(
+            TEST_CONNECTION_MUTATION,
+            self._build_input(
+                "S3",
+                [
+                    {"code": "access_key_id", "secret": False},
+                    {"code": "access_key_secret", "secret": True},
+                    {"code": "bucket_name", "value": "my-bucket", "secret": False},
+                ],
+            ),
+        )
+        self.assertEqual(
+            {"success": True, "errors": None},
+            r["data"]["testConnection"],
+        )
+        mock_boto3.client.return_value.head_bucket.assert_called_once_with(
+            Bucket="my-bucket"
+        )
+
+    @patch("hexa.workspaces.connection_utils.boto3")
     def test_test_connection_s3_failure(self, mock_boto3):
         mock_client = MagicMock()
         mock_client.head_bucket.side_effect = Exception("Access Denied")
