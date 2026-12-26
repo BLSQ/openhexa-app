@@ -87,9 +87,9 @@ azure-storage-blob
 azure-identity
 
 # AI assistant
-pydantic-ai-slim[anthropic,google,openai]==2.69.0
-pydantic-evals==2.69.0
-genai-prices==0.2.5
+pydantic-ai-slim[anthropic,google,openai]==2.82.0
+pydantic-evals==2.82.0
+genai-prices==0.4.0
 anthropic[vertex]
 logfire==5.2.0
 vcrpy
