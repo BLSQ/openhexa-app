@@ -8,6 +8,7 @@ import uuid
 import stringcase
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
+from django.contrib.postgres.aggregates import BoolOr
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.validators import RegexValidator, validate_slug
 from django.db import models, transaction
@@ -990,7 +991,6 @@ class WorkspaceTokenUser(User, WorkspaceTokenPrincipal):
     class Meta:
         proxy = True
 
-    workspace = None
     real_user = None
 
     @classmethod
@@ -1009,7 +1009,11 @@ class WorkspaceTokenUser(User, WorkspaceTokenPrincipal):
         from hexa.workspaces.token_scope import is_in_scope
 
         # Checked first: Django grants superusers everything without looking at `obj`.
-        return is_in_scope(self, perm, obj) and super().has_perm(perm, obj)
+        if not is_in_scope(self, perm, obj):
+            if obj is not None:
+                self.refused_objects.append(obj)
+            return False
+        return super().has_perm(perm, obj)
 
     def has_module_perms(self, app_label):
         return False
@@ -1023,30 +1027,36 @@ class TokenScopeVerdict(models.TextChoices):
 
     ``CROSS_REACHABLE`` is distinct from ``OUT_OF_SCOPE``: an org-shared dataset or
     a dataset link is reachable *through* the token's workspace even if outside it.
-    This will keep working once tokens are scoped, but it gives as extra visibility
-    on how the tokens are used.
-    TODO (HEXA-1775): Remove once the analysis has been done
+
+    ``BLOCKED`` is an attempt to leave the workspace that was stopped. ``OUT_OF_SCOPE`` is
+    one that succeeded: expected before tokens were confined to their workspace, a leak
+    since.
     """
 
     IN_SCOPE = "IN_SCOPE", _("In scope")
     CROSS_REACHABLE = "CROSS_REACHABLE", _("Reachable from the token's workspace")
     OUT_OF_SCOPE = "OUT_OF_SCOPE", _("Out of scope")
+    BLOCKED = "BLOCKED", _("Blocked")
 
 
 class WorkspaceTokenUsageQuerySet(models.QuerySet):
     # Identity tokens are minted per notebook session and membership tokens are one per
     # membership, so a token is counted by what it was issued for rather than its fingerprint.
     TOKEN = ("token_type", "user", "workspace")
+    # How many of the latest attempts of a token are read to describe them
+    ATTEMPTS_SHOWN = 200
 
     def scope_summary(self, top: int = 10) -> dict:
-        """Headline numbers and the top breaking tokens of the audit."""
+        """Headline numbers, and the tokens that left or tried to leave their workspace."""
         out_of_scope = Q(verdict=TokenScopeVerdict.OUT_OF_SCOPE)
+        blocked = Q(verdict=TokenScopeVerdict.BLOCKED)
         tokens = (
             self.order_by()
             .values(*self.TOKEN)
             .annotate(
                 request_count=Count("id"),
                 out_of_scope_count=Count("id", filter=out_of_scope),
+                blocked_count=Count("id", filter=blocked),
                 cross_reachable_count=Count(
                     "id", filter=Q(verdict=TokenScopeVerdict.CROSS_REACHABLE)
                 ),
@@ -1054,15 +1064,20 @@ class WorkspaceTokenUsageQuerySet(models.QuerySet):
         )
         summary = tokens.aggregate(
             tokens=Count("request_count"),
-            breaking=Count("request_count", filter=Q(out_of_scope_count__gt=0)),
+            blocked=Count("request_count", filter=Q(blocked_count__gt=0)),
+            leaving=Count("request_count", filter=Q(out_of_scope_count__gt=0)),
             reaching=Count(
                 "request_count",
-                filter=Q(out_of_scope_count=0, cross_reachable_count__gt=0),
+                filter=Q(
+                    out_of_scope_count=0, blocked_count=0, cross_reachable_count__gt=0
+                ),
             ),
             requests=Sum("request_count", default=0),
             out_of_scope_requests=Sum("out_of_scope_count", default=0),
+            blocked_requests=Sum("blocked_count", default=0),
         )
-        summary["top_breaking"] = (
+        summary["top_blocked"] = self.filter(blocked)._top_blocked(top)
+        summary["top_leaving"] = (
             self.filter(out_of_scope)
             .values(*self.TOKEN, "user__email", "workspace__slug")
             .annotate(requests=Count("id"), last_seen=Max("created_at"))
@@ -1070,13 +1085,43 @@ class WorkspaceTokenUsageQuerySet(models.QuerySet):
         )
         return summary
 
+    def _top_blocked(self, top: int) -> list[dict]:
+        """The tokens of these requests, most blocked first, with what they tried."""
+        tokens = list(
+            self.values(*self.TOKEN, "user__email", "workspace__slug")
+            .annotate(
+                requests=Count("id"),
+                last_seen=Max("created_at"),
+                owner_has_access=BoolOr("owner_has_access"),
+            )
+            .order_by("-requests")[:top]
+        )
+        for token in tokens:
+            attempts = (
+                self.filter(**{field: token[field] for field in self.TOKEN})
+                .order_by("-created_at")
+                .values_list("root_fields", "client", "foreign_workspaces")[
+                    : self.ATTEMPTS_SHOWN
+                ]
+            )
+            token["root_fields"] = sorted({name for row in attempts for name in row[0]})
+            token["clients"] = sorted({row[1] for row in attempts if row[1]})
+            targets = {
+                workspace_id
+                for row in attempts
+                for workspace_id, reason in row[2].items()
+                if reason == "blocked"
+            }
+            token["targets"] = list(
+                Workspace.objects.filter(pk__in=targets)
+                .order_by("slug")
+                .values_list("slug", flat=True)
+            )
+        return tokens
+
 
 class WorkspaceTokenUsage(Base):
-    """One row per workspace-token GraphQL request.
-
-    Answers: "how many tokens would break if we scoped them?"
-    TODO (HEXA-1775): Remove once the analysis has been done
-    """
+    """One row per workspace-token GraphQL request."""
 
     class Meta:
         indexes = [
@@ -1090,7 +1135,13 @@ class WorkspaceTokenUsage(Base):
     workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE, related_name="+")
     verdict = models.CharField(max_length=20, choices=TokenScopeVerdict.choices)
     root_fields = models.JSONField(default=list)
+    # Why each other workspace was reached, or "blocked"
     foreign_workspaces = models.JSONField(default=dict)
+    owner_has_access = models.BooleanField(
+        null=True,
+        help_text="Whether the token's owner has access to a workspace the request was "
+        "blocked from: likely a script to fix if so, probing if not.",
+    )
     client = models.TextField(blank=True)
     ip = models.GenericIPAddressField(null=True, blank=True)
 

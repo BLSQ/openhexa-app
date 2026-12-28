@@ -7,13 +7,16 @@ from graphql import GraphQLResolveInfo
 
 from hexa.security_events.api import record
 from hexa.security_events.models import SecurityEventType
-from hexa.workspaces.models import TokenScopeVerdict, WorkspaceTokenUsage
+from hexa.user_management.errors import WorkspaceTokenScopeError
+from hexa.workspaces.models import TokenScopeVerdict, Workspace, WorkspaceTokenUsage
 from hexa.workspaces.ownership import (
     INDIRECT_OWNERS,
     resolve_indirect_owners,
     tracking_plan,
+    workspace_id_of,
 )
 
+from .blocked import came_back_empty, foreign_workspaces_of, references
 from .classification import classify
 
 logger = getLogger(__name__)
@@ -45,6 +48,11 @@ class WorkspaceScopeAudit(Extension):
         # GraphQL resolves all the selected fields of one object back to back, so the
         # object of the previous call is nearly always the object of this one.
         self.last_obj = _NOTHING
+        # Whether something was refused because of the token's scope, the workspaces it
+        # belongs to, and what was named by the root fields that came back empty.
+        self.refused = False
+        self.refused_workspaces = set()
+        self.named = set()
 
     def request_started(self, context) -> None:
         self.token = context["request"].workspace_token
@@ -55,7 +63,26 @@ class WorkspaceScopeAudit(Extension):
         if obj is not self.last_obj:
             self.last_obj = obj
             self._observe(obj)
-        return next_(obj, info, **kwargs)
+        if info.path.prev is not None:
+            return next_(obj, info, **kwargs)
+        return self._resolve_root_field(next_, obj, info, **kwargs)
+
+    def _resolve_root_field(self, next_: Resolver, obj, info, **kwargs):
+        # Read first: some resolvers pop what they use from their input.
+        named = set(references(info.field_name, kwargs))
+        try:
+            result = next_(obj, info, **kwargs)
+        except Exception as error:
+            if isinstance(error, WorkspaceTokenScopeError):
+                self.refused = True
+                self.refused_workspaces.update(
+                    workspace_id_of(refused) for refused in error.refused_objects
+                )
+            self.named |= named
+            raise
+        if came_back_empty(result):
+            self.named |= named
+        return result
 
     def request_finished(self, context) -> None:
         try:
@@ -102,6 +129,16 @@ class WorkspaceScopeAudit(Extension):
         verdict, foreign_workspaces = classify(
             self.token.workspace, self.models_by_workspace, self.dataset_ids
         )
+        blocked = foreign_workspaces_of(self.token.workspace, self.named) | (
+            self.refused_workspaces - {self.token.workspace.id, None}
+        )
+        if verdict != TokenScopeVerdict.OUT_OF_SCOPE and (self.refused or blocked):
+            verdict = TokenScopeVerdict.BLOCKED
+        foreign_workspaces |= {
+            str(workspace_id): "blocked"
+            for workspace_id in blocked
+            if str(workspace_id) not in foreign_workspaces
+        }
 
         usage = WorkspaceTokenUsage.objects.create(
             token_fingerprint=self.token.fingerprint,
@@ -111,15 +148,23 @@ class WorkspaceScopeAudit(Extension):
             verdict=verdict,
             root_fields=list(self.root_fields),
             foreign_workspaces=foreign_workspaces,
+            owner_has_access=(
+                Workspace.objects.filter_for_user(self.token.user)
+                .filter(pk__in=blocked)
+                .exists()
+                if blocked
+                else None
+            ),
             client=request.headers.get("User-Agent", ""),
             ip=request.META.get("REMOTE_ADDR"),
         )
 
-        if verdict == TokenScopeVerdict.OUT_OF_SCOPE:
+        if verdict in (TokenScopeVerdict.OUT_OF_SCOPE, TokenScopeVerdict.BLOCKED):
             record(
                 SecurityEventType.TOKEN_OUT_OF_SCOPE,
                 workspace=self.token.workspace,
                 target=usage,
+                verdict=verdict,
                 token_fingerprint=self.token.fingerprint,
                 root_fields=list(self.root_fields),
                 foreign_workspaces=foreign_workspaces,

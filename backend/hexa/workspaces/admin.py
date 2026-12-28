@@ -152,18 +152,24 @@ class WorkspaceInvitationAdmin(admin.ModelAdmin):
 
 @admin.register(WorkspaceTokenUsage)
 class WorkspaceTokenUsageAdmin(admin.ModelAdmin):
-    """Read-only view on the HEXA-1775 workspace-scoped token audit."""
+    """Read-only view on what workspace tokens are used for."""
 
     list_display = (
         "created_at",
         "verdict",
+        "owner_has_access",
         "token_fingerprint",
         "token_type",
         "user",
         "workspace",
         "client",
     )
-    list_filter = ("verdict", "token_type", "workspace__organization")
+    list_filter = (
+        "verdict",
+        "owner_has_access",
+        "token_type",
+        "workspace__organization",
+    )
     search_fields = ("token_fingerprint", "user__email", "workspace__slug")
     date_hierarchy = "created_at"
     change_list_template = "admin/workspaces/workspacetokenusage/change_list.html"
