@@ -132,6 +132,6 @@ extend type Query {
 }
 
 extend type Mutation {
-  duplicateWorkspace(input: DuplicateWorkspaceInput!): DuplicateWorkspaceResult!
+  duplicateWorkspace(input: DuplicateWorkspaceInput!): DuplicateWorkspaceResult! @loginRequired(refuseWorkspaceToken: true)
 
 }

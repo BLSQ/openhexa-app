@@ -1,9 +1,10 @@
 """
 The fields of Query and Mutation require a logged-in user, unless one of these directives
 says otherwise. A user who has set up two-factor authentication, or must (like superusers),
-must also have entered their code in this session.
+must also have entered their code in this session. Fields that act on more than one workspace
+can own (accounts, teams, organizations) refuse workspace tokens.
 """
-directive @loginRequired(allowPublicWebapp: Boolean, withoutTwoFactor: Boolean) on FIELD_DEFINITION
+directive @loginRequired(allowPublicWebapp: Boolean, refuseWorkspaceToken: Boolean, withoutTwoFactor: Boolean) on FIELD_DEFINITION
 
 """
 Opens a field of Query or Mutation to anonymous callers. A session waiting for its second factor is anonymous to it.

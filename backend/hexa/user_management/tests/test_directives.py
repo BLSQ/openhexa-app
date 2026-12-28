@@ -161,6 +161,95 @@ class OpenRootFieldsTest(TestCase):
         )
 
 
+class WorkspaceTokenMutationsTest(TestCase):
+    """Every mutation is either refused to workspace tokens or known to stay inside a
+    workspace. To add one: list it here if it checks a permission on, or filters by, what
+    it acts on; otherwise declare it with `@loginRequired(refuseWorkspaceToken: true)`.
+    Public mutations are left out: anonymous callers can use them anyway.
+    """
+
+    ALLOWED = {
+        "addPipelineRecipient",
+        "addToFavorites",
+        "addWebappToShortcuts",
+        "archiveWorkspace",
+        "createAssistantConversation",
+        "createBucketFolder",
+        "createConnection",
+        "createDataset",
+        "createDatasetVersion",
+        "createDatasetVersionFile",
+        "createPipeline",
+        "createPipelineFromTemplateVersion",
+        "createPipelineTemplateVersion",
+        "createSavedQuery",
+        "createWebapp",
+        "deleteBucketObject",
+        "deleteConnection",
+        "deleteDataset",
+        "deleteDatasetLink",
+        "deleteDatasetVersion",
+        "deleteMetadataAttribute",
+        "deletePipeline",
+        "deletePipelineRecipient",
+        "deletePipelineTemplate",
+        "deletePipelineVersion",
+        "deleteSavedQuery",
+        "deleteTemplateVersion",
+        "deleteWebapp",
+        "deleteWorkspace",
+        "deleteWorkspaceDatabaseTable",
+        "deleteWorkspaceInvitation",
+        "deleteWorkspaceMember",
+        "editWebappFile",
+        "generateDatasetUploadUrl",
+        "generateNewDatabasePassword",
+        "generateNewDatabaseRoPassword",
+        "generatePipelineWebhookUrl",
+        "generateWorkspaceToken",
+        "inviteWorkspaceMember",
+        "launchNotebookServer",
+        "linkDataset",
+        "pinDataset",
+        "prepareObjectDownload",
+        "prepareObjectUpload",
+        "removeFromFavorites",
+        "removeWebappFromShortcuts",
+        "resendWorkspaceInvitation",
+        "resolveAssistantProposal",
+        "runPipeline",
+        "setMetadataAttribute",
+        "stopPipeline",
+        "testConnection",
+        "updateConnection",
+        "updateDataset",
+        "updateDatasetVersion",
+        "updatePipeline",
+        "updatePipelineRecipient",
+        "updatePipelineTemplate",
+        "updatePipelineVersion",
+        "updateSavedQuery",
+        "updateTemplateVersion",
+        "updateWebapp",
+        "updateWorkspace",
+        "updateWorkspaceMember",
+        "upgradePipelineVersionFromTemplate",
+        "uploadPipeline",
+        "writeFileContent",
+    }
+
+    def test_every_mutation_is_classified(self):
+        self.assertEqual(
+            self.ALLOWED,
+            {
+                name
+                for name, field in schema.mutation_type.fields.items()
+                if not get_root_field_access(field).refuse_workspace_token
+                and not get_root_field_access(field).public
+            },
+        )
+
+
 class TwoFactorPendingSessionTest(GraphQLTestCase):
     """A session opened by SSO, whose user has not entered their two-factor code yet."""
 

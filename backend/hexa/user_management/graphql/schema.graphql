@@ -541,37 +541,37 @@ extend type Mutation {
     """
     Updates the profile of the currently authenticated user.
     """
-    updateUser(input: UpdateUserInput!): UpdateUserResult!
+    updateUser(input: UpdateUserInput!): UpdateUserResult! @loginRequired(refuseWorkspaceToken: true)
 
     """
     Updates the AI settings of the currently authenticated user.
     """
-    updateOrganizationAiSettings(input: UpdateOrganizationAiSettingsInput!): UpdateOrganizationAiSettingsResult!
+    updateOrganizationAiSettings(input: UpdateOrganizationAiSettingsInput!): UpdateOrganizationAiSettingsResult! @loginRequired(refuseWorkspaceToken: true)
 
     """
     Verifies a device for two-factor authentication.
     """
-    verifyDevice(input: VerifyDeviceInput!): VerifyDeviceResult! @loginRequired(withoutTwoFactor: true)
+    verifyDevice(input: VerifyDeviceInput!): VerifyDeviceResult! @loginRequired(withoutTwoFactor: true, refuseWorkspaceToken: true)
 
     """
     Completes two-factor authentication for a session opened through SSO.
     """
-    verifyTwoFactorLogin(input: VerifyTwoFactorLoginInput!): VerifyTwoFactorLoginResult! @loginRequired(withoutTwoFactor: true)
+    verifyTwoFactorLogin(input: VerifyTwoFactorLoginInput!): VerifyTwoFactorLoginResult! @loginRequired(withoutTwoFactor: true, refuseWorkspaceToken: true)
 
     """
     Generates a challenge for two-factor authentication.
     """
-    generateChallenge: GenerateChallengeResult! @loginRequired(withoutTwoFactor: true)
+    generateChallenge: GenerateChallengeResult! @loginRequired(withoutTwoFactor: true, refuseWorkspaceToken: true)
 
     """
     Enables two-factor authentication for the currently authenticated user.
     """
-    enableTwoFactor(input: EnableTwoFactorInput): EnableTwoFactorResult! @loginRequired(withoutTwoFactor: true)
+    enableTwoFactor(input: EnableTwoFactorInput): EnableTwoFactorResult! @loginRequired(withoutTwoFactor: true, refuseWorkspaceToken: true)
 
     """
     Disables two-factor authentication for the currently authenticated user.
     """
-    disableTwoFactor(input: DisableTwoFactorInput): DisableTwoFactorResult!
+    disableTwoFactor(input: DisableTwoFactorInput): DisableTwoFactorResult! @loginRequired(refuseWorkspaceToken: true)
 }
 
 """
@@ -802,11 +802,11 @@ extend type Query {
 }
 extend type Mutation {
     # Creates a new team.
-    createTeam(input: CreateTeamInput!): CreateTeamResult!
+    createTeam(input: CreateTeamInput!): CreateTeamResult! @loginRequired(refuseWorkspaceToken: true)
     # Updates an existing team.
-    updateTeam(input: UpdateTeamInput!): UpdateTeamResult!
+    updateTeam(input: UpdateTeamInput!): UpdateTeamResult! @loginRequired(refuseWorkspaceToken: true)
     # Deletes an existing team.
-    deleteTeam(input: DeleteTeamInput!): DeleteTeamResult!
+    deleteTeam(input: DeleteTeamInput!): DeleteTeamResult! @loginRequired(refuseWorkspaceToken: true)
 }
 
 """
@@ -1081,11 +1081,11 @@ enum DeleteMembershipError {
 
 extend type Mutation {
     # Creates a new membership in a team.
-    createMembership(input: CreateMembershipInput!): CreateMembershipResult!
+    createMembership(input: CreateMembershipInput!): CreateMembershipResult! @loginRequired(refuseWorkspaceToken: true)
     # Updates an existing membership in a team.
-    updateMembership(input: UpdateMembershipInput!): UpdateMembershipResult!
+    updateMembership(input: UpdateMembershipInput!): UpdateMembershipResult! @loginRequired(refuseWorkspaceToken: true)
     # Deletes an existing membership in a team.
-    deleteMembership(input: DeleteMembershipInput!): DeleteMembershipResult!
+    deleteMembership(input: DeleteMembershipInput!): DeleteMembershipResult! @loginRequired(refuseWorkspaceToken: true)
 }
 
 """
@@ -1504,9 +1504,10 @@ extend type Query {
 """
 The fields of Query and Mutation require a logged-in user, unless one of these directives
 says otherwise. A user who has set up two-factor authentication, or must (like superusers),
-must also have entered their code in this session.
+must also have entered their code in this session. Fields that act on more than one workspace
+can own (accounts, teams, organizations) refuse workspace tokens.
 """
-directive @loginRequired(withoutTwoFactor: Boolean, allowPublicWebapp: Boolean) on FIELD_DEFINITION
+directive @loginRequired(withoutTwoFactor: Boolean, allowPublicWebapp: Boolean, refuseWorkspaceToken: Boolean) on FIELD_DEFINITION
 
 "Opens a field of Query or Mutation to anonymous callers. A session waiting for its second factor is anonymous to it."
 directive @public on FIELD_DEFINITION
@@ -2520,21 +2521,21 @@ enum UpdateOrganizationSubscriptionError {
 }
 
 extend type Mutation {
-    inviteOrganizationMember(input: InviteOrganizationMemberInput!): InviteOrganizationMemberResult!
-    updateOrganizationMember(input: UpdateOrganizationMemberInput!): UpdateOrganizationMemberResult!
-    updateExternalCollaborator(input: UpdateExternalCollaboratorInput!): UpdateExternalCollaboratorResult!
-    deleteOrganizationMember(input: DeleteOrganizationMemberInput!): DeleteOrganizationMemberResult!
-    deleteExternalCollaborator(input: DeleteExternalCollaboratorInput!): DeleteExternalCollaboratorResult!
-    convertExternalCollaboratorToMember(input: ConvertExternalCollaboratorToMemberInput!): ConvertExternalCollaboratorToMemberResult!
-    deleteOrganizationInvitation(input: DeleteOrganizationInvitationInput!): DeleteOrganizationInvitationResult!
+    inviteOrganizationMember(input: InviteOrganizationMemberInput!): InviteOrganizationMemberResult! @loginRequired(refuseWorkspaceToken: true)
+    updateOrganizationMember(input: UpdateOrganizationMemberInput!): UpdateOrganizationMemberResult! @loginRequired(refuseWorkspaceToken: true)
+    updateExternalCollaborator(input: UpdateExternalCollaboratorInput!): UpdateExternalCollaboratorResult! @loginRequired(refuseWorkspaceToken: true)
+    deleteOrganizationMember(input: DeleteOrganizationMemberInput!): DeleteOrganizationMemberResult! @loginRequired(refuseWorkspaceToken: true)
+    deleteExternalCollaborator(input: DeleteExternalCollaboratorInput!): DeleteExternalCollaboratorResult! @loginRequired(refuseWorkspaceToken: true)
+    convertExternalCollaboratorToMember(input: ConvertExternalCollaboratorToMemberInput!): ConvertExternalCollaboratorToMemberResult! @loginRequired(refuseWorkspaceToken: true)
+    deleteOrganizationInvitation(input: DeleteOrganizationInvitationInput!): DeleteOrganizationInvitationResult! @loginRequired(refuseWorkspaceToken: true)
 
-    resendOrganizationInvitation(input: ResendOrganizationInvitationInput!): ResendOrganizationInvitationResult!
+    resendOrganizationInvitation(input: ResendOrganizationInvitationInput!): ResendOrganizationInvitationResult! @loginRequired(refuseWorkspaceToken: true)
 
-    updateOrganization(input: UpdateOrganizationInput!): UpdateOrganizationResult!
-    deleteOrganization(input: DeleteOrganizationInput!): DeleteOrganizationResult!
-    createOrganization(input: CreateOrganizationInput!): CreateOrganizationResult!
-    createSelfHostedOrganization(input: CreateSelfHostedOrganizationInput!): CreateOrganizationResult!
-    updateOrganizationSubscription(input: UpdateOrganizationSubscriptionInput!): UpdateOrganizationSubscriptionResult!
+    updateOrganization(input: UpdateOrganizationInput!): UpdateOrganizationResult! @loginRequired(refuseWorkspaceToken: true)
+    deleteOrganization(input: DeleteOrganizationInput!): DeleteOrganizationResult! @loginRequired(refuseWorkspaceToken: true)
+    createOrganization(input: CreateOrganizationInput!): CreateOrganizationResult! @loginRequired(refuseWorkspaceToken: true)
+    createSelfHostedOrganization(input: CreateSelfHostedOrganizationInput!): CreateOrganizationResult! @loginRequired(refuseWorkspaceToken: true)
+    updateOrganizationSubscription(input: UpdateOrganizationSubscriptionInput!): UpdateOrganizationSubscriptionResult! @loginRequired(refuseWorkspaceToken: true)
     signup(input: SignupInput!): SignupResult! @public
 }
 

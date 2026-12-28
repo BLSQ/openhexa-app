@@ -3,6 +3,9 @@
 Every root field requires a logged-in user. A user who has set up two-factor
 authentication, or must (like superusers), must also have entered their code in this
 session.
+A workspace token acts for a user inside one workspace: fields that act on the user's
+account, or on anything else no workspace owns, refuse it with
+`@loginRequired(refuseWorkspaceToken: true)`.
 A field opens up in its schema definition, with `@public` or with an argument of
 `@loginRequired`. `guard_root_fields` enforces this once the schema is built, so a field
 added without a directive is closed rather than open.
@@ -11,11 +14,13 @@ added without a directive is closed rather than open.
 from dataclasses import dataclass
 
 from ariadne import SchemaDirectiveVisitor
-from graphql import GraphQLSchema, default_field_resolver
+from django.core.exceptions import PermissionDenied
+from graphql import GraphQLSchema, OperationType, default_field_resolver
 
 from hexa.webapps.models import PublicWebappUser
 
-from ..errors import AuthenticationError
+from ..errors import AuthenticationError, WorkspaceTokenScopeError
+from ..models import WorkspaceTokenPrincipal
 from ..utils import (
     is_two_factor_pending,
     restore_two_factor_pending_user,
@@ -30,6 +35,7 @@ class RootFieldAccess:
     public: bool = False
     without_two_factor: bool = False
     allow_public_webapp: bool = False
+    refuse_workspace_token: bool = False
 
 
 class RootFieldAccessDirective(SchemaDirectiveVisitor):
@@ -50,6 +56,7 @@ class LoginRequiredDirective(RootFieldAccessDirective):
         return RootFieldAccess(
             without_two_factor=bool(self.args.get("withoutTwoFactor")),
             allow_public_webapp=bool(self.args.get("allowPublicWebapp")),
+            refuse_workspace_token=bool(self.args.get("refuseWorkspaceToken")),
         )
 
 
@@ -111,6 +118,40 @@ def _guarded_resolver(field, access: RootFieldAccess):
             # Set by the middleware that recognized the caller's token but refused it
             raise AuthenticationError(getattr(request, "authentication_error", None))
 
+        if isinstance(principal, WorkspaceTokenPrincipal):
+            if access.refuse_workspace_token:
+                raise WorkspaceTokenScopeError(principal.workspace.slug)
+            if info.operation.operation == OperationType.MUTATION:
+                return _mutate_with_workspace_token(
+                    resolver, principal, obj, info, **kwargs
+                )
+
         return resolver(obj, info, **kwargs)
 
     return resolve
+
+
+def _mutate_with_workspace_token(resolver, principal, obj, info, **kwargs):
+    """Tell the caller when a mutation failed because of the token's scope.
+
+    Mutations answer PERMISSION_DENIED, which reads as a missing role. Successful ones
+    are left alone: they may have checked a permission only to report it.
+    """
+    principal.refused_objects.clear()
+    try:
+        result = resolver(obj, info, **kwargs)
+    except PermissionDenied as error:
+        if principal.refused_objects:
+            raise WorkspaceTokenScopeError(
+                principal.workspace.slug, principal.refused_objects
+            ) from error
+        raise
+    if (
+        principal.refused_objects
+        and isinstance(result, dict)
+        and not result.get("success", True)
+    ):
+        raise WorkspaceTokenScopeError(
+            principal.workspace.slug, principal.refused_objects
+        )
+    return result

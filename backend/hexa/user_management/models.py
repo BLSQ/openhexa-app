@@ -13,6 +13,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import models
 from django.db.models import EmailField, Q, Sum
 from django.utils import timezone
+from django.utils.functional import cached_property
 from django.utils.translation import gettext_lazy as _
 from django_countries.fields import CountryField
 from slugify import slugify
@@ -133,6 +134,12 @@ class WorkspaceTokenPrincipal(ServicePrincipal):
     """
 
     reaches_private_content = True
+    workspace = None
+
+    @cached_property
+    def refused_objects(self) -> list:
+        """What permission checks refused for being outside the token's workspace."""
+        return []
 
 
 def is_non_personal_principal(principal) -> bool:
