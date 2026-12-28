@@ -1,6 +1,11 @@
-"""Which workspace an object belongs to."""
+"""Which workspace an object belongs to.
+
+`workspace_id_of` answers for one object, to check permissions. `tracking_plan` and
+`resolve_indirect_owners` answer for all the objects of a response at once, for the audit.
+"""
 
 from collections.abc import Iterator
+from functools import reduce
 from typing import NamedTuple
 from uuid import UUID
 
@@ -25,6 +30,10 @@ class IndirectOwner(NamedTuple):
     parent: type[Model]
     workspace_path: str
     dataset_path: str | None = None
+
+    def read(self, obj: Model, path: str):
+        parent = getattr(obj, self.fk.removesuffix("_id"))
+        return reduce(getattr, path.split("__"), parent)
 
 
 INDIRECT_OWNERS = {
@@ -120,3 +129,24 @@ def tracking_plan(cls: type) -> TrackingPlan | None:
 
     _PLANS[cls] = plan
     return plan
+
+
+def workspace_id_of(obj) -> UUID | None:
+    """The workspace owning `obj`, or None if it belongs to none that we know of."""
+    plan = tracking_plan(type(obj))
+    if plan is None:
+        return None
+    if plan.owner is not None:
+        return plan.owner.read(obj, plan.owner.workspace_path)
+    return getattr(obj, plan.workspace_attr)
+
+
+def dataset_id_of(obj) -> UUID | None:
+    """The dataset `obj` is, or is a part of, if any."""
+    plan = tracking_plan(type(obj))
+    if plan is None:
+        return None
+    if plan.owner is not None:
+        path = plan.owner.dataset_path
+        return plan.owner.read(obj, path) if path else None
+    return getattr(obj, plan.dataset_attr) if plan.dataset_attr else None

@@ -17,7 +17,7 @@ class ShortcutQuerySet(BaseQuerySet):
             user,
             models.Q(user=user),
             return_all_if_superuser=False,
-        )
+        ).confine_workspace_token(user)
 
     def filter_for_workspace(self, workspace: Workspace):
         return self.filter(workspace=workspace)
