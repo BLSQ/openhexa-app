@@ -91,11 +91,15 @@ def link_dataset(principal: User, dataset_and_workspace):
 
 
 def delete_dataset_link(principal: User, link: DatasetLink):
-    return WorkspaceMembership.objects.filter(
+    # A token must not use the role its owner has on the other side of the link.
+    memberships = WorkspaceMembership.objects.filter(
         workspace__in=[link.dataset.workspace, link.workspace],
         user=principal,
         role__in=[WorkspaceMembershipRole.ADMIN, WorkspaceMembershipRole.EDITOR],
-    ).exists() or principal.is_organization_admin_or_owner(link.workspace.organization)
+    ).confine_workspace_token(principal)
+    return memberships.exists() or principal.is_organization_admin_or_owner(
+        link.workspace.organization
+    )
 
 
 def pin_dataset(principal: User, link: DatasetLink):
