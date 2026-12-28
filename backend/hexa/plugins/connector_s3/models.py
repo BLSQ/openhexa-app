@@ -41,7 +41,10 @@ class BucketQuerySet(BaseQuerySet):
         if mode is not None and mode__in is not None:
             raise ValueError('Please provide either "mode" or "mode_in" - not both')
 
-        if not user.is_authenticated:
+        # Buckets are shared with teams, not workspaces: out of reach of a workspace token.
+        if not user.is_authenticated or isinstance(
+            user, user_management_models.WorkspaceTokenPrincipal
+        ):
             return self.none()
         elif user.is_superuser:
             queryset = self.all()
