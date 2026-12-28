@@ -6,7 +6,6 @@ Before fixing it, we need to know how much traffic would actually break.
 This module measures that: it observes token-authenticated GraphQL requests and
 records, whether it stayed inside the token's workspace.
 
-``attribution``: which workspace does this object belong to
 ``classification``: is this request "legal" or not
 ``extension`` Ariadne extension watcher
 """

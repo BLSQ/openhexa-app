@@ -8,8 +8,12 @@ from graphql import GraphQLResolveInfo
 from hexa.security_events.api import record
 from hexa.security_events.models import SecurityEventType
 from hexa.workspaces.models import TokenScopeVerdict, WorkspaceTokenUsage
+from hexa.workspaces.ownership import (
+    INDIRECT_OWNERS,
+    resolve_indirect_owners,
+    tracking_plan,
+)
 
-from .attribution import INDIRECT_OWNERS, resolve_indirect_owners, tracking_plan
 from .classification import classify
 
 logger = getLogger(__name__)
