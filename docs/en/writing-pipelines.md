@@ -87,6 +87,8 @@ In case you have already configured one or more OpenHEXA workspaces before, you 
 
 If for some reason you need to update your workspace token, you can run `openhexa workspaces add <workspace>` again, even if the workspace has already been added, the CLI will prompt you for a token that will replace the previous one.
 
+> 💡 A workspace token only gives access to its own workspace, and to the datasets shared with it. To work with several workspaces, add each of them with its own token and switch between them with `openhexa workspaces activate`. Actions on your account, teams, organizations or other workspaces (for example creating a workspace) are refused with the error code `WORKSPACE_TOKEN_OUT_OF_SCOPE`: use the web interface instead.
+
 ```shell
 openhexa pipelines init "Simple ETL"
 ```
