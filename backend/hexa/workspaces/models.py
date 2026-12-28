@@ -40,6 +40,7 @@ from hexa.user_management.models import (
     ServicePrincipal,
     User,
     UserInterface,
+    WorkspaceTokenPrincipal,
     is_non_personal_principal,
 )
 
@@ -236,10 +237,11 @@ class WorkspaceQuerySet(BaseQuerySet):
         if not user.is_authenticated:
             return self.none()
 
+        confined = self.confine_workspace_token(user, "pk")
         if user.is_superuser:
-            return self.filter(slug__in=workspace_slugs).order_by("name")
+            return confined.filter(slug__in=workspace_slugs).order_by("name")
 
-        return self.filter(
+        return confined.filter(
             Q(workspacemembership__user=user, slug__in=workspace_slugs),
             Q(archived=False),
         ).order_by("name")
@@ -978,6 +980,42 @@ class OrganizationWorkspaceInvitation(Base):
                 )
             except Workspace.DoesNotExist:
                 continue
+
+
+class WorkspaceTokenUser(User, WorkspaceTokenPrincipal):
+    """The principal behind a workspace token: the token's owner, confined to the
+    workspace it was issued for, even when they are a superuser.
+    """
+
+    class Meta:
+        proxy = True
+
+    workspace = None
+    real_user = None
+
+    @classmethod
+    def from_user(cls, user: User, workspace: Workspace) -> "WorkspaceTokenUser":
+        instance = cls.objects.get(pk=user.pk)
+        instance.workspace = workspace
+        instance.real_user = user
+        return instance
+
+    @property
+    def workspace_ids(self):
+        return [self.workspace.id]
+
+    def has_perm(self, perm, obj=None):
+        # Imported here because it depends on models that depend on this module.
+        from hexa.workspaces.token_scope import is_in_scope
+
+        # Checked first: Django grants superusers everything without looking at `obj`.
+        return is_in_scope(self, perm, obj) and super().has_perm(perm, obj)
+
+    def has_module_perms(self, app_label):
+        return False
+
+    def get_username(self):
+        return f"workspace_token_{self.workspace.slug}_as_{self.email}"
 
 
 class TokenScopeVerdict(models.TextChoices):

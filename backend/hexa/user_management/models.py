@@ -126,6 +126,15 @@ class AIPrincipal(ServicePrincipal):
     reaches_private_content = True
 
 
+class WorkspaceTokenPrincipal(ServicePrincipal):
+    """Marker mixin for the principal behind a workspace token (WorkspaceTokenUser).
+
+    It lets code that cannot import WorkspaceTokenUser recognize one.
+    """
+
+    reaches_private_content = True
+
+
 def is_non_personal_principal(principal) -> bool:
     """A service principal with no person behind it (ex. PipelineRunUser): it acts
     only within its workspaces and has no role of its own. PrivateWebappUser and MCPUser
