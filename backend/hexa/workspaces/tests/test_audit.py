@@ -1,6 +1,7 @@
 from types import SimpleNamespace
 
 from django.test import RequestFactory, TestCase
+from django.utils import timezone
 
 from hexa.core.test import GraphQLTestCase
 from hexa.datasets.models import (
