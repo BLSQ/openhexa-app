@@ -103,6 +103,20 @@ class WorkspaceTokenScopeTest(TestCase):
                 self.assertFalse(token_user.has_perm(perm, obj), perm)
             self.assertFalse(token_user.has_module_perms("workspaces"))
 
+    def test_lists_only_its_workspace_in_its_organization(self):
+        self.assertEqual(
+            {self.SCOPE, self.OTHER},
+            set(self.ORGANIZATION.filter_workspaces_for_user(self.EDITOR)),
+        )
+        self.assertEqual(
+            [self.SCOPE],
+            list(
+                self.ORGANIZATION.filter_workspaces_for_user(
+                    WorkspaceTokenUser.from_user(self.EDITOR, self.SCOPE)
+                )
+            ),
+        )
+
     def test_datasets_of_other_workspaces_can_only_be_read(self):
         for user in (self.ORG_ADMIN, self.SUPERUSER):
             token_user = WorkspaceTokenUser.from_user(user, self.SCOPE)

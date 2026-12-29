@@ -9,12 +9,17 @@ from hexa.user_management.models import (
     OrganizationMembershipRole,
     User,
 )
+from hexa.workspace_copier.duplicate import DuplicateRefused, check_can_duplicate
 from hexa.workspace_copier.models import (
     WorkspaceCopyJob,
     WorkspaceCopyRun,
     WorkspaceCopyRunStatus,
 )
-from hexa.workspaces.models import WorkspaceMembership, WorkspaceMembershipRole
+from hexa.workspaces.models import (
+    WorkspaceMembership,
+    WorkspaceMembershipRole,
+    WorkspaceTokenUser,
+)
 from hexa.workspaces.tests.testutils import create_workspace
 
 DUPLICATE = """
@@ -155,6 +160,19 @@ class DuplicateWorkspaceTest(GraphQLTestCase):
 
         self.assertEqual(["PERMISSION_DENIED"], result["errors"])
         self.assertFalse(WorkspaceCopyRun.objects.exists())
+
+    def test_a_workspace_token_cannot_duplicate_its_workspace(self):
+        for user in (self.ROOT, self.ORG_ADMIN, self.WS_ADMIN):
+            with self.subTest(user=user.email):
+                self.assertEqual(
+                    self.WORKSPACE, check_can_duplicate(user, self.WORKSPACE.slug)
+                )
+                with self.assertRaises(DuplicateRefused) as refusal:
+                    check_can_duplicate(
+                        WorkspaceTokenUser.from_user(user, self.WORKSPACE),
+                        self.WORKSPACE.slug,
+                    )
+                self.assertEqual("PERMISSION_DENIED", refusal.exception.code)
 
     def test_all_dataset_versions_is_off_unless_asked(self):
         default = self.duplicate(self.WS_ADMIN)

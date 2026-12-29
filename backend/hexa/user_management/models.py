@@ -439,7 +439,7 @@ class Organization(Base, SoftDeletedModel):
         workspaces = self.workspaces.exclude(archived=True)
         if user.has_perm("user_management.has_admin_privileges", self):
             return workspaces
-        return workspaces.filter(members=user)
+        return workspaces.filter(members=user).confine_workspace_token(user, "pk")
 
     @property
     def active_subscription(self):
