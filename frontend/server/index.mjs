@@ -98,6 +98,13 @@ app.prepare().then(async () => {
         );
       });
     }
+    // Express 5 exposes req.query as a getter only, but Next.js assigns to it for API routes.
+    Object.defineProperty(req, "query", {
+      value: req.query,
+      writable: true,
+      configurable: true,
+      enumerable: true,
+    });
     handle(req, res);
   });
 
