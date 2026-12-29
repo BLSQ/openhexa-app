@@ -227,8 +227,7 @@ class IssueWorkspaceTokenMutationTest(GraphQLTestCase):
             )
 
         self.assertEqual(
-            {"success": False, "token": None, "errors": ["PERMISSION_DENIED"]},
-            r["data"]["issueWorkspaceToken"],
+            "WORKSPACE_TOKEN_OUT_OF_SCOPE", r["errors"][0]["extensions"]["code"]
         )
 
     def test_issue_token_success_with_workspace_slug(self):

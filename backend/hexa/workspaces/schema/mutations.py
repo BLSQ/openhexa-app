@@ -618,12 +618,6 @@ def resolve_issue_workspace_token(_, info, **kwargs):
             "errors": ["AUTH_UNAUTHENTICATED"],
         }
 
-    if not can_generate_tokens(request):
-        return {
-            "success": False,
-            "errors": ["PERMISSION_DENIED"],
-        }
-
     workspace_id = mutation_input.get("workspace_id")
     workspace_slug = mutation_input.get("workspace_slug")
 

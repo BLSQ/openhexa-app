@@ -200,12 +200,12 @@ class ViewsTest(TestCase):
                     HTTP_AUTHORIZATION=f"Bearer {token}",
                     **headers,
                 )
-                self.assertEqual(403, response.status_code)
+                self.assertEqual(404, response.status_code)
 
         event = SecurityEvent.objects.filter(
             type=SecurityEventType.CREDENTIALS_REFUSED
         ).first()
-        self.assertEqual(403, event.details["status"])
+        self.assertEqual(404, event.details["status"])
 
     def test_workspace_credentials_401_when_two_factor_pending(self):
         self.USER_JULIA.emaildevice_set.create(name="default", user=self.USER_JULIA)
