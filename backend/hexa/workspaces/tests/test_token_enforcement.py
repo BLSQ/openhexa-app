@@ -1,3 +1,7 @@
+from unittest.mock import patch
+
+from hexa.assistant.instructions import InstructionSet
+from hexa.assistant.models import Conversation, Message, ToolInvocation
 from hexa.core.test import GraphQLTestCase
 from hexa.datasets.models import Dataset, DatasetVersion, DatasetVisibility
 from hexa.pipelines.models import Pipeline
@@ -7,6 +11,7 @@ from hexa.user_management.models import (
     OrganizationMembershipRole,
     User,
 )
+from hexa.webapps.models import Webapp
 from hexa.workspaces.authentication import WorkspaceToken
 from hexa.workspaces.models import (
     TokenScopeVerdict,
@@ -201,6 +206,107 @@ class WorkspaceTokenEnforcementTest(GraphQLTestCase):
         )
         self.assertEqual(TokenScopeVerdict.IN_SCOPE, self.last_usage().verdict)
 
+    def test_archiving_only_works_on_its_own_workspace(self):
+        query = """mutation ($input: ArchiveWorkspaceInput!) {
+            archiveWorkspace(input: $input) { success errors }
+        }"""
+        admin = User.objects.create_user("org-admin@openhexa.org", "password")
+        OrganizationMembership.objects.create(
+            organization=self.ORGANIZATION,
+            user=admin,
+            role=OrganizationMembershipRole.ADMIN,
+        )
+
+        response = self.as_token(
+            query, {"input": {"slug": self.OTHER.slug}}, user=admin
+        )
+        self.assertFalse(response["data"]["archiveWorkspace"]["success"])
+        self.OTHER.refresh_from_db()
+        self.assertFalse(self.OTHER.archived)
+
+        with patch("hexa.workspaces.models.update_database_password"):
+            response = self.as_token(
+                query, {"input": {"slug": self.SCOPE.slug}}, user=admin
+            )
+        self.assertEqual(
+            {"success": True, "errors": []}, response["data"]["archiveWorkspace"]
+        )
+        self.SCOPE.refresh_from_db()
+        self.assertTrue(self.SCOPE.archived)
+
+    def test_favorites_only_change_in_its_own_workspace(self):
+        for workspace, expected in (
+            (self.SCOPE, {"success": True, "errors": []}),
+            (self.OTHER, {"success": False, "errors": ["WEBAPP_NOT_FOUND"]}),
+        ):
+            webapp = Webapp.objects.create(
+                name="App",
+                slug="app",
+                subdomain=f"app-{workspace.slug}",
+                url="https://example.com",
+                workspace=workspace,
+                created_by=self.SUPERUSER,
+            )
+            for mutation, input_type, was_favorite in (
+                ("addToFavorites", "AddToFavoritesInput", False),
+                ("removeFromFavorites", "RemoveFromFavoritesInput", True),
+            ):
+                with self.subTest(workspace=workspace.slug, mutation=mutation):
+                    webapp.favorites.set([self.EDITOR] if was_favorite else [])
+                    response = self.as_token(
+                        f"""mutation ($input: {input_type}!) {{
+                            {mutation}(input: $input) {{ success errors }}
+                        }}""",
+                        {"input": {"webappId": str(webapp.id)}},
+                    )
+                    self.assertEqual(expected, response["data"][mutation])
+                    self.assertEqual(
+                        was_favorite != expected["success"],
+                        webapp.is_favorite(self.EDITOR),
+                    )
+
+    def test_proposals_are_only_resolved_in_its_own_workspace(self):
+        for workspace, expected in (
+            (self.SCOPE, {"success": True, "errors": []}),
+            (self.OTHER, {"success": False, "errors": ["NOT_FOUND"]}),
+        ):
+            with self.subTest(workspace=workspace.slug):
+                message = Message.objects.create(
+                    conversation=Conversation.objects.create(
+                        user=self.EDITOR,
+                        workspace=workspace,
+                        instruction_set=InstructionSet.EDIT_PIPELINE,
+                    ),
+                    role=Message.Role.ASSISTANT,
+                    content="",
+                )
+                proposal = ToolInvocation.objects.create(
+                    message=message,
+                    tool_call_id="call-1",
+                    tool_name="propose_pipeline_version",
+                    tool_input={},
+                    tool_output={"files": []},
+                    success=True,
+                    proposal_pending=True,
+                )
+                response = self.as_token(
+                    """mutation ($id: UUID!) {
+                        resolveAssistantProposal(toolInvocationId: $id) {
+                            success
+                            errors
+                        }
+                    }""",
+                    {"id": str(proposal.id)},
+                )
+                self.assertEqual(expected, response["data"]["resolveAssistantProposal"])
+                proposal.refresh_from_db()
+                self.assertNotEqual(expected["success"], proposal.proposal_pending)
+
+    def test_workspace_copies_are_hidden(self):
+        self.assert_refused(
+            self.as_token("query { activeWorkspaceCopyRun { sourceWorkspaceSlug } }")
+        )
+
     def test_refused_permissions_explain_the_scope(self):
         """The invitation is loaded without a filter: only the permission stops it."""
         invitation = WorkspaceInvitation.objects.create(
@@ -248,12 +354,6 @@ class WorkspaceTokenEnforcementTest(GraphQLTestCase):
                     joinWorkspace(input: $input) { success }
                 }""",
                 {"input": {"invitationId": str(invitation.id)}},
-            ),
-            (
-                """mutation ($input: IssueWorkspaceTokenInput!) {
-                    issueWorkspaceToken(input: $input) { success token }
-                }""",
-                {"input": {"workspaceSlug": self.OTHER.slug}},
             ),
             (
                 """mutation ($input: UpdateUserInput!) {

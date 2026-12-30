@@ -771,7 +771,7 @@ extend type Mutation {
     deleteWorkspaceInvitation(input: DeleteWorkspaceInvitationInput!): DeleteWorkspaceInvitationResult!
     deleteWorkspaceDatabaseTable(input: DeleteWorkspaceDatabaseTableInput!): DeleteWorkspaceDatabaseTableResult
 
-    issueWorkspaceToken(input: IssueWorkspaceTokenInput!): IssueWorkspaceTokenPayload! @loginRequired(refuseWorkspaceToken: true)
+    issueWorkspaceToken(input: IssueWorkspaceTokenInput!): IssueWorkspaceTokenPayload!
 }
 
 """

@@ -113,7 +113,8 @@ class ViewsTest(TestCase):
             fetch_redirect_response=False,
         )
 
-    def test_credentials_refuse_every_kind_of_workspace_token(self):
+    def test_credentials_ignore_every_kind_of_workspace_token(self):
+        """Tokens only work on the API: here, their holder is anonymous."""
         workspace = create_workspace(self.USER_JANE, name="Workspace")
         membership = workspace.workspacemembership_set.get(user=self.USER_JANE)
         session, key = NotebookSession.objects.start(
@@ -124,14 +125,13 @@ class ViewsTest(TestCase):
             IdentityToken(self.USER_JANE, workspace),
             NotebookToken(session, key),
         ):
-            for view in ("credentials", "default-credentials"):
+            for view, status in (("credentials", 401), ("default-credentials", 302)):
                 with self.subTest(token=token.TYPE, view=view):
                     response = self.client.post(
                         reverse(f"notebooks:{view}"),
                         HTTP_AUTHORIZATION=f"Bearer {token.sign()}",
                     )
-                    self.assertEqual(403, response.status_code)
-                    self.assertEqual({}, response.json())
+                    self.assertEqual(status, response.status_code)
 
 
 @override_settings(HUB_API_TOKEN="hub-secret")

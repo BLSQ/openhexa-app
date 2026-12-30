@@ -67,10 +67,8 @@ def delete_workspace(principal: User, workspace: Workspace):
 
 
 def archive_workspace(principal: User, workspace: Workspace):
-    """Only admin users of a workspace can archive a workspacce"""
-    return workspace.workspacemembership_set.filter(
-        user=principal, role=WorkspaceMembershipRole.ADMIN
-    ).exists() or principal.is_organization_admin_or_owner(workspace.organization)
+    """Only organization admins and owners can archive a workspace, not its own admins."""
+    return principal.is_organization_admin_or_owner(workspace.organization)
 
 
 def manage_tags(principal: User, workspace: Workspace):

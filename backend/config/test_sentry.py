@@ -1,9 +1,10 @@
 from unittest.mock import patch
 
+from django.core.exceptions import PermissionDenied
 from django.test import TestCase
 from graphql import GraphQLError
 
-from hexa.user_management.errors import AuthenticationError
+from hexa.user_management.errors import AuthenticationError, WorkspaceTokenScopeError
 from hexa.workspaces.errors import SecretValueUnavailable
 
 from .sentry import setup_sentry
@@ -43,6 +44,17 @@ class SentryBeforeSendTest(TestCase):
         graphql_error.__cause__ = SecretValueUnavailable("db", "not_a_notebook")
         event = {"tags": {}}
         self.assertIsNone(self.before_send(event, self._make_hint(graphql_error)))
+
+    def test_filters_graphql_wrapped_workspace_token_scope_error(self):
+        graphql_error = GraphQLError("This token only gives access to ...")
+        graphql_error.__cause__ = WorkspaceTokenScopeError("my-workspace")
+        event = {"tags": {}}
+        self.assertIsNone(self.before_send(event, self._make_hint(graphql_error)))
+
+    def test_passes_through_other_permission_errors(self):
+        event = {"tags": {}}
+        hint = self._make_hint(PermissionDenied())
+        self.assertEqual(event, self.before_send(event, hint))
 
     def test_passes_through_other_errors(self):
         exc = ValueError("something else")

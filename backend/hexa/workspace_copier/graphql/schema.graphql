@@ -128,7 +128,7 @@ extend type Workspace {
 extend type Query {
   workspaceCopyRun(id: UUID!): WorkspaceCopyRun
   "The current user's duplication that is still queued or running, if any."
-  activeWorkspaceCopyRun: WorkspaceCopyRun
+  activeWorkspaceCopyRun: WorkspaceCopyRun @loginRequired(refuseWorkspaceToken: true)
 }
 
 extend type Mutation {

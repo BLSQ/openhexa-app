@@ -424,10 +424,6 @@ class Workspace(Base):
         self.delete()
 
     def archive_if_has_perm(self, *, principal: User):
-        if not principal.has_perm(
-            "user_management.archive_workspace", self.organization
-        ):
-            raise PermissionDenied
         if not principal.has_perm("workspaces.archive_workspace", self):
             raise PermissionDenied
         self.generate_new_database_password(principal=principal)

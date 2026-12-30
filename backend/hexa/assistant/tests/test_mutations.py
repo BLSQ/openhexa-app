@@ -5,6 +5,7 @@ from hexa.assistant.models import Conversation, Message, ToolInvocation
 from hexa.core.test import GraphQLTestCase
 from hexa.pipelines.models import Pipeline
 from hexa.user_management.models import User
+from hexa.workspaces.models import WorkspaceMembership, WorkspaceMembershipRole
 from hexa.workspaces.tests.testutils import create_workspace
 
 CREATE_CONVERSATION_MUTATION = """
@@ -92,6 +93,48 @@ class ResolveAssistantProposalMutationTest(GraphQLTestCase):
 
         other_invocation.refresh_from_db()
         self.assertTrue(other_invocation.proposal_pending)
+
+    def test_cannot_resolve_after_leaving_the_workspace(self):
+        editor = User.objects.create_user("editor@example.com", "password")
+        membership = WorkspaceMembership.objects.create(
+            user=editor, workspace=self.workspace, role=WorkspaceMembershipRole.EDITOR
+        )
+        conversation = Conversation.objects.create(
+            user=editor,
+            workspace=self.workspace,
+            instruction_set=InstructionSet.EDIT_PIPELINE,
+        )
+        proposal = self._make_invocation(conversation)
+        membership.delete()
+
+        self._assert_cannot_resolve(proposal, editor, "NOT_FOUND")
+
+    def test_cannot_resolve_the_proposal_of_someone_else(self):
+        member = User.objects.create_user("member@example.com", "password")
+        WorkspaceMembership.objects.create(
+            user=member, workspace=self.workspace, role=WorkspaceMembershipRole.ADMIN
+        )
+        superuser = User.objects.create_user(
+            "other-superuser@example.com", "password", is_superuser=True
+        )
+        proposal = self._make_invocation(self.conversation)
+
+        for user, error in ((member, "NOT_FOUND"), (superuser, "PERMISSION_DENIED")):
+            with self.subTest(user=user.email):
+                self._assert_cannot_resolve(proposal, user, error)
+
+    def _assert_cannot_resolve(self, proposal, user, error):
+        self.client.force_login(user)
+        result = self.run_query(
+            RESOLVE_PROPOSAL_MUTATION,
+            variables={"toolInvocationId": str(proposal.id)},
+        )
+        self.assertEqual(
+            {"success": False, "errors": [error]},
+            result["data"]["resolveAssistantProposal"],
+        )
+        proposal.refresh_from_db()
+        self.assertTrue(proposal.proposal_pending)
 
 
 class CreateAssistantConversationMutationTest(GraphQLTestCase):
