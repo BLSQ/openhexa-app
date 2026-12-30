@@ -42,6 +42,18 @@ class AiModelBuilderTest(TestCase):
             project_id="test-project", region="europe-west1"
         )
 
+    @override_settings(VERTEX_PROJECT_ID="test-project", VERTEX_REGION="europe-west1")
+    @patch("hexa.assistant.ai_models.vertex.AsyncAnthropicVertex")
+    def test_managed_opus_runs_in_the_region_its_catalog_entry_names(
+        self, mock_vertex_client
+    ):
+        builder = _builder(AiSettings.Provider.MANAGED, model=None, api_key=None)
+        result = builder.build_for_agent("general", AiSettings.Model.OPUS)
+        self.assertEqual(result.api_name, "claude-opus-5-5")
+        mock_vertex_client.assert_called_once_with(
+            project_id="test-project", region="eu"
+        )
+
     @override_settings(VERTEX_PROJECT_ID="test-project")
     @patch("hexa.assistant.ai_models.vertex.AsyncAnthropicVertex")
     def test_a_model_we_cannot_price_still_builds(self, mock_vertex_client):
@@ -129,7 +141,7 @@ class AiModelBuilderTest(TestCase):
         """
         builder = _builder(AiSettings.Provider.ANTHROPIC, AiSettings.Model.OPUS)
         result = builder.build_for_agent("naming", AiSettings.Model.HAIKU)
-        self.assertEqual(result.api_name, "claude-opus-4-6")
+        self.assertEqual(result.api_name, "claude-opus-5-5")
 
     def test_from_conversation_raises_when_workspace_has_no_organization(self):
         mock_conversation = MagicMock()
