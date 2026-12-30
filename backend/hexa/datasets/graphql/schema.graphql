@@ -19,7 +19,6 @@ type Dataset implements MetadataObject{
   workspaceName: String
   "Name of the organization of the dataset's workspace, readable by anyone who can see the dataset."
   organizationName: String
-  sharedWithOrganization: Boolean! @deprecated(reason: "Use `visibility`.")
   visibility: DatasetVisibility!
   permissions: DatasetPermissions!
   versions(page: Int = 1, perPage: Int = 15): DatasetVersionPage!
@@ -239,7 +238,6 @@ input UpdateDatasetInput {
   datasetId: ID!
   name: String
   description: String
-  sharedWithOrganization: Boolean @deprecated(reason: "Use `visibility`.")
   "Making the dataset PUBLIC, or taking it back, requires the `share` permission."
   visibility: DatasetVisibility
   "The slug of the dataset's permalink. Requires the `share` permission and cannot be changed once set; derived from the dataset slug when making the dataset public without one."

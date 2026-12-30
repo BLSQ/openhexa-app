@@ -1253,8 +1253,6 @@ export type Dataset = MetadataObject & {
   permissions: DatasetPermissions;
   /** Slug unique across the whole instance, used for permalinks. Only set once the dataset needs one. */
   publicSlug?: Maybe<Scalars['String']['output']>;
-  /** @deprecated Use `visibility`. */
-  sharedWithOrganization: Scalars['Boolean']['output'];
   slug: Scalars['String']['output'];
   targetId: Scalars['OpaqueID']['output'];
   updatedAt: Scalars['DateTime']['output'];
@@ -5620,8 +5618,6 @@ export type UpdateDatasetInput = {
   name?: InputMaybe<Scalars['String']['input']>;
   /** The slug of the dataset's permalink. Requires the `share` permission and cannot be changed once set; derived from the dataset slug when making the dataset public without one. */
   publicSlug?: InputMaybe<Scalars['String']['input']>;
-  /** @deprecated Use `visibility`. */
-  sharedWithOrganization?: InputMaybe<Scalars['Boolean']['input']>;
   /** Making the dataset PUBLIC, or taking it back, requires the `share` permission. */
   visibility?: InputMaybe<DatasetVisibility>;
 };

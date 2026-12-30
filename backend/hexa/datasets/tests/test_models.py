@@ -650,12 +650,12 @@ class DatasetOrganizationSharingTest(BaseTestMixin, TestCase):
         datasets = Dataset.objects.filter_for_user(self.USER_EDITOR)
         self.assertNotIn(different_org_dataset, datasets)
 
-    def test_update_dataset_shared_with_organization_field(self):
+    def test_update_dataset_visibility(self):
         self.assertFalse(self.DATASET.shared_with_organization)
 
         self.DATASET.update_if_has_perm(
             principal=self.USER_ADMIN,
-            shared_with_organization=True,
+            visibility=DatasetVisibility.ORGANIZATION,
         )
 
         self.DATASET.refresh_from_db()
@@ -1289,7 +1289,8 @@ class DatasetVisibilityTest(BaseTestMixin, TestCase):
             )
         with self.assertRaises(PermissionDenied):
             self.dataset.update_if_has_perm(
-                principal=self.USER_OTHER_EDITOR, shared_with_organization=False
+                principal=self.USER_OTHER_EDITOR,
+                visibility=DatasetVisibility.WORKSPACE,
             )
 
     def test_editor_without_share_can_edit_public_dataset(self):
@@ -1301,7 +1302,6 @@ class DatasetVisibilityTest(BaseTestMixin, TestCase):
             name="Renamed",
             visibility=DatasetVisibility.PUBLIC,
             public_slug="my-dataset",
-            shared_with_organization=True,
         )
         self.dataset.refresh_from_db()
         self.assertEqual("Renamed", self.dataset.name)
@@ -1344,16 +1344,6 @@ class DatasetVisibilityTest(BaseTestMixin, TestCase):
                 visibility=DatasetVisibility.ORGANIZATION,
             )
 
-    def test_null_shared_with_organization_is_ignored(self):
-        self.dataset.update_if_has_perm(
-            principal=self.USER_EDITOR, visibility=DatasetVisibility.ORGANIZATION
-        )
-        self.dataset.update_if_has_perm(
-            principal=self.USER_EDITOR, shared_with_organization=None
-        )
-        self.dataset.refresh_from_db()
-        self.assertEqual(DatasetVisibility.ORGANIZATION, self.dataset.visibility)
-
     def test_empty_slug_on_locked_dataset_is_refused(self):
         self.dataset.update_if_has_perm(
             principal=self.USER_EDITOR, visibility=DatasetVisibility.PUBLIC
@@ -1361,19 +1351,3 @@ class DatasetVisibilityTest(BaseTestMixin, TestCase):
         with self.assertRaises(ValidationError) as ctx:
             self.dataset.update_if_has_perm(principal=self.USER_EDITOR, public_slug="")
         self.assertEqual("PUBLIC_SLUG_LOCKED", ctx.exception.code)
-
-    def test_deprecated_shared_with_organization_keeps_public(self):
-        self.dataset.update_if_has_perm(
-            principal=self.USER_EDITOR, visibility=DatasetVisibility.PUBLIC
-        )
-        self.dataset.update_if_has_perm(
-            principal=self.USER_EDITOR, shared_with_organization=True
-        )
-        self.dataset.refresh_from_db()
-        self.assertEqual(DatasetVisibility.PUBLIC, self.dataset.visibility)
-
-        self.dataset.update_if_has_perm(
-            principal=self.USER_EDITOR, shared_with_organization=False
-        )
-        self.dataset.refresh_from_db()
-        self.assertEqual(DatasetVisibility.WORKSPACE, self.dataset.visibility)

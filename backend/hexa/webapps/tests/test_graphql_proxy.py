@@ -217,7 +217,7 @@ class WebappScopePolicyTest(SimpleTestCase):
             ),
             (
                 [scope.DATASETS_READ],
-                'query { dataset(id: "abc") { sharedWithOrganization links { items { isPinned } } } }',
+                'query { dataset(id: "abc") { visibility links { items { isPinned } } } }',
             ),
         ]:
             with self.subTest(query=query):

@@ -11,8 +11,11 @@ file transfer abandons the whole dataset instead of moving on — see
 
 Everything goes through raw ``gql()``. The pinned SDK's dataset methods predate
 what this needs: ``create_dataset`` doesn't select the new dataset's ``id``
-(required to create versions), ``UpdateDatasetInput`` has no
-``sharedWithOrganization``, and there are no version/file mutations at all.
+(required to create versions), ``UpdateDatasetInput`` has no ``visibility``, and
+there are no version/file mutations at all.
+
+Servers older than 5.22.0 have a ``sharedWithOrganization`` boolean instead of
+``visibility``. Either side of a copy may be one, so it is converted here.
 """
 
 import tempfile
@@ -57,11 +60,15 @@ query ListWorkspaceDatasets($slug: String!, $page: Int!, $perPage: Int!) {
 DATASET_DETAIL_QUERY = """
 query DatasetDetail($id: ID!) {
     dataset(id: $id) {
-        id slug name description sharedWithOrganization
+        id slug name description visibility
         latestVersion { id name changelog }
     }
 }
 """
+
+LEGACY_DATASET_DETAIL_QUERY = DATASET_DETAIL_QUERY.replace(
+    "visibility", "sharedWithOrganization"
+)
 
 DATASET_VERSIONS_QUERY = """
 query DatasetVersions($id: ID!, $page: Int!, $perPage: Int!) {
@@ -298,11 +305,30 @@ def _list_target_slugs(target: Client, target_slug: str) -> set[str]:
 
 
 def _fetch_source_detail(source: Client, dataset_id: str) -> dict[str, Any]:
-    data = gql(source, DATASET_DETAIL_QUERY, {"id": dataset_id}, "DatasetDetail")
+    """Return the dataset's detail, always with a ``visibility``."""
+    variables = {"id": dataset_id}
+    try:
+        data = gql(source, DATASET_DETAIL_QUERY, variables, "DatasetDetail")
+    except GraphQLError as exc:
+        if not _is_visibility_unsupported(exc):
+            raise
+        data = gql(source, LEGACY_DATASET_DETAIL_QUERY, variables, "DatasetDetail")
     detail = data["dataset"]
     if detail is None:
         raise GraphQLError(f"source dataset id={dataset_id} disappeared")
+    if "sharedWithOrganization" in detail:
+        shared = detail.pop("sharedWithOrganization")
+        detail["visibility"] = "ORGANIZATION" if shared else "WORKSPACE"
     return detail
+
+
+def _is_visibility_unsupported(exc: GraphQLError) -> bool:
+    """Whether the server rejected ``visibility`` because it predates the field."""
+    message = str(exc)
+    return (
+        "Cannot query field 'visibility'" in message
+        or "Field 'visibility' is not defined" in message
+    )
 
 
 def _select_versions(
@@ -416,23 +442,44 @@ def _apply_sharing(
     detail: dict[str, Any],
     ds_result: DatasetsResult,
 ) -> None:
-    """Mirror ``sharedWithOrganization``, which createDataset cannot set.
+    """Share the copy with its organization, which createDataset cannot do.
+
+    A public dataset is only shared with the organization: copying a workspace
+    must not publish data.
 
     A failure here is a warning rather than an error: the dataset and its
-    versions are worth keeping even if the sharing flag didn't take.
+    versions are worth keeping even if the sharing didn't take.
     """
-    if not detail.get("sharedWithOrganization"):
+    if detail["visibility"] == "WORKSPACE":
         return
-    input_ = {"datasetId": target_dataset_id, "sharedWithOrganization": True}
-    data = gql(target, UPDATE_DATASET_MUTATION, {"input": input_}, "UpdateDataset")
-    result = data["updateDataset"]
-    if not result["success"]:
+    try:
+        try:
+            result = _update_dataset(
+                target, target_dataset_id, {"visibility": "ORGANIZATION"}
+            )
+        except GraphQLError as exc:
+            if not _is_visibility_unsupported(exc):
+                raise
+            result = _update_dataset(
+                target, target_dataset_id, {"sharedWithOrganization": True}
+            )
+        error = None if result["success"] else ",".join(result.get("errors") or [])
+    except GraphQLError as exc:
+        error = str(exc)
+    if error is not None:
         ds_result.warnings.append(
             f"dataset '{detail['slug']}' is shared with its organization on the "
-            "source but the flag could not be set on the target ("
-            + ",".join(result.get("errors") or [])
-            + ") — set it manually."
+            f"source but could not be shared on the target ({error}) — share it "
+            "manually."
         )
+
+
+def _update_dataset(
+    target: Client, dataset_id: str, changes: dict[str, Any]
+) -> dict[str, Any]:
+    input_ = {"datasetId": dataset_id, **changes}
+    data = gql(target, UPDATE_DATASET_MUTATION, {"input": input_}, "UpdateDataset")
+    return data["updateDataset"]
 
 
 def _create_version(

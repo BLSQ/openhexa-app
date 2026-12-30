@@ -1388,7 +1388,7 @@ class DatasetOrganizationSharingGraphQLTest(GraphQLTestCase, DatasetTestMixin):
                     dataset {
                         id
                         name
-                        sharedWithOrganization
+                        visibility
                     }
                     success
                     errors
@@ -1398,7 +1398,7 @@ class DatasetOrganizationSharingGraphQLTest(GraphQLTestCase, DatasetTestMixin):
             {
                 "input": {
                     "datasetId": str(self.dataset.id),
-                    "sharedWithOrganization": True,
+                    "visibility": "ORGANIZATION",
                 }
             },
         )
@@ -1410,7 +1410,7 @@ class DatasetOrganizationSharingGraphQLTest(GraphQLTestCase, DatasetTestMixin):
                 "dataset": {
                     "id": str(self.dataset.id),
                     "name": "Test Dataset",
-                    "sharedWithOrganization": True,
+                    "visibility": "ORGANIZATION",
                 },
             },
             r["data"]["updateDataset"],
@@ -1437,7 +1437,7 @@ class DatasetOrganizationSharingGraphQLTest(GraphQLTestCase, DatasetTestMixin):
             {
                 "input": {
                     "datasetId": str(self.dataset.id),
-                    "sharedWithOrganization": True,
+                    "visibility": "ORGANIZATION",
                 }
             },
         )
@@ -1459,7 +1459,6 @@ class DatasetOrganizationSharingGraphQLTest(GraphQLTestCase, DatasetTestMixin):
                     dataset {
                         visibility
                         publicSlug
-                        sharedWithOrganization
                         permissions { share }
                     }
                     success
@@ -1485,7 +1484,6 @@ class DatasetOrganizationSharingGraphQLTest(GraphQLTestCase, DatasetTestMixin):
                 "dataset": {
                     "visibility": "PUBLIC",
                     "publicSlug": "test-public-dataset",
-                    "sharedWithOrganization": True,
                     "permissions": {"share": True},
                 },
             },
@@ -1570,9 +1568,7 @@ class DatasetOrganizationSharingGraphQLTest(GraphQLTestCase, DatasetTestMixin):
         )
 
     @patch("hexa.datasets.schema.mutations.track")
-    def test_update_dataset_shared_with_organization_tracks_visibility_change(
-        self, mock_track
-    ):
+    def test_update_dataset_visibility_tracks_visibility_change(self, mock_track):
         self.client.force_login(self.org_admin)
         mutation = """
             mutation UpdateDataset ($input: UpdateDatasetInput!) {
@@ -1588,7 +1584,7 @@ class DatasetOrganizationSharingGraphQLTest(GraphQLTestCase, DatasetTestMixin):
             {
                 "input": {
                     "datasetId": str(self.dataset.id),
-                    "sharedWithOrganization": True,
+                    "visibility": "ORGANIZATION",
                 }
             },
         )
@@ -1610,7 +1606,7 @@ class DatasetOrganizationSharingGraphQLTest(GraphQLTestCase, DatasetTestMixin):
             {
                 "input": {
                     "datasetId": str(self.dataset.id),
-                    "sharedWithOrganization": False,
+                    "visibility": "WORKSPACE",
                 }
             },
         )
@@ -1675,7 +1671,7 @@ class DatasetOrganizationSharingGraphQLTest(GraphQLTestCase, DatasetTestMixin):
         )
         mock_track.assert_not_called()
 
-    def test_query_dataset_shared_with_organization_field(self):
+    def test_query_dataset_visibility_field(self):
         self.client.force_login(self.org_admin)
 
         self.dataset.visibility = DatasetVisibility.ORGANIZATION
@@ -1687,7 +1683,7 @@ class DatasetOrganizationSharingGraphQLTest(GraphQLTestCase, DatasetTestMixin):
                 dataset(id: $id) {
                     id
                     name
-                    sharedWithOrganization
+                    visibility
                 }
             }
             """,
@@ -1698,7 +1694,7 @@ class DatasetOrganizationSharingGraphQLTest(GraphQLTestCase, DatasetTestMixin):
             {
                 "id": str(self.dataset.id),
                 "name": "Test Dataset",
-                "sharedWithOrganization": True,
+                "visibility": "ORGANIZATION",
             },
             r["data"]["dataset"],
         )
@@ -1715,7 +1711,7 @@ class DatasetOrganizationSharingGraphQLTest(GraphQLTestCase, DatasetTestMixin):
                 dataset(id: $id) {
                     id
                     name
-                    sharedWithOrganization
+                    visibility
                 }
             }
             """,
@@ -1726,7 +1722,7 @@ class DatasetOrganizationSharingGraphQLTest(GraphQLTestCase, DatasetTestMixin):
             {
                 "id": str(self.dataset.id),
                 "name": "Test Dataset",
-                "sharedWithOrganization": True,
+                "visibility": "ORGANIZATION",
             },
             r["data"]["dataset"],
         )
@@ -1902,7 +1898,7 @@ class DatasetLinkBySlugTest(GraphQLTestCase, DatasetTestMixin):
                     dataset {
                         name
                         slug
-                        sharedWithOrganization
+                        visibility
                     }
                 }
             }
@@ -1924,7 +1920,7 @@ class DatasetLinkBySlugTest(GraphQLTestCase, DatasetTestMixin):
                     "dataset": {
                         "name": "Test Dataset",
                         "slug": self.dataset.slug,
-                        "sharedWithOrganization": True,
+                        "visibility": "ORGANIZATION",
                     },
                 }
             },
@@ -1947,7 +1943,7 @@ class DatasetLinkBySlugTest(GraphQLTestCase, DatasetTestMixin):
                     dataset {
                         name
                         slug
-                        sharedWithOrganization
+                        visibility
                     }
                 }
             }
