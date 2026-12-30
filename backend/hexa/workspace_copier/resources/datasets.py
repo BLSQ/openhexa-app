@@ -178,9 +178,9 @@ class DatasetsCopier(ResourceCopier):
                         options,
                         http_client,
                     )
-                except GraphQLError as exc:
+                except (GraphQLError, httpx.HTTPError) as exc:
                     # Collect and continue (like the pipelines copier) so one bad
-                    # dataset doesn't abort the rest of the copy.
+                    # dataset or a timeout doesn't abort the rest of the copy.
                     ds_result.failed.append(src_slug)
                     detail = reporter.describe(exc)
                     ds_result.warnings.append(
@@ -464,7 +464,7 @@ def _apply_sharing(
                 target, target_dataset_id, {"sharedWithOrganization": True}
             )
         error = None if result["success"] else ",".join(result.get("errors") or [])
-    except GraphQLError as exc:
+    except (GraphQLError, httpx.HTTPError) as exc:
         error = str(exc)
     if error is not None:
         ds_result.warnings.append(

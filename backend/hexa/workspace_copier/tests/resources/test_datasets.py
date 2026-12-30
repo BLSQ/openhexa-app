@@ -1,6 +1,7 @@
 from functools import cache
 from unittest.mock import MagicMock, patch
 
+import httpx
 from django.test import SimpleTestCase
 from graphql import (
     GraphQLBoolean,
@@ -125,6 +126,33 @@ class DatasetsCopierTest(SimpleTestCase):
         self.assertTrue(any("bad-one" in w for w in self.result.datasets.warnings))
 
     @patch("hexa.workspace_copier.resources.datasets._copy_versions")
+    @patch("hexa.workspace_copier.resources.datasets._create_on_target")
+    @patch("hexa.workspace_copier.resources.datasets._fetch_source_detail")
+    @patch("hexa.workspace_copier.resources.datasets._list_target_slugs")
+    @patch("hexa.workspace_copier.resources.datasets._list_source_datasets")
+    def test_network_error_does_not_abort_the_other_datasets(
+        self, mock_list, mock_target_slugs, mock_detail, mock_create, mock_versions
+    ):
+        mock_list.return_value = [
+            ("sd-1", "bad-one", "bad-one"),
+            ("sd-2", "good-one", "good-one"),
+        ]
+        mock_target_slugs.return_value = set()
+        mock_detail.side_effect = [
+            httpx.ConnectTimeout("timed out"),
+            _detail("good-one"),
+        ]
+        mock_create.return_value = ("td-2", "good-one")
+        mock_versions.return_value = ["v2"]
+
+        DatasetsCopier().copy(self.source, self.target, self.result, NullReporter())
+
+        self.assertEqual(self.result.datasets.failed, ["bad-one"])
+        self.assertEqual(self.result.datasets.created, [("good-one", ["v2"])])
+        self.assertEqual(len(self.result.datasets.warnings), 1)
+        self.assertIn("timed out", self.result.datasets.warnings[0])
+
+    @patch("hexa.workspace_copier.resources.datasets._copy_versions")
     @patch("hexa.workspace_copier.resources.datasets._apply_sharing")
     @patch("hexa.workspace_copier.resources.datasets._create_on_target")
     @patch("hexa.workspace_copier.resources.datasets._fetch_source_detail")
@@ -241,20 +269,43 @@ class DatasetSharingTest(SimpleTestCase):
                 self.assertEqual(warnings, [])
 
     def test_refused_sharing_is_a_warning(self):
-        _, warnings = self._share(
-            CURRENT_SERVER,
-            "ORGANIZATION",
-            update={"success": False, "errors": ["PERMISSION_DENIED"]},
-        )
-        self.assertEqual(len(warnings), 1)
-        self.assertIn("PERMISSION_DENIED", warnings[0])
+        for server in (CURRENT_SERVER, LEGACY_SERVER):
+            with self.subTest(legacy=server):
+                _, warnings = self._share(
+                    server,
+                    "ORGANIZATION",
+                    update={"success": False, "errors": ["PERMISSION_DENIED"]},
+                )
+                self.assertEqual(len(warnings), 1)
+                self.assertIn("PERMISSION_DENIED", warnings[0])
 
-    @patch(GQL, side_effect=GraphQLError("HTTP 500"))
-    def test_unrelated_error_is_a_warning_and_not_retried(self, mock_gql):
-        result = DatasetsResult()
-        _apply_sharing(MagicMock(), "td-1", _detail(visibility="ORGANIZATION"), result)
-        self.assertEqual(mock_gql.call_count, 1)
-        self.assertIn("HTTP 500", result.warnings[0])
+    def test_unrelated_error_is_a_warning_and_not_retried(self):
+        for error in (GraphQLError("HTTP 500"), httpx.ReadTimeout("timed out")):
+            with self.subTest(error=error), patch(GQL, side_effect=error) as mock_gql:
+                result = DatasetsResult()
+                _apply_sharing(
+                    MagicMock(), "td-1", _detail(visibility="ORGANIZATION"), result
+                )
+                self.assertEqual(mock_gql.call_count, 1)
+                self.assertEqual(len(result.warnings), 1)
+                self.assertIn(str(error), result.warnings[0])
+
+    def test_failed_legacy_retry_is_a_warning(self):
+        unsupported = GraphQLError(
+            "Field 'visibility' is not defined by type 'UpdateDatasetInput'."
+        )
+        for error in (GraphQLError("HTTP 500"), httpx.ReadTimeout("timed out")):
+            with (
+                self.subTest(error=error),
+                patch(GQL, side_effect=[unsupported, error]) as mock_gql,
+            ):
+                result = DatasetsResult()
+                _apply_sharing(
+                    MagicMock(), "td-1", _detail(visibility="ORGANIZATION"), result
+                )
+                self.assertEqual(mock_gql.call_count, 2)
+                self.assertEqual(len(result.warnings), 1)
+                self.assertIn(str(error), result.warnings[0])
 
     @patch(GQL, side_effect=GraphQLError("HTTP 500"))
     def test_unrelated_source_error_is_not_retried(self, mock_gql):
@@ -286,6 +337,7 @@ class CopyAcrossServerVersionsTest(SimpleTestCase):
             "id": "sd-1",
             "slug": "my-dataset",
             "name": "My Dataset",
+            "description": "About my dataset",
             "workspace": {"slug": "src"},
             "latestVersion": version,
             **sharing,
@@ -297,7 +349,15 @@ class CopyAcrossServerVersionsTest(SimpleTestCase):
             "dataset": dataset,
             "datasetVersion": {"files": {"totalPages": 0, "items": []}},
         }
-        updates = []
+        creations, updates = [], []
+
+        def create_dataset(_info, input):
+            creations.append(input)
+            return {
+                "success": True,
+                "errors": [],
+                "dataset": {"id": "td-1", "slug": "my-dataset"},
+            }
 
         def update_dataset(_info, input):
             updates.append(input)
@@ -305,11 +365,7 @@ class CopyAcrossServerVersionsTest(SimpleTestCase):
 
         target_root = {
             "workspace": {"datasets": {"totalPages": 0, "items": []}},
-            "createDataset": {
-                "success": True,
-                "errors": [],
-                "dataset": {"id": "td-1", "slug": "my-dataset"},
-            },
+            "createDataset": create_dataset,
             "updateDataset": update_dataset,
             "createDatasetVersion": {
                 "success": True,
@@ -330,6 +386,16 @@ class CopyAcrossServerVersionsTest(SimpleTestCase):
         self.assertEqual(result.datasets.failed, [])
         self.assertEqual(result.datasets.warnings, [])
         self.assertEqual(result.datasets.created, [("my-dataset", ["v1"])])
+        self.assertEqual(
+            creations,
+            [
+                {
+                    "workspaceSlug": "tgt",
+                    "name": "My Dataset",
+                    "description": "About my dataset",
+                }
+            ],
+        )
         return updates
 
     def test_current_to_current(self):

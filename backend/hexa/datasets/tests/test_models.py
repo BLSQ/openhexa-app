@@ -1261,6 +1261,8 @@ class DatasetVisibilityTest(BaseTestMixin, TestCase):
         self.dataset.update_if_has_perm(
             principal=self.USER_EDITOR, visibility=DatasetVisibility.WORKSPACE
         )
+        self.dataset.refresh_from_db()
+        self.assertEqual(DatasetVisibility.WORKSPACE, self.dataset.visibility)
         self.dataset.update_if_has_perm(
             principal=self.USER_EDITOR, visibility=DatasetVisibility.PUBLIC
         )
@@ -1343,6 +1345,14 @@ class DatasetVisibilityTest(BaseTestMixin, TestCase):
                 principal=self.USER_OTHER_EDITOR,
                 visibility=DatasetVisibility.ORGANIZATION,
             )
+
+    def test_null_visibility_is_ignored(self):
+        self.dataset.update_if_has_perm(
+            principal=self.USER_EDITOR, visibility=DatasetVisibility.ORGANIZATION
+        )
+        self.dataset.update_if_has_perm(principal=self.USER_EDITOR, visibility=None)
+        self.dataset.refresh_from_db()
+        self.assertEqual(DatasetVisibility.ORGANIZATION, self.dataset.visibility)
 
     def test_empty_slug_on_locked_dataset_is_refused(self):
         self.dataset.update_if_has_perm(
