@@ -108,14 +108,19 @@ class WorkspaceTokenScopeTest(TestCase):
             {self.SCOPE, self.OTHER},
             set(self.ORGANIZATION.filter_workspaces_for_user(self.EDITOR)),
         )
-        self.assertEqual(
-            [self.SCOPE],
-            list(
-                self.ORGANIZATION.filter_workspaces_for_user(
-                    WorkspaceTokenUser.from_user(self.EDITOR, self.SCOPE)
-                )
-            ),
+        # SUPERUSER created the workspace, which made them a member of it.
+        outsider = User.objects.create_user(
+            "outsider@openhexa.org", "password", is_superuser=True
         )
+        for token_user in (
+            *self.token_users(),
+            WorkspaceTokenUser.from_user(outsider, self.SCOPE),
+        ):
+            with self.subTest(person=token_user.email):
+                self.assertEqual(
+                    [self.SCOPE],
+                    list(self.ORGANIZATION.filter_workspaces_for_user(token_user)),
+                )
 
     def test_datasets_of_other_workspaces_can_only_be_read(self):
         for user in (self.ORG_ADMIN, self.SUPERUSER):
@@ -163,6 +168,29 @@ class WorkspaceTokenScopeTest(TestCase):
                 user=user, workspace=workspace, role=role
             )
         link = DatasetLink.objects.get(dataset=self.LINKED, workspace=self.SCOPE)
+        self.assertTrue(user.has_perm("datasets.delete_dataset_link", link))
+        self.assertFalse(
+            WorkspaceTokenUser.from_user(user, self.SCOPE).has_perm(
+                "datasets.delete_dataset_link", link
+            )
+        )
+
+    def test_undoing_a_link_does_not_use_a_role_held_in_the_other_organization(self):
+        user = User.objects.create_user("mixed@openhexa.org", "password")
+        WorkspaceMembership.objects.create(
+            user=user, workspace=self.SCOPE, role=WorkspaceMembershipRole.VIEWER
+        )
+        other_organization = Organization.objects.create(name="Other org")
+        OrganizationMembership.objects.create(
+            user=user,
+            organization=other_organization,
+            role=OrganizationMembershipRole.ADMIN,
+        )
+        workspace = create_workspace(
+            self.SUPERUSER, name="Elsewhere", organization=other_organization
+        )
+        self.OWN.link(self.SUPERUSER, workspace)
+        link = DatasetLink.objects.get(dataset=self.OWN, workspace=workspace)
         self.assertTrue(user.has_perm("datasets.delete_dataset_link", link))
         self.assertFalse(
             WorkspaceTokenUser.from_user(user, self.SCOPE).has_perm(

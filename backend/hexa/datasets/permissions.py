@@ -6,6 +6,7 @@ from hexa.datasets.models import (
 )
 from hexa.user_management.models import (
     User,
+    WorkspaceTokenPrincipal,
 )
 from hexa.workspaces.models import (
     Workspace,
@@ -97,9 +98,16 @@ def delete_dataset_link(principal: User, link: DatasetLink):
         user=principal,
         role__in=[WorkspaceMembershipRole.ADMIN, WorkspaceMembershipRole.EDITOR],
     ).confine_workspace_token(principal)
-    return memberships.exists() or principal.is_organization_admin_or_owner(
-        link.workspace.organization
-    )
+    if memberships.exists():
+        return True
+    organization = link.workspace.organization
+    # Nor the role they have in the organization on the other side.
+    if (
+        isinstance(principal, WorkspaceTokenPrincipal)
+        and organization != principal.workspace.organization
+    ):
+        return False
+    return principal.is_organization_admin_or_owner(organization)
 
 
 def pin_dataset(principal: User, link: DatasetLink):

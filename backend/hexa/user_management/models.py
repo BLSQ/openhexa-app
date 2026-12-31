@@ -436,10 +436,9 @@ class Organization(Base, SoftDeletedModel):
         return obj
 
     def filter_workspaces_for_user(self, user):
-        workspaces = self.workspaces.exclude(archived=True)
-        if user.has_perm("user_management.has_admin_privileges", self):
-            return workspaces
-        return workspaces.filter(members=user).confine_workspace_token(user, "pk")
+        from hexa.workspaces.models import Workspace
+
+        return self.workspaces.filter(pk__in=Workspace.objects.filter_for_user(user))
 
     @property
     def active_subscription(self):
