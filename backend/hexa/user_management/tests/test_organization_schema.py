@@ -1341,6 +1341,10 @@ class OrganizationUpdateDeleteTest(GraphQLTestCase, OrganizationTestMixin):
 class CreateOrganizationTest(GraphQLTestCase, OrganizationTestMixin):
     """Tests for the createOrganization mutation (SaaS provisioning)."""
 
+    # Relative to today: the tests rely on the subscription being active.
+    SUBSCRIPTION_START = timezone.now().date() - timedelta(days=30)
+    SUBSCRIPTION_END = timezone.now().date() + timedelta(days=335)
+
     def setUp(self):
         super().setUp()
         self.superuser = User.objects.create_superuser(
@@ -1348,15 +1352,15 @@ class CreateOrganizationTest(GraphQLTestCase, OrganizationTestMixin):
         )
         self.regular_user = self.create_user("regular@blsq.org")
 
-    @staticmethod
-    def _create_input(owner_email: str, name: str, **owner) -> dict:
+    @classmethod
+    def _create_input(cls, owner_email: str, name: str, **owner) -> dict:
         return {
             "owner": {"email": owner_email, **owner},
             "name": name,
             "subscriptionId": "12345678-1234-1234-1234-123456789012",
             "planCode": "openhexa_starter",
-            "subscriptionStartDate": "2026-01-01",
-            "subscriptionEndDate": "2026-12-31",
+            "subscriptionStartDate": cls.SUBSCRIPTION_START.isoformat(),
+            "subscriptionEndDate": cls.SUBSCRIPTION_END.isoformat(),
             "limits": {"users": 10, "workspaces": 5, "pipelineRuns": 1000},
         }
 
@@ -1386,8 +1390,8 @@ class CreateOrganizationTest(GraphQLTestCase, OrganizationTestMixin):
                     "name": "New SaaS Organization",
                     "subscriptionId": "12345678-1234-1234-1234-123456789012",
                     "planCode": "openhexa_starter",
-                    "subscriptionStartDate": "2026-01-01",
-                    "subscriptionEndDate": "2026-12-31",
+                    "subscriptionStartDate": self.SUBSCRIPTION_START.isoformat(),
+                    "subscriptionEndDate": self.SUBSCRIPTION_END.isoformat(),
                     "limits": {
                         "users": 10,
                         "workspaces": 5,
@@ -1418,8 +1422,8 @@ class CreateOrganizationTest(GraphQLTestCase, OrganizationTestMixin):
         self.assertEqual(subscription.workspaces_limit, 5)
         self.assertEqual(subscription.pipeline_runs_limit, 1000)
         self.assertEqual(subscription.monthly_ai_budget, 50)
-        self.assertEqual(subscription.start_date, date(2026, 1, 1))
-        self.assertEqual(subscription.end_date, date(2026, 12, 31))
+        self.assertEqual(subscription.start_date, self.SUBSCRIPTION_START)
+        self.assertEqual(subscription.end_date, self.SUBSCRIPTION_END)
 
         invitation = OrganizationInvitation.objects.get(
             organization=org,
@@ -1465,8 +1469,8 @@ class CreateOrganizationTest(GraphQLTestCase, OrganizationTestMixin):
                     "name": "Org Without AI Budget",
                     "subscriptionId": "12345678-1234-1234-1234-123456789013",
                     "planCode": "openhexa_starter",
-                    "subscriptionStartDate": "2026-01-01",
-                    "subscriptionEndDate": "2026-12-31",
+                    "subscriptionStartDate": self.SUBSCRIPTION_START.isoformat(),
+                    "subscriptionEndDate": self.SUBSCRIPTION_END.isoformat(),
                     "limits": {
                         "users": 10,
                         "workspaces": 5,

@@ -1,24 +1,46 @@
 {% extends "admin/change_list.html" %}
 
-{# TODO (HEXA-1775): Remove once the analysis has been done #}
-
 {% block result_list %}
 <div class="module">
     <h2>Summary of the filtered requests</h2>
     <table>
         <tr><th>Active tokens</th><td>{{ summary.tokens }}</td></tr>
-        <tr><th>Would break if scoped</th><td>{{ summary.breaking }}</td></tr>
+        <tr><th>Blocked outside their workspace</th><td>{{ summary.blocked }}</td></tr>
+        <tr><th>Left their workspace</th><td>{{ summary.leaving }}</td></tr>
         <tr><th>Cross-workspace but legal</th><td>{{ summary.reaching }}</td></tr>
         <tr><th>Requests</th><td>{{ summary.requests }}</td></tr>
+        <tr><th>Blocked requests</th><td>{{ summary.blocked_requests }}</td></tr>
         <tr><th>Out-of-scope requests</th><td>{{ summary.out_of_scope_requests }}</td></tr>
     </table>
 </div>
-{% if summary.top_breaking %}
+{% if summary.top_blocked %}
 <div class="module">
-    <h2>Top breaking tokens</h2>
+    <h2>Blocked tokens</h2>
+    <table>
+        <thead><tr><th>Owner</th><th>Scoped to</th><th>Type</th><th>Tried to reach</th><th>Owner has access</th><th>Fields</th><th>Clients</th><th>Blocked requests</th><th>Last attempt</th></tr></thead>
+        {% for token in summary.top_blocked %}
+        <tr>
+            <td><a href="?user={{ token.user }}&workspace={{ token.workspace }}&token_type__exact={{ token.token_type }}&verdict__exact=BLOCKED">{{ token.user__email }}</a></td>
+            <td>{{ token.workspace__slug }}</td>
+            <td>{{ token.token_type }}</td>
+            <td>{{ token.targets|join:", "|default:"-" }}</td>
+            <td>{{ token.owner_has_access|yesno:"Yes,No,-" }}</td>
+            <td>{{ token.root_fields|join:", " }}</td>
+            <td>{{ token.clients|join:", " }}</td>
+            <td>{{ token.requests }}</td>
+            <td>{{ token.last_seen }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+</div>
+{% endif %}
+{% if summary.top_leaving %}
+<div class="module">
+    <h2>Tokens that left their workspace</h2>
+    <p>Expected before tokens were confined to their workspace. A recent request here is a leak to fix.</p>
     <table>
         <thead><tr><th>Owner</th><th>Scoped to</th><th>Type</th><th>Out-of-scope requests</th><th>Last seen</th></tr></thead>
-        {% for token in summary.top_breaking %}
+        {% for token in summary.top_leaving %}
         <tr>
             <td><a href="?user={{ token.user }}&workspace={{ token.workspace }}&token_type__exact={{ token.token_type }}&verdict__exact=OUT_OF_SCOPE">{{ token.user__email }}</a></td>
             <td>{{ token.workspace__slug }}</td>

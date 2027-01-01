@@ -1,7 +1,8 @@
 from types import SimpleNamespace
 
-from ariadne import QueryType, make_executable_schema
+from ariadne import MutationType, QueryType, make_executable_schema
 from django.contrib.auth.models import AnonymousUser
+from django.core.exceptions import PermissionDenied
 from django.core.signing import Signer
 from django.test import Client, override_settings
 from graphql import graphql_sync
@@ -24,12 +25,12 @@ from hexa.user_management.schema.directives import (
 )
 from hexa.webapps.models import PublicWebappUser, Webapp
 from hexa.workspaces.authentication import WorkspaceToken
-from hexa.workspaces.models import WorkspaceMembership
+from hexa.workspaces.models import WorkspaceMembership, WorkspaceTokenUser
 from hexa.workspaces.tests.testutils import create_workspace
 
 DIRECTIVES = {"loginRequired": LoginRequiredDirective, "public": PublicDirective}
 DIRECTIVE_DEFS = """
-    directive @loginRequired(withoutTwoFactor: Boolean, allowPublicWebapp: Boolean) on FIELD_DEFINITION
+    directive @loginRequired(withoutTwoFactor: Boolean, allowPublicWebapp: Boolean, refuseWorkspaceToken: Boolean) on FIELD_DEFINITION
     directive @public on FIELD_DEFINITION
 """
 
@@ -105,6 +106,125 @@ class GuardRootFieldsTest(TestCase):
             )
 
 
+class GuardWorkspaceTokensTest(TestCase):
+    """What the guard answers to a workspace token, depending on what resolvers do."""
+
+    SCOPE_ERROR = "WORKSPACE_TOKEN_OUT_OF_SCOPE"
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.USER = User.objects.create_user(
+            "jane@bluesquarehub.com", "password", is_superuser=True
+        )
+        cls.WORKSPACE = create_workspace(cls.USER, name="Own")
+        cls.OTHER = create_workspace(cls.USER, name="Other")
+
+    def setUp(self):
+        self.refused_field_ran = False
+        mutation = MutationType()
+
+        def check_other_workspace(info):
+            principal = info.context["request"].user
+            self.assertFalse(
+                principal.has_perm("workspaces.update_workspace", self.OTHER)
+            )
+
+        @mutation.field("refused")
+        def resolve_refused(*_):
+            self.refused_field_ran = True
+            return {"success": True}
+
+        @mutation.field("succeedsAfterRefusal")
+        def resolve_succeeds_after_refusal(_, info):
+            check_other_workspace(info)
+            return {"success": True}
+
+        @mutation.field("failsAfterRefusal")
+        def resolve_fails_after_refusal(_, info):
+            check_other_workspace(info)
+            return {"success": False}
+
+        @mutation.field("raisesAfterRefusal")
+        def resolve_raises_after_refusal(_, info):
+            check_other_workspace(info)
+            raise PermissionDenied
+
+        @mutation.field("fails")
+        def resolve_fails(*_):
+            return {"success": False}
+
+        @mutation.field("raises")
+        def resolve_raises(*_):
+            raise PermissionDenied
+
+        self.schema = make_executable_schema(
+            DIRECTIVE_DEFS
+            + """
+            type Query { unused: String }
+            type Result { success: Boolean! }
+            type Mutation {
+                refused: Result @loginRequired(refuseWorkspaceToken: true)
+                succeedsAfterRefusal: Result
+                failsAfterRefusal: Result
+                raisesAfterRefusal: Result
+                fails: Result
+                raises: Result
+            }
+            """,
+            mutation,
+            directives=DIRECTIVES,
+        )
+        guard_root_fields(self.schema)
+
+    def mutate(self, *fields, principal=None):
+        principal = principal or WorkspaceTokenUser.from_user(self.USER, self.WORKSPACE)
+        selection = " ".join(f"{field} {{ success }}" for field in fields)
+        return graphql_sync(
+            self.schema,
+            f"mutation {{ {selection} }}",
+            context_value={"request": SimpleNamespace(user=principal, session={})},
+        )
+
+    def assert_scope_error(self, result):
+        [error] = result.errors
+        self.assertEqual(self.SCOPE_ERROR, error.extensions["code"])
+
+    def test_refused_field_does_not_run(self):
+        self.assert_scope_error(self.mutate("refused"))
+        self.assertFalse(self.refused_field_ran)
+
+        self.assertIsNone(self.mutate("refused", principal=self.USER).errors)
+        self.assertTrue(self.refused_field_ran)
+
+    def test_success_is_kept_after_a_refused_permission(self):
+        """Reporting it as failed would hide a change that was made."""
+        result = self.mutate("succeedsAfterRefusal")
+        self.assertIsNone(result.errors)
+        self.assertEqual({"succeedsAfterRefusal": {"success": True}}, result.data)
+
+    def test_failures_after_a_refused_permission_explain_the_scope(self):
+        for field in ("failsAfterRefusal", "raisesAfterRefusal"):
+            with self.subTest(field):
+                result = self.mutate(field)
+                self.assert_scope_error(result)
+                self.assertEqual(
+                    [self.OTHER], result.errors[0].original_error.refused_objects
+                )
+
+    def test_other_failures_are_left_alone(self):
+        result = self.mutate("fails")
+        self.assertIsNone(result.errors)
+        self.assertEqual({"fails": {"success": False}}, result.data)
+
+        [error] = self.mutate("raises").errors
+        self.assertIs(PermissionDenied, type(error.original_error))
+
+    def test_a_refusal_does_not_affect_the_next_mutation(self):
+        result = self.mutate("succeedsAfterRefusal", "fails")
+        self.assertIsNone(result.errors)
+        self.assertEqual({"success": False}, result.data["fails"])
+
+
 class OpenRootFieldsTest(TestCase):
     """The root fields that do not require a fully logged-in user.
 
@@ -158,6 +278,119 @@ class OpenRootFieldsTest(TestCase):
         )
         self.assertEqual(
             self.PUBLIC_WEBAPP, self.fields_where(lambda a: a.allow_public_webapp)
+        )
+
+
+class WorkspaceTokenMutationsTest(TestCase):
+    """Every mutation is either refused to workspace tokens or known to stay inside a
+    workspace. To add one: list it here if it checks a permission on, or filters by, what
+    it acts on; otherwise declare it with `@loginRequired(refuseWorkspaceToken: true)`.
+    Public mutations are left out: anonymous callers can use them anyway.
+    """
+
+    ALLOWED = {
+        "addPipelineRecipient",
+        "addToFavorites",
+        "addWebappToShortcuts",
+        "archiveWorkspace",
+        "createAssistantConversation",
+        "createBucketFolder",
+        "createConnection",
+        "createDataset",
+        "createDatasetVersion",
+        "createDatasetVersionFile",
+        "createPipeline",
+        "createPipelineFromTemplateVersion",
+        "createPipelineTemplateVersion",
+        "createSavedQuery",
+        "createWebapp",
+        "deleteBucketObject",
+        "deleteConnection",
+        "deleteDataset",
+        "deleteDatasetLink",
+        "deleteDatasetVersion",
+        "deleteMetadataAttribute",
+        "deletePipeline",
+        "deletePipelineRecipient",
+        "deletePipelineTemplate",
+        "deletePipelineVersion",
+        "deleteSavedQuery",
+        "deleteTemplateVersion",
+        "deleteWebapp",
+        "deleteWorkspace",
+        "deleteWorkspaceDatabaseTable",
+        "deleteWorkspaceInvitation",
+        "deleteWorkspaceMember",
+        "editWebappFile",
+        "generateDatasetUploadUrl",
+        "generateNewDatabasePassword",
+        "generateNewDatabaseRoPassword",
+        "generatePipelineWebhookUrl",
+        "generateWorkspaceToken",
+        "inviteWorkspaceMember",
+        "issueWorkspaceToken",
+        "launchNotebookServer",
+        "linkDataset",
+        "pinDataset",
+        "prepareObjectDownload",
+        "prepareObjectUpload",
+        "removeFromFavorites",
+        "removeWebappFromShortcuts",
+        "resendWorkspaceInvitation",
+        "resolveAssistantProposal",
+        "runPipeline",
+        "setMetadataAttribute",
+        "stopPipeline",
+        "testConnection",
+        "updateConnection",
+        "updateDataset",
+        "updateDatasetVersion",
+        "updatePipeline",
+        "updatePipelineRecipient",
+        "updatePipelineTemplate",
+        "updatePipelineVersion",
+        "updateSavedQuery",
+        "updateTemplateVersion",
+        "updateWebapp",
+        "updateWorkspace",
+        "updateWorkspaceMember",
+        "upgradePipelineVersionFromTemplate",
+        "uploadPipeline",
+        "writeFileContent",
+    }
+
+    def test_every_mutation_is_classified(self):
+        self.assertEqual(
+            self.ALLOWED,
+            {
+                name
+                for name, field in schema.mutation_type.fields.items()
+                if not get_root_field_access(field).refuse_workspace_token
+                and not get_root_field_access(field).public
+            },
+        )
+
+
+class WorkspaceTokenQueriesTest(TestCase):
+    """The queries refused to workspace tokens: they select by person, not by workspace,
+    so nothing else confines them.
+    """
+
+    REFUSED = {
+        "activeWorkspaceCopyRun",
+        "mcpAuthorizationRequest",
+        "mcpConnections",
+        "pendingWorkspaceInvitations",
+    }
+
+    def test_refused_queries(self):
+        self.assertEqual(
+            self.REFUSED,
+            {
+                name
+                for name, field in schema.query_type.fields.items()
+                if get_root_field_access(field).refuse_workspace_token
+            },
         )
 
 

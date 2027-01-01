@@ -12,7 +12,11 @@ from hexa.user_management.models import (
     OrganizationMembershipRole,
     User,
 )
-from hexa.workspaces.authentication import NotebookToken
+from hexa.workspaces.authentication import (
+    IdentityToken,
+    MembershipToken,
+    NotebookToken,
+)
 from hexa.workspaces.jwt_utils import (
     JWTConfigurationError,
     generate_workspace_jwt,
@@ -203,14 +207,11 @@ class IssueWorkspaceTokenMutationTest(GraphQLTestCase):
             user=cls.USER_ALICE, workspace=cls.WORKSPACE
         )
 
-    def test_issue_token_denied_to_notebooks(self):
-        session, key = NotebookSession.objects.start(
-            user=self.USER_ALICE, workspace=self.WORKSPACE
-        )
+    def issue_with_token(self, workspace_token, **mutation_input):
         with override_settings(
             OPENHEXA_JWT_PRIVATE_KEY=self.private_key_pem.decode(),
         ):
-            r = self.run_query(
+            return self.run_query(
                 """
                 mutation issueToken($input: IssueWorkspaceTokenInput!) {
                     issueWorkspaceToken(input: $input) {
@@ -220,15 +221,75 @@ class IssueWorkspaceTokenMutationTest(GraphQLTestCase):
                     }
                 }
                 """,
-                {"input": {"workspaceSlug": self.WORKSPACE.slug}},
-                headers={
-                    "HTTP_AUTHORIZATION": f"Bearer {NotebookToken(session, key).sign()}"
-                },
-            )
+                {"input": mutation_input},
+                headers={"HTTP_AUTHORIZATION": f"Bearer {workspace_token.sign()}"},
+            )["data"]["issueWorkspaceToken"]
 
+    def test_issue_token_denied_to_notebooks(self):
+        session, key = NotebookSession.objects.start(
+            user=self.USER_ALICE, workspace=self.WORKSPACE
+        )
         self.assertEqual(
             {"success": False, "token": None, "errors": ["PERMISSION_DENIED"]},
-            r["data"]["issueWorkspaceToken"],
+            self.issue_with_token(
+                NotebookToken(session, key), workspaceSlug=self.WORKSPACE.slug
+            ),
+        )
+
+    def test_issue_token_with_a_membership_token(self):
+        for mutation_input in (
+            {"workspaceSlug": self.WORKSPACE.slug},
+            {"workspaceId": str(self.WORKSPACE.id)},
+        ):
+            with self.subTest(mutation_input):
+                result = self.issue_with_token(
+                    MembershipToken(self.MEMBERSHIP_ALICE), **mutation_input
+                )
+                self.assertEqual((True, []), (result["success"], result["errors"]))
+                claims = jwt.decode(
+                    result["token"],
+                    self.public_key_pem,
+                    algorithms=["RS256"],
+                    audience="openhexa-clients",
+                )
+                self.assertEqual(str(self.USER_ALICE.id), claims["sub"])
+                self.assertEqual(
+                    str(self.WORKSPACE.id),
+                    claims["https://app.openhexa.org/claims/workspace"]["id"],
+                )
+
+    def test_issue_token_with_a_membership_token_of_another_workspace(self):
+        """Refused although its owner is a member of both workspaces."""
+        other = create_workspace(self.USER_ALICE, name="Other", organization=self.ORG)
+        for mutation_input in (
+            {"workspaceSlug": other.slug},
+            {"workspaceId": str(other.id)},
+        ):
+            with self.subTest(mutation_input):
+                self.assertEqual(
+                    {
+                        "success": False,
+                        "token": None,
+                        "errors": ["WORKSPACE_NOT_FOUND"],
+                    },
+                    self.issue_with_token(
+                        MembershipToken(self.MEMBERSHIP_ALICE), **mutation_input
+                    ),
+                )
+
+    def test_issue_token_with_an_identity_token(self):
+        """Its holder reaches the workspace through the organization, not as a member."""
+        OrganizationMembership.objects.create(
+            user=self.USER_BOB,
+            organization=self.ORG,
+            role=OrganizationMembershipRole.ADMIN,
+        )
+        self.assertEqual(
+            {"success": False, "token": None, "errors": ["MEMBERSHIP_REQUIRED"]},
+            self.issue_with_token(
+                IdentityToken(self.USER_BOB, self.WORKSPACE),
+                workspaceSlug=self.WORKSPACE.slug,
+            ),
         )
 
     def test_issue_token_success_with_workspace_slug(self):

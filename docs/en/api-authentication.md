@@ -3,13 +3,13 @@
 </div>
 </div>
 
-OpenHEXA provides JWT-based authentication for programmatic access to workspaces and their resources. This allows external applications and services to authenticate and interact with OpenHEXA workspaces securely.
+OpenHEXA can issue JWTs that prove to external applications and services who a user is, and which role they have in a workspace. OpenHEXA's own API does not accept these tokens: they are meant for your services, which verify them with OpenHEXA's public key.
 
 ## JWT Token Generation
 
 ### Overview
 
-OpenHEXA can issue JWT (JSON Web Token) tokens for workspace access. These tokens contain workspace membership information and user identity claims, enabling external services to authenticate API requests.
+OpenHEXA can issue JWT (JSON Web Token) tokens for workspace access. These tokens contain workspace membership information and user identity claims, enabling external services to authenticate the requests they receive.
 
 ### Issuing a Workspace Token
 
@@ -30,6 +30,10 @@ mutation IssueWorkspaceToken($input: IssueWorkspaceTokenInput!) {
   }
 }
 ```
+
+**Who can issue one:**
+
+You must be a member of the workspace. Call the mutation either from a logged-in session, or with the access token of the workspace (the one used by the OpenHEXA CLI), which only works for that same workspace. The token of a notebook server cannot be used.
 
 **Input Parameters:**
 
@@ -86,7 +90,8 @@ The mutation may return the following errors:
 
 - `AUTH_UNAUTHENTICATED` - User is not authenticated
 - `INPUT_INVALID` - Both or neither of workspaceId/workspaceSlug were provided
-- `WORKSPACE_NOT_FOUND` - Workspace does not exist
+- `PERMISSION_DENIED` - The request was made with the token of a notebook server
+- `WORKSPACE_NOT_FOUND` - Workspace does not exist, or is not the one of the workspace token used for the request
 - `MEMBERSHIP_REQUIRED` - User is not a member of the workspace
 - `CONFIG_MISSING_PRIVATE_KEY` - JWT private key is not configured on the server
 - `ROLE_UNRESOLVED` - User's role in the workspace could not be determined
@@ -196,8 +201,8 @@ openssl rsa -in private_key.pem -pubout -out public_key.pem
 
 JWT tokens are useful for:
 
-- **API Integration:** Authenticate external applications accessing OpenHEXA's GraphQL API
+- **API Integration:** Let the API of an external application recognize OpenHEXA users
 - **Service-to-Service Communication:** Enable secure communication between microservices
 - **Third-Party Tools:** Integrate OpenHEXA with external analytics or monitoring tools
-- **Custom Clients:** Build custom applications that interact with OpenHEXA workspaces
-- **Automated Workflows:** Authenticate automated scripts and data pipelines running outside OpenHEXA
+- **Custom Clients:** Build custom applications that rely on OpenHEXA's workspaces and roles
+- **Automated Workflows:** Authenticate automated scripts and data pipelines to your own services

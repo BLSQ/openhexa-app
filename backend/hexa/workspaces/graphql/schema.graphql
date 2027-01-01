@@ -248,7 +248,7 @@ extend type Query {
     workspaces(query: String, organizationId: UUID, tags: [String!], page: Int, perPage: Int): WorkspacePage!
 
     # Returns the invitations to workspaces of the current user.
-    pendingWorkspaceInvitations(page: Int! = 1, perPage: Int = 10): WorkspaceInvitationPage!
+    pendingWorkspaceInvitations(page: Int! = 1, perPage: Int = 10): WorkspaceInvitationPage! @loginRequired(refuseWorkspaceToken: true)
 
     # Returns a database table by its identifier.
     databaseTable(id: String!): DatabaseTable
@@ -756,7 +756,7 @@ enum IssueWorkspaceTokenError {
 }
 
 extend type Mutation {
-    createWorkspace(input: CreateWorkspaceInput!): CreateWorkspaceResult!
+    createWorkspace(input: CreateWorkspaceInput!): CreateWorkspaceResult! @loginRequired(refuseWorkspaceToken: true)
     updateWorkspace(input: UpdateWorkspaceInput!): UpdateWorkspaceResult!
     deleteWorkspace(input: DeleteWorkspaceInput!): DeleteWorkspaceResult!
     archiveWorkspace(input: ArchiveWorkspaceInput!): ArchiveWorkspaceResult!
@@ -764,8 +764,8 @@ extend type Mutation {
     updateWorkspaceMember(input: UpdateWorkspaceMemberInput!): UpdateWorkspaceMemberResult!
     deleteWorkspaceMember(input: DeleteWorkspaceMemberInput!): DeleteWorkspaceMemberResult!
     generateWorkspaceToken(input: GenerateWorkspaceTokenInput!): GenerateWorkspaceTokenResult!
-    joinWorkspace(input: JoinWorkspaceInput!): JoinWorkspaceResult!
-    declineWorkspaceInvitation(input: DeclineWorkspaceInvitationInput!): DeclineWorkspaceInvitationResult!
+    joinWorkspace(input: JoinWorkspaceInput!): JoinWorkspaceResult! @loginRequired(refuseWorkspaceToken: true)
+    declineWorkspaceInvitation(input: DeclineWorkspaceInvitationInput!): DeclineWorkspaceInvitationResult! @loginRequired(refuseWorkspaceToken: true)
 
     resendWorkspaceInvitation(input: ResendWorkspaceInvitationInput!): ResendWorkspaceInvitationResult!
     deleteWorkspaceInvitation(input: DeleteWorkspaceInvitationInput!): DeleteWorkspaceInvitationResult!

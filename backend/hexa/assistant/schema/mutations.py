@@ -100,7 +100,10 @@ def resolve_assistant_proposal(_, info, tool_invocation_id, **kwargs):
     request = info.context["request"]
     try:
         invocation = ToolInvocation.objects.select_related("message__conversation").get(
-            id=tool_invocation_id
+            id=tool_invocation_id,
+            message__conversation__in=Conversation.objects.filter_for_user(
+                request.user
+            ),
         )
     except ToolInvocation.DoesNotExist:
         return {"success": False, "errors": ["NOT_FOUND"]}

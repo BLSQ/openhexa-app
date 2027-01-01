@@ -1,5 +1,3 @@
-from functools import wraps
-
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
@@ -10,21 +8,6 @@ from hexa.notebooks.credentials import NotebooksCredentials
 from hexa.notebooks.models import NotebookSession
 from hexa.security_events.decorators import audit_credentials
 from hexa.workspaces.authentication import NotebookToken
-
-
-def refuse_workspace_tokens(view):
-    """Refuse requests made with a workspace token.
-
-    The legacy connectors' credentials are shared with teams, not workspaces.
-    """
-
-    @wraps(view)
-    def wrapper(request: HttpRequest, *args, **kwargs):
-        if getattr(request, "workspace_token", None) is not None:
-            return JsonResponse({}, status=403)
-        return view(request, *args, **kwargs)
-
-    return wrapper
 
 
 @require_POST
@@ -45,7 +28,6 @@ def authenticate(request: HttpRequest) -> HttpResponse:
 
 
 @require_POST
-@refuse_workspace_tokens
 def default_credentials(request: HttpRequest) -> HttpResponse:
     """This API endpoint is called by the notebooks component to get credentials as env variables.
     Every connector plugin can provide its own set of credentials (environment variables for S3 for example).
@@ -80,7 +62,6 @@ def default_credentials(request: HttpRequest) -> HttpResponse:
 
 @require_POST
 @audit_credentials()
-@refuse_workspace_tokens
 def credentials(request: HttpRequest) -> HttpResponse:
     """This view is deprecated but is still used by Airflow when running Notebooks using Papermill.
     See https://github.com/BLSQ/openhexa-dags/blob/6fc0f54f95c4f3a6b89b3fff37c91cbeb7c6be1c/dags/papermill.py#L83

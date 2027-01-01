@@ -633,30 +633,26 @@ def resolve_issue_workspace_token(_, info, **kwargs):
             "errors": ["INPUT_INVALID"],
         }
 
-    try:
-        if workspace_id:
-            membership = WorkspaceMembership.objects.get(
-                workspace__id=workspace_id, user=request.user
-            )
-        else:
-            membership = WorkspaceMembership.objects.get(
-                workspace__slug=workspace_slug, user=request.user
-            )
-    except WorkspaceMembership.DoesNotExist:
-        try:
-            if workspace_id:
-                Workspace.objects.get(id=workspace_id)
-            else:
-                Workspace.objects.get(slug=workspace_slug)
-            return {
-                "success": False,
-                "errors": ["MEMBERSHIP_REQUIRED"],
-            }
-        except Workspace.DoesNotExist:
-            return {
-                "success": False,
-                "errors": ["WORKSPACE_NOT_FOUND"],
-            }
+    lookup = {"id": workspace_id} if workspace_id else {"slug": workspace_slug}
+    workspace = (
+        Workspace.objects.filter(**lookup)
+        .confine_workspace_token(request.user, "pk")
+        .first()
+    )
+    if workspace is None:
+        return {
+            "success": False,
+            "errors": ["WORKSPACE_NOT_FOUND"],
+        }
+
+    membership = WorkspaceMembership.objects.filter(
+        workspace=workspace, user=request.user
+    ).first()
+    if membership is None:
+        return {
+            "success": False,
+            "errors": ["MEMBERSHIP_REQUIRED"],
+        }
 
     if not membership.role:
         return {

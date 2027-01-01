@@ -88,6 +88,8 @@ Si vous avez déjà configuré un ou plusieurs espaces de travail OpenHEXA aupar
 
 Si vous avez besoin de mettre à jour votre jeton d'espace de travail, vous pouvez exécuter `openhexa workspaces add <workspace>` à nouveau, même si l'espace de travail a déjà été ajouté, la CLI vous demandera un jeton qui remplacera le précédent.
 
+> 💡 Un jeton d'espace de travail ne donne accès qu'à son propre espace de travail et aux jeux de données partagés avec celui-ci. Pour travailler avec plusieurs espaces de travail, ajoutez chacun d'eux avec son propre jeton et passez de l'un à l'autre avec `openhexa workspaces activate`. Les actions sur votre compte, les équipes, les organisations ou d'autres espaces de travail (par exemple la création d'un espace de travail) sont refusées avec le code d'erreur `WORKSPACE_TOKEN_OUT_OF_SCOPE` : utilisez plutôt l'interface web.
+
 ```shell
 openhexa pipelines init "Simple ETL"
 ```

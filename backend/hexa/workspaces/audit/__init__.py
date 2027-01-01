@@ -1,13 +1,12 @@
-"""Phase 0: Analysis of workspace-scoped tokens usage (HEXA-1775).
+"""Audit of the requests made with workspace tokens.
 
-A workspace token today authenticates the *user*, not the workspace.
-Thus, a token issued for workspace A can reach everything its owner can reach.
-Before fixing it, we need to know how much traffic would actually break.
-This module measures that: it observes token-authenticated GraphQL requests and
-records, whether it stayed inside the token's workspace.
+Tokens are confined to their workspace (see `hexa.workspaces.token_scope`). This records
+each GraphQL request made with one: whether it stayed inside the workspace, and what it
+tried to reach outside, so that administrators can find broken scripts and misuse.
 
-``classification``: is this request "legal" or not
-``extension`` Ariadne extension watcher
+``classification``: how far the objects that were returned reach
+``blocked``: what was asked for outside the workspace, and not returned
+``extension``: Ariadne extension watcher
 """
 
 from .extension import WorkspaceScopeAudit, audit_extensions

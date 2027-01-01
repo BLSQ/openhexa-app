@@ -90,7 +90,6 @@ urlpatterns = [
         GraphQLView.as_view(
             schema=schema,
             playground_options={"request.credentials": "include"},
-            # TODO (HEXA-1775): Remove once tokens are scoped
             extensions=audit_extensions,
         ),
         name="graphql",

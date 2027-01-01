@@ -19,7 +19,12 @@ from hexa.pipelines.models import (
     PipelineVersion,
 )
 from hexa.security_events.models import SecurityEvent, SecurityEventType
-from hexa.user_management.models import Organization, User
+from hexa.user_management.models import (
+    Organization,
+    OrganizationMembership,
+    OrganizationMembershipRole,
+    User,
+)
 from hexa.workspaces.audit import WorkspaceScopeAudit, audit_extensions
 from hexa.workspaces.authentication import WorkspaceToken
 from hexa.workspaces.models import (
@@ -106,6 +111,11 @@ class WorkspaceScopeAuditTest(GraphQLTestCase):
         cls.USER.save()
         cls.MEMBERSHIP = WorkspaceMembership.objects.get(
             workspace=cls.SCOPE, user=cls.USER
+        )
+        OrganizationMembership.objects.create(
+            organization=cls.ORGANIZATION,
+            user=cls.USER,
+            role=OrganizationMembershipRole.MEMBER,
         )
 
         cls.PRIVATE_DATASET = cls.create_dataset("Private", shared=False)
@@ -194,13 +204,14 @@ class WorkspaceScopeAuditTest(GraphQLTestCase):
         usage = self.assertRecorded(TokenScopeVerdict.IN_SCOPE, {})
         self.assertEqual(usage.root_fields, ["workspace"])
 
-    def test_reaching_another_workspace_is_out_of_scope(self):
+    def test_reaching_another_workspace_is_blocked(self):
         response = self.query_with_token(WORKSPACE_QUERY, {"slug": self.OTHER.slug})
-        self.assertEqual(response["data"]["workspace"]["slug"], self.OTHER.slug)
+        self.assertIsNone(response["data"]["workspace"])
 
         usage = self.assertRecorded(
-            TokenScopeVerdict.OUT_OF_SCOPE, {str(self.OTHER.id): "none"}
+            TokenScopeVerdict.BLOCKED, {str(self.OTHER.id): "blocked"}
         )
+        self.assertTrue(usage.owner_has_access)
         event = SecurityEvent.objects.get(type=SecurityEventType.TOKEN_OUT_OF_SCOPE)
         self.assertEqual(
             (event.actor_id, event.workspace_id, event.target_id),
@@ -236,20 +247,21 @@ class WorkspaceScopeAuditTest(GraphQLTestCase):
             TokenScopeVerdict.CROSS_REACHABLE, {str(self.OTHER.id): "linked"}
         )
 
-    def test_dataset_of_another_workspace_is_out_of_scope(self):
-        self.query_with_token(DATASET_QUERY, {"id": str(self.PRIVATE_DATASET.id)})
-        self.assertRecorded(
-            TokenScopeVerdict.OUT_OF_SCOPE, {str(self.OTHER.id): "none"}
+    def test_dataset_of_another_workspace_is_blocked(self):
+        response = self.query_with_token(
+            DATASET_QUERY, {"id": str(self.PRIVATE_DATASET.id)}
         )
+        self.assertIsNone(response["data"]["dataset"])
+        self.assertRecorded(TokenScopeVerdict.BLOCKED, {str(self.OTHER.id): "blocked"})
 
     def test_every_object_of_a_multi_object_response_is_attributed(self):
         """The per-object short-circuit must not skip objects, only repeated fields."""
         response = self.query_with_token(
-            WORKSPACE_DATASETS_QUERY, {"slug": self.OTHER.slug}
+            WORKSPACE_DATASETS_QUERY, {"slug": self.SCOPE.slug}
         )
         items = response["data"]["workspace"]["datasets"]["items"]
         self.assertEqual(
-            {"linked", "private", "shared"}, {item["dataset"]["slug"] for item in items}
+            {"linked", "shared"}, {item["dataset"]["slug"] for item in items}
         )
         self.assertRecorded(
             TokenScopeVerdict.CROSS_REACHABLE, {str(self.OTHER.id): "linked"}
@@ -289,9 +301,7 @@ class WorkspaceScopeAuditTest(GraphQLTestCase):
 
         self.query_with_token(DATASET_VERSION_FILE_QUERY, {"id": str(file.id)})
 
-        self.assertRecorded(
-            TokenScopeVerdict.OUT_OF_SCOPE, {str(self.OTHER.id): "none"}
-        )
+        self.assertRecorded(TokenScopeVerdict.BLOCKED, {str(self.OTHER.id): "blocked"})
 
     def test_shared_dataset_read_from_its_source_workspace_is_cross_reachable(self):
         """The one documented cross-workspace SDK call: get_dataset(source_workspace_slug=...)."""
@@ -303,7 +313,7 @@ class WorkspaceScopeAuditTest(GraphQLTestCase):
             TokenScopeVerdict.CROSS_REACHABLE, {str(self.OTHER.id): "org_shared"}
         )
 
-    def test_pipeline_objects_of_another_workspace_are_out_of_scope(self):
+    def test_pipeline_objects_of_another_workspace_are_blocked(self):
         """Runs and versions carry no workspace of their own, so they are resolved through their pipeline."""
         for query, obj in (
             (PIPELINE_RUN_QUERY, self.PIPELINE_RUN),
@@ -313,21 +323,21 @@ class WorkspaceScopeAuditTest(GraphQLTestCase):
                 WorkspaceTokenUsage.objects.all().delete()
                 self.query_with_token(query, {"id": str(obj.id)})
                 self.assertRecorded(
-                    TokenScopeVerdict.OUT_OF_SCOPE, {str(self.OTHER.id): "none"}
+                    TokenScopeVerdict.BLOCKED, {str(self.OTHER.id): "blocked"}
                 )
 
-    def test_template_version_of_another_workspace_is_cross_reachable(self):
+    def test_template_version_of_another_workspace_is_not_an_attempt(self):
+        """Templates are published to everyone, so asking for one is no misuse."""
         self.query_with_token(
             PIPELINE_TEMPLATE_VERSION_QUERY, {"id": str(self.TEMPLATE_VERSION.id)}
         )
-        self.assertRecorded(
-            TokenScopeVerdict.CROSS_REACHABLE, {str(self.OTHER.id): "template"}
-        )
+        self.assertRecorded(TokenScopeVerdict.IN_SCOPE, {})
 
     def test_template_publishing_workspace_is_cross_reachable(self):
         response = self.query_with_token(PIPELINE_TEMPLATES_QUERY, {})
         [template] = response["data"]["pipelineTemplates"]["items"]
-        self.assertEqual(template["workspace"]["slug"], self.OTHER.slug)
+        self.assertEqual(template["code"], self.TEMPLATE.code)
+        self.assertIsNone(template["workspace"])
 
         self.assertRecorded(
             TokenScopeVerdict.CROSS_REACHABLE, {str(self.OTHER.id): "template"}
@@ -350,15 +360,27 @@ class TokenScopeSummaryTest(TestCase):
         cls.record(cls.ALICE, "identity", TokenScopeVerdict.IN_SCOPE, "session-2")
         cls.record(cls.BOB, "identity", TokenScopeVerdict.CROSS_REACHABLE, "session-3")
         cls.record(cls.BOB, "membership", TokenScopeVerdict.IN_SCOPE, "membership")
+        cls.TARGET = create_workspace(cls.ALICE, name="Target Workspace")
+        cls.record(
+            cls.ALICE,
+            "membership",
+            TokenScopeVerdict.BLOCKED,
+            "membership-alice",
+            root_fields=["pipelines"],
+            foreign_workspaces={str(cls.TARGET.id): "blocked"},
+            owner_has_access=True,
+            client="curl",
+        )
 
     @classmethod
-    def record(cls, user, token_type, verdict, fingerprint):
+    def record(cls, user, token_type, verdict, fingerprint, **kwargs):
         WorkspaceTokenUsage.objects.create(
             token_fingerprint=fingerprint,
             token_type=token_type,
             user=user,
             workspace=cls.WORKSPACE,
             verdict=verdict,
+            **kwargs,
         )
 
     def test_scope_summary_counts_tokens_by_what_they_were_issued_for(self):
@@ -366,17 +388,37 @@ class TokenScopeSummaryTest(TestCase):
 
         self.assertEqual(
             {
-                "tokens": 3,
-                "breaking": 1,
+                "tokens": 4,
+                "blocked": 1,
+                "leaving": 1,
                 "reaching": 1,
-                "requests": 5,
+                "requests": 6,
                 "out_of_scope_requests": 2,
+                "blocked_requests": 1,
             },
-            {key: value for key, value in summary.items() if key != "top_breaking"},
+            {
+                key: value
+                for key, value in summary.items()
+                if key not in ("top_leaving", "top_blocked")
+            },
         )
-        [top] = summary["top_breaking"]
+        [top] = summary["top_leaving"]
         self.assertEqual(top["user__email"], self.ALICE.email)
         self.assertEqual(top["requests"], 2)
+
+    def test_scope_summary_tells_what_blocked_tokens_tried(self):
+        [token] = WorkspaceTokenUsage.objects.scope_summary()["top_blocked"]
+        self.assertEqual(token["user__email"], self.ALICE.email)
+        self.assertEqual(token["targets"], [self.TARGET.slug])
+        self.assertEqual(token["root_fields"], ["pipelines"])
+        self.assertEqual(token["clients"], ["curl"])
+        self.assertTrue(token["owner_has_access"])
+
+    def test_admin_lists_the_blocked_tokens(self):
+        self.client.force_login(self.ALICE)
+        response = self.client.get("/admin/workspaces/workspacetokenusage/")
+        self.assertContains(response, "Blocked tokens")
+        self.assertContains(response, self.TARGET.slug)
 
     def test_scope_summary_of_no_requests(self):
         summary = WorkspaceTokenUsage.objects.none().scope_summary()
@@ -393,4 +435,4 @@ class TokenScopeSummaryTest(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context["summary"]["tokens"], 1)
-        self.assertContains(response, "Would break if scoped")
+        self.assertContains(response, "Blocked outside their workspace")

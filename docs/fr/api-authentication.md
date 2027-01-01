@@ -3,13 +3,13 @@
 </div>
 </div>
 
-OpenHEXA fournit une authentification basée sur JWT pour l'accès programmatique aux espaces de travail et à leurs ressources. Cela permet aux applications et services externes de s'authentifier et d'interagir avec les espaces de travail OpenHEXA en toute sécurité.
+OpenHEXA peut émettre des jetons JWT qui prouvent à des applications et services externes l'identité d'un utilisateur et son rôle dans un espace de travail. L'API d'OpenHEXA n'accepte pas ces jetons : ils sont destinés à vos services, qui les vérifient avec la clé publique d'OpenHEXA.
 
 ## Génération de jetons JWT
 
 ### Vue d'ensemble
 
-OpenHEXA peut émettre des jetons JWT (JSON Web Token) pour l'accès aux espaces de travail. Ces jetons contiennent des informations d'appartenance à l'espace de travail et des claims d'identité utilisateur, permettant aux services externes d'authentifier les requêtes API.
+OpenHEXA peut émettre des jetons JWT (JSON Web Token) pour l'accès aux espaces de travail. Ces jetons contiennent des informations d'appartenance à l'espace de travail et des claims d'identité utilisateur, permettant aux services externes d'authentifier les requêtes qu'ils reçoivent.
 
 ### Émettre un jeton d'espace de travail
 
@@ -30,6 +30,10 @@ mutation IssueWorkspaceToken($input: IssueWorkspaceTokenInput!) {
   }
 }
 ```
+
+**Qui peut en émettre un :**
+
+Vous devez être membre de l'espace de travail. Appelez la mutation soit depuis une session connectée, soit avec le jeton d'accès de l'espace de travail (celui utilisé par la CLI OpenHEXA), qui ne fonctionne que pour ce même espace de travail. Le jeton d'un serveur de notebooks ne peut pas être utilisé.
 
 **Paramètres d'entrée :**
 
@@ -86,7 +90,8 @@ La mutation peut renvoyer les erreurs suivantes :
 
 - `AUTH_UNAUTHENTICATED` - L'utilisateur n'est pas authentifié
 - `INPUT_INVALID` - workspaceId et workspaceSlug ont tous deux été fournis ou aucun
-- `WORKSPACE_NOT_FOUND` - L'espace de travail n'existe pas
+- `PERMISSION_DENIED` - La requête a été faite avec le jeton d'un serveur de notebooks
+- `WORKSPACE_NOT_FOUND` - L'espace de travail n'existe pas, ou n'est pas celui du jeton d'espace de travail utilisé pour la requête
 - `MEMBERSHIP_REQUIRED` - L'utilisateur n'est pas membre de l'espace de travail
 - `CONFIG_MISSING_PRIVATE_KEY` - La clé privée JWT n'est pas configurée sur le serveur
 - `ROLE_UNRESOLVED` - Le rôle de l'utilisateur dans l'espace de travail n'a pas pu être déterminé
@@ -196,8 +201,8 @@ openssl rsa -in private_key.pem -pubout -out public_key.pem
 
 Les jetons JWT sont utiles pour :
 
-- **Intégration API :** Authentifier les applications externes accédant à l'API GraphQL d'OpenHEXA
+- **Intégration API :** Permettre à l'API d'une application externe de reconnaître les utilisateurs d'OpenHEXA
 - **Communication service-à-service :** Permettre la communication sécurisée entre microservices
 - **Outils tiers :** Intégrer OpenHEXA avec des outils d'analyse ou de monitoring externes
-- **Clients personnalisés :** Construire des applications personnalisées qui interagissent avec les espaces de travail OpenHEXA
-- **Workflows automatisés :** Authentifier les scripts automatisés et les pipelines de données s'exécutant en dehors d'OpenHEXA
+- **Clients personnalisés :** Construire des applications personnalisées qui s'appuient sur les espaces de travail et les rôles d'OpenHEXA
+- **Workflows automatisés :** Authentifier les scripts automatisés et les pipelines de données auprès de vos propres services
