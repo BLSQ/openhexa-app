@@ -267,13 +267,6 @@ class Dataset(MetadataMixin, Base):
             self._persisted_public_slug = self.public_slug
 
             visibility = kwargs.get("visibility")
-            if (
-                visibility is None
-                and kwargs.get("shared_with_organization") is not None
-            ):
-                visibility = self._visibility_from_shared_with_organization(
-                    kwargs["shared_with_organization"]
-                )
 
             # Gating only on change: a client echoing back the current values does
             # not need the stricter permission. Claiming the permalink is a
@@ -302,18 +295,6 @@ class Dataset(MetadataMixin, Base):
                 self.visibility = visibility
 
             return self.save()
-
-    def _visibility_from_shared_with_organization(
-        self, shared: bool
-    ) -> DatasetVisibility:
-        """Map the deprecated boolean onto a visibility. Turning it on keeps a public
-        dataset public, since public already covers the organization.
-        """
-        if not shared:
-            return DatasetVisibility.WORKSPACE
-        if self.shared_with_organization:
-            return self.visibility
-        return DatasetVisibility.ORGANIZATION
 
     def claim_public_slug(self, slug: str):
         """Claim a slug chosen by the user, raising a ``ValidationError`` when it is

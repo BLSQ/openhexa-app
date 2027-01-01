@@ -1272,7 +1272,6 @@ type Dataset implements MetadataObject {
   Slug unique across the whole instance, used for permalinks. Only set once the dataset needs one.
   """
   publicSlug: String
-  sharedWithOrganization: Boolean! @deprecated(reason: "Use `visibility`.")
   slug: String!
   targetId: OpaqueID!
   updatedAt: DateTime!
@@ -4954,7 +4953,6 @@ input UpdateDatasetInput {
   The slug of the dataset's permalink. Requires the `share` permission and cannot be changed once set; derived from the dataset slug when making the dataset public without one.
   """
   publicSlug: String
-  sharedWithOrganization: Boolean @deprecated(reason: "Use `visibility`.")
 
   """
   Making the dataset PUBLIC, or taking it back, requires the `share` permission.

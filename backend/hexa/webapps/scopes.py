@@ -382,7 +382,6 @@ SCOPE_GRANTS: dict[str, ScopeGrant] = {
                     "version",
                     "latestVersion",
                     "links",
-                    "sharedWithOrganization",
                     "visibility",
                     "permissions",
                 },

@@ -1,14 +1,31 @@
+from functools import cache
 from unittest.mock import MagicMock, patch
 
+import httpx
 from django.test import SimpleTestCase
+from graphql import (
+    GraphQLBoolean,
+    GraphQLField,
+    GraphQLInputField,
+    GraphQLNonNull,
+    build_schema,
+    graphql_sync,
+    parse,
+    print_schema,
+    validate,
+)
 
+from config.schema import schema as openhexa_schema
 from hexa.workspace_copier.endpoints import Endpoint
 from hexa.workspace_copier.options import CopyOptions
 from hexa.workspace_copier.progress import NullReporter
+from hexa.workspace_copier.resources import datasets as datasets_module
 from hexa.workspace_copier.resources.datasets import (
     DatasetsCopier,
+    _apply_sharing,
     _assign_target_names,
     _copy_versions,
+    _fetch_source_detail,
     _list_source_datasets,
     _relative_uri,
     _select_versions,
@@ -23,7 +40,7 @@ def _detail(slug="my-dataset", **overrides):
         "slug": slug,
         "name": slug,
         "description": "",
-        "sharedWithOrganization": False,
+        "visibility": "WORKSPACE",
         "latestVersion": {"id": "sv-2", "name": "v2", "changelog": ""},
     }
     detail.update(overrides)
@@ -109,6 +126,33 @@ class DatasetsCopierTest(SimpleTestCase):
         self.assertTrue(any("bad-one" in w for w in self.result.datasets.warnings))
 
     @patch("hexa.workspace_copier.resources.datasets._copy_versions")
+    @patch("hexa.workspace_copier.resources.datasets._create_on_target")
+    @patch("hexa.workspace_copier.resources.datasets._fetch_source_detail")
+    @patch("hexa.workspace_copier.resources.datasets._list_target_slugs")
+    @patch("hexa.workspace_copier.resources.datasets._list_source_datasets")
+    def test_network_error_does_not_abort_the_other_datasets(
+        self, mock_list, mock_target_slugs, mock_detail, mock_create, mock_versions
+    ):
+        mock_list.return_value = [
+            ("sd-1", "bad-one", "bad-one"),
+            ("sd-2", "good-one", "good-one"),
+        ]
+        mock_target_slugs.return_value = set()
+        mock_detail.side_effect = [
+            httpx.ConnectTimeout("timed out"),
+            _detail("good-one"),
+        ]
+        mock_create.return_value = ("td-2", "good-one")
+        mock_versions.return_value = ["v2"]
+
+        DatasetsCopier().copy(self.source, self.target, self.result, NullReporter())
+
+        self.assertEqual(self.result.datasets.failed, ["bad-one"])
+        self.assertEqual(self.result.datasets.created, [("good-one", ["v2"])])
+        self.assertEqual(len(self.result.datasets.warnings), 1)
+        self.assertIn("timed out", self.result.datasets.warnings[0])
+
+    @patch("hexa.workspace_copier.resources.datasets._copy_versions")
     @patch("hexa.workspace_copier.resources.datasets._apply_sharing")
     @patch("hexa.workspace_copier.resources.datasets._create_on_target")
     @patch("hexa.workspace_copier.resources.datasets._fetch_source_detail")
@@ -133,6 +177,240 @@ class DatasetsCopierTest(SimpleTestCase):
 
         self.assertEqual(self.result.datasets.created, [("empty", [])])
         self.assertEqual(mock_versions.call_args.args[4], [])
+
+
+@cache
+def _server_schema(legacy=False):
+    """OpenHEXA's schema without its resolvers. A ``legacy`` server is older than
+    5.22.0: it has ``sharedWithOrganization`` instead of ``visibility``.
+    """
+    schema = build_schema(print_schema(openhexa_schema))
+    if legacy:
+        dataset = schema.type_map["Dataset"].fields
+        update_input = schema.type_map["UpdateDatasetInput"].fields
+        del dataset["visibility"], update_input["visibility"]
+        dataset["sharedWithOrganization"] = GraphQLField(GraphQLNonNull(GraphQLBoolean))
+        update_input["sharedWithOrganization"] = GraphQLInputField(GraphQLBoolean)
+    return schema
+
+
+def _server_gql(legacy, root):
+    """A ``gql`` that runs queries on ``root``, refusing the fields the server does
+    not know with the errors a real one returns.
+    """
+
+    def run(_client, query, variables=None, operation_name=None):
+        result = graphql_sync(
+            _server_schema(legacy),
+            query,
+            root,
+            variable_values=variables,
+            operation_name=operation_name,
+        )
+        if result.errors:
+            raise GraphQLError("; ".join(e.message for e in result.errors))
+        return result.data
+
+    return run
+
+
+CURRENT_SERVER = False
+LEGACY_SERVER = True
+GQL = "hexa.workspace_copier.resources.datasets.gql"
+
+
+class DatasetSharingTest(SimpleTestCase):
+    def _fetch(self, server, **fields):
+        dataset = {"id": "sd-1", "slug": "ds", "name": "ds", **fields}
+        with patch(GQL, _server_gql(server, {"dataset": dataset})):
+            return _fetch_source_detail(MagicMock(), "sd-1")
+
+    def _share(self, server, visibility, update=None):
+        calls, result = [], DatasetsResult()
+
+        def update_dataset(_info, input):
+            calls.append(input)
+            return update or {"success": True, "errors": []}
+
+        with patch(GQL, _server_gql(server, {"updateDataset": update_dataset})):
+            _apply_sharing(MagicMock(), "td-1", _detail(visibility=visibility), result)
+        return calls, result.warnings
+
+    def test_visibility_is_read_from_the_source(self):
+        detail = self._fetch(CURRENT_SERVER, visibility="PUBLIC")
+        self.assertEqual(detail["visibility"], "PUBLIC")
+
+    def test_legacy_source_flag_is_converted(self):
+        for shared, visibility in [(True, "ORGANIZATION"), (False, "WORKSPACE")]:
+            with self.subTest(shared=shared):
+                detail = self._fetch(LEGACY_SERVER, sharedWithOrganization=shared)
+                self.assertEqual(detail["visibility"], visibility)
+                self.assertNotIn("sharedWithOrganization", detail)
+
+    def test_public_dataset_is_only_shared_with_the_organization(self):
+        for visibility in ("ORGANIZATION", "PUBLIC"):
+            with self.subTest(visibility=visibility):
+                calls, warnings = self._share(CURRENT_SERVER, visibility)
+                self.assertEqual(
+                    calls, [{"datasetId": "td-1", "visibility": "ORGANIZATION"}]
+                )
+                self.assertEqual(warnings, [])
+
+    def test_workspace_dataset_is_not_shared(self):
+        self.assertEqual(self._share(CURRENT_SERVER, "WORKSPACE"), ([], []))
+
+    def test_legacy_target_receives_the_flag(self):
+        for visibility in ("ORGANIZATION", "PUBLIC"):
+            with self.subTest(visibility=visibility):
+                calls, warnings = self._share(LEGACY_SERVER, visibility)
+                self.assertEqual(
+                    calls, [{"datasetId": "td-1", "sharedWithOrganization": True}]
+                )
+                self.assertEqual(warnings, [])
+
+    def test_refused_sharing_is_a_warning(self):
+        for server in (CURRENT_SERVER, LEGACY_SERVER):
+            with self.subTest(legacy=server):
+                _, warnings = self._share(
+                    server,
+                    "ORGANIZATION",
+                    update={"success": False, "errors": ["PERMISSION_DENIED"]},
+                )
+                self.assertEqual(len(warnings), 1)
+                self.assertIn("PERMISSION_DENIED", warnings[0])
+
+    def test_unrelated_error_is_a_warning_and_not_retried(self):
+        for error in (GraphQLError("HTTP 500"), httpx.ReadTimeout("timed out")):
+            with self.subTest(error=error), patch(GQL, side_effect=error) as mock_gql:
+                result = DatasetsResult()
+                _apply_sharing(
+                    MagicMock(), "td-1", _detail(visibility="ORGANIZATION"), result
+                )
+                self.assertEqual(mock_gql.call_count, 1)
+                self.assertEqual(len(result.warnings), 1)
+                self.assertIn(str(error), result.warnings[0])
+
+    def test_failed_legacy_retry_is_a_warning(self):
+        unsupported = GraphQLError(
+            "Field 'visibility' is not defined by type 'UpdateDatasetInput'."
+        )
+        for error in (GraphQLError("HTTP 500"), httpx.ReadTimeout("timed out")):
+            with (
+                self.subTest(error=error),
+                patch(GQL, side_effect=[unsupported, error]) as mock_gql,
+            ):
+                result = DatasetsResult()
+                _apply_sharing(
+                    MagicMock(), "td-1", _detail(visibility="ORGANIZATION"), result
+                )
+                self.assertEqual(mock_gql.call_count, 2)
+                self.assertEqual(len(result.warnings), 1)
+                self.assertIn(str(error), result.warnings[0])
+
+    @patch(GQL, side_effect=GraphQLError("HTTP 500"))
+    def test_unrelated_source_error_is_not_retried(self, mock_gql):
+        with self.assertRaises(GraphQLError):
+            _fetch_source_detail(MagicMock(), "sd-1")
+        self.assertEqual(mock_gql.call_count, 1)
+
+
+class DatasetQueriesTest(SimpleTestCase):
+    def test_queries_match_the_schema(self):
+        queries = {
+            name: value
+            for name, value in vars(datasets_module).items()
+            if name.endswith(("_QUERY", "_MUTATION"))
+        }
+        self.assertIn("LEGACY_DATASET_DETAIL_QUERY", queries)
+        for name, query in queries.items():
+            with self.subTest(query=name):
+                schema = _server_schema(legacy=name.startswith("LEGACY_"))
+                self.assertEqual(validate(schema, parse(query)), [])
+
+
+class CopyAcrossServerVersionsTest(SimpleTestCase):
+    """Whole copies of a dataset without files, only the servers being simulated."""
+
+    def _copy(self, source_server, target_server, **sharing):
+        version = {"id": "sv-1", "name": "v1", "changelog": ""}
+        dataset = {
+            "id": "sd-1",
+            "slug": "my-dataset",
+            "name": "My Dataset",
+            "description": "About my dataset",
+            "workspace": {"slug": "src"},
+            "latestVersion": version,
+            **sharing,
+        }
+        source_root = {
+            "workspace": {
+                "datasets": {"totalPages": 1, "items": [{"dataset": dataset}]}
+            },
+            "dataset": dataset,
+            "datasetVersion": {"files": {"totalPages": 0, "items": []}},
+        }
+        creations, updates = [], []
+
+        def create_dataset(_info, input):
+            creations.append(input)
+            return {
+                "success": True,
+                "errors": [],
+                "dataset": {"id": "td-1", "slug": "my-dataset"},
+            }
+
+        def update_dataset(_info, input):
+            updates.append(input)
+            return {"success": True, "errors": []}
+
+        target_root = {
+            "workspace": {"datasets": {"totalPages": 0, "items": []}},
+            "createDataset": create_dataset,
+            "updateDataset": update_dataset,
+            "createDatasetVersion": {
+                "success": True,
+                "errors": [],
+                "version": {"id": "tv-1", "name": "v1"},
+            },
+        }
+        source = Endpoint(MagicMock(), "src")
+        target = Endpoint(MagicMock(), "tgt")
+        servers = {
+            id(source.client): _server_gql(source_server, source_root),
+            id(target.client): _server_gql(target_server, target_root),
+        }
+        result = CopyResult()
+        with patch(GQL, lambda client, *args: servers[id(client)](client, *args)):
+            DatasetsCopier().copy(source, target, result, NullReporter())
+
+        self.assertEqual(result.datasets.failed, [])
+        self.assertEqual(result.datasets.warnings, [])
+        self.assertEqual(result.datasets.created, [("my-dataset", ["v1"])])
+        self.assertEqual(
+            creations,
+            [
+                {
+                    "workspaceSlug": "tgt",
+                    "name": "My Dataset",
+                    "description": "About my dataset",
+                }
+            ],
+        )
+        return updates
+
+    def test_current_to_current(self):
+        updates = self._copy(CURRENT_SERVER, CURRENT_SERVER, visibility="PUBLIC")
+        self.assertEqual(updates, [{"datasetId": "td-1", "visibility": "ORGANIZATION"}])
+
+    def test_legacy_to_current(self):
+        updates = self._copy(LEGACY_SERVER, CURRENT_SERVER, sharedWithOrganization=True)
+        self.assertEqual(updates, [{"datasetId": "td-1", "visibility": "ORGANIZATION"}])
+
+    def test_current_to_legacy(self):
+        updates = self._copy(CURRENT_SERVER, LEGACY_SERVER, visibility="ORGANIZATION")
+        self.assertEqual(
+            updates, [{"datasetId": "td-1", "sharedWithOrganization": True}]
+        )
 
 
 class ListSourceDatasetsTest(SimpleTestCase):
