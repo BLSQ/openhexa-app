@@ -55,7 +55,11 @@ def check_can_duplicate(user: User, slug: str, organization_id=None) -> Workspac
     workspace = workspaces.select_related("organization").first()
     if workspace is None:
         raise DuplicateRefused("WORKSPACE_NOT_FOUND")
-    if not user.has_perm("workspaces.duplicate_workspace", workspace):
+    if not (
+        user.has_perm("workspaces.duplicate_workspace", workspace)
+        # Checked here too: superusers skip the permission function that requires it.
+        and user.has_perm("user_management.create_workspace", workspace.organization)
+    ):
         raise DuplicateRefused("PERMISSION_DENIED")
     if workspace.organization.is_workspaces_limit_reached():
         raise DuplicateRefused("WORKSPACES_LIMIT_REACHED")

@@ -110,7 +110,7 @@ class DatasourceQuerySet(BaseQuerySet):
         query_object: models.Q,
         *,
         return_all_if_superuser: bool = True,
-    ) -> models.QuerySet:
+    ) -> typing.Self:
         # override default base filtering system, support public flag for
         # all datasources
         return super()._filter_for_user_and_query_object(

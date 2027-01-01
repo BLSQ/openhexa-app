@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import typing
 import uuid
 
 from django.contrib.auth.models import AnonymousUser
@@ -72,11 +73,12 @@ class BaseQuerySet(models.QuerySet):
         return_all_if_superuser: bool = True,
         return_all_if_organization_admin_or_owner: bool = False,
         organization_path: str = "workspace__organization",
-    ) -> models.QuerySet:
+    ) -> typing.Self:
         """Helper method useful to keep consistency in access control management within models:
 
         1. Inactive users (including anonymous users) will get an empty queryset
-        2. Superusers will get the full, unfiltered queryset (unless return_all_if_superuser is set to False)
+        2. Superusers will get the full, unfiltered queryset (unless return_all_if_superuser is set to False,
+           or they use a workspace token: it stays confined to its workspace)
         3. Organization admins/owners will get assets from their organization (if return_all_if_organization_admin_or_owner is True)
         4. Regular, authenticated users will get the queryset filtered using the query_object argument
 
@@ -87,7 +89,11 @@ class BaseQuerySet(models.QuerySet):
         """
         if not user.is_authenticated:
             return self.none()
-        elif return_all_if_superuser and user.is_superuser:
+        elif (
+            return_all_if_superuser
+            and user.is_superuser
+            and not isinstance(user, user_management_models.WorkspaceTokenPrincipal)
+        ):
             return self.all()
 
         if return_all_if_organization_admin_or_owner and user.is_authenticated:
@@ -106,6 +112,16 @@ class BaseQuerySet(models.QuerySet):
             query_object = query_object | org_admin_query
 
         return self.filter(query_object).distinct()
+
+    def confine_workspace_token(self, principal, workspace_path: str = "workspace"):
+        """Keep only what belongs to the token's workspace, when a workspace token asks.
+
+        For querysets that select by person rather than through
+        Workspace.objects.filter_for_user, which already confines it.
+        """
+        if isinstance(principal, user_management_models.WorkspaceTokenPrincipal):
+            return self.filter(**{f"{workspace_path}__in": principal.workspace_ids})
+        return self
 
     def exclude_ai_blocked(self, principal, workspace_path: str = "workspace"):
         """Leave out what workspaces whose admins blocked AI own, when an AI asks.

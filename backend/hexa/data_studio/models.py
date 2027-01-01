@@ -24,7 +24,6 @@ from hexa.git.exceptions import GitError
 from hexa.git.mixins import GitOrg, GitRepoMixin
 from hexa.git.naming import build_repo_name
 from hexa.user_management.models import (
-    AIPrincipal,
     ServicePrincipal,
     User,
     UserInterface,
@@ -87,11 +86,11 @@ class SavedQueryQuerySet(BaseQuerySet, SoftDeleteQuerySet):
         # Service principals (pipeline runs, webapps) impersonate a workspace rather
         # than a person, so they never own a private query - a deliberate call for
         # PrivateWebappUser, whose real User row `created_by` would match and which
-        # WorkspaceQuerySet does treat as a person. An AI principal is the exception: it
-        # acts for its person, who must keep seeing their own private queries (still
-        # confined to the principal's workspaces).
+        # WorkspaceQuerySet does treat as a person. The exceptions declare
+        # `reaches_private_content`: they act for their person, who must keep seeing
+        # their own private queries (still confined to the principal's workspaces).
         if isinstance(user, User) and (
-            not isinstance(user, ServicePrincipal) or isinstance(user, AIPrincipal)
+            not isinstance(user, ServicePrincipal) or user.reaches_private_content
         ):
             accessible |= models.Q(created_by=user)
 

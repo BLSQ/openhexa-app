@@ -6,7 +6,12 @@ from django.urls import reverse
 from hexa.core.test import TestCase
 from hexa.notebooks.models import NotebookSession
 from hexa.user_management.models import User
-from hexa.workspaces.authentication import NotebookToken, WorkspaceToken
+from hexa.workspaces.authentication import (
+    IdentityToken,
+    MembershipToken,
+    NotebookToken,
+    WorkspaceToken,
+)
 from hexa.workspaces.tests.testutils import create_workspace
 
 
@@ -107,6 +112,26 @@ class ViewsTest(TestCase):
             ),
             fetch_redirect_response=False,
         )
+
+    def test_credentials_refuse_every_kind_of_workspace_token(self):
+        workspace = create_workspace(self.USER_JANE, name="Workspace")
+        membership = workspace.workspacemembership_set.get(user=self.USER_JANE)
+        session, key = NotebookSession.objects.start(
+            user=self.USER_JANE, workspace=workspace
+        )
+        for token in (
+            MembershipToken(membership),
+            IdentityToken(self.USER_JANE, workspace),
+            NotebookToken(session, key),
+        ):
+            for view in ("credentials", "default-credentials"):
+                with self.subTest(token=token.TYPE, view=view):
+                    response = self.client.post(
+                        reverse(f"notebooks:{view}"),
+                        HTTP_AUTHORIZATION=f"Bearer {token.sign()}",
+                    )
+                    self.assertEqual(403, response.status_code)
+                    self.assertEqual({}, response.json())
 
 
 @override_settings(HUB_API_TOKEN="hub-secret")

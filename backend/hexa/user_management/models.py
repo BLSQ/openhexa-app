@@ -97,9 +97,12 @@ class ServicePrincipal:
     the person's access with "everything in my workspaces" is therefore for
     non-personal principals only (see is_non_personal_principal); one acting for
     a person starts from the person's result and only narrows it to its
-    workspace_ids. hexa.core.tests.test_ai_access_ceiling checks this for every
+    workspace_ids. hexa.core.tests.test_access_ceiling checks this for every
     filter_for_user.
     """
+
+    # Whether it also reaches what only its person can see (ex. their private queries)
+    reaches_private_content = False
 
     @property
     def real_user(self) -> User | None:
@@ -119,6 +122,17 @@ class AIPrincipal(ServicePrincipal):
     workspace whose admins blocked AI, even when it is shared into one of their
     workspaces: see BaseQuerySet.exclude_ai_blocked.
     """
+
+    reaches_private_content = True
+
+
+class WorkspaceTokenPrincipal(ServicePrincipal):
+    """Marker mixin for the principal behind a workspace token (WorkspaceTokenUser).
+
+    It lets code that cannot import WorkspaceTokenUser recognize one.
+    """
+
+    reaches_private_content = True
 
 
 def is_non_personal_principal(principal) -> bool:
@@ -422,10 +436,9 @@ class Organization(Base, SoftDeletedModel):
         return obj
 
     def filter_workspaces_for_user(self, user):
-        workspaces = self.workspaces.exclude(archived=True)
-        if user.has_perm("user_management.has_admin_privileges", self):
-            return workspaces
-        return workspaces.filter(members=user)
+        from hexa.workspaces.models import Workspace
+
+        return self.workspaces.filter(pk__in=Workspace.objects.filter_for_user(user))
 
     @property
     def active_subscription(self):

@@ -25,7 +25,7 @@ class ConversationQuerySet(BaseQuerySet, SoftDeleteQuerySet):
         return self._filter_for_user_and_query_object(
             user,
             models.Q(user=user, workspace__members=user),
-        )
+        ).confine_workspace_token(user)
 
 
 class ConversationManager(DefaultSoftDeletedManager):

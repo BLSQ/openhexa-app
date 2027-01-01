@@ -14,6 +14,8 @@ from hexa.mcp.models import MCPConnection, MCPUser
 from hexa.mcp.tests.testutils import all_tool_names
 from hexa.pipeline_templates.models import PipelineTemplate, PipelineTemplateVersion
 from hexa.pipelines.models import Pipeline, PipelineVersion
+from hexa.plugins.connector_s3.models import Bucket
+from hexa.shortcuts.models import Shortcut
 from hexa.user_management.models import (
     Organization,
     OrganizationMembership,
@@ -27,7 +29,9 @@ from hexa.workspaces.models import (
     Workspace,
     WorkspaceMembership,
     WorkspaceMembershipRole,
+    WorkspaceTokenUser,
 )
+from hexa.workspaces.ownership import dataset_id_of, workspace_id_of
 from hexa.workspaces.tests.testutils import create_workspace
 
 
@@ -43,11 +47,11 @@ def querysets_filtered_for_user():
     ]
 
 
-class AIAccessCeilingTest(TestCase):
-    """An AI principal never reaches anything its person cannot, whatever an MCP
-    connection is granted and wherever an assistant conversation runs: for every
-    filter_for_user, the MCPUser's and the AssistantUser's results are subsets of
-    the person's. The fixture covers the cases that differ by kind of access:
+class AccessCeilingTest(TestCase):
+    """A principal acting for a person never reaches anything that person cannot,
+    whatever an MCP connection is granted, wherever an assistant conversation runs and
+    whichever workspace a token is for: for every filter_for_user, the principal's
+    results are subsets of the person's. The fixture covers the cases that differ by kind of access:
     organization members and non-members, admins, viewers, superusers, and data
     that is linked, shared with an organization, private or shared.
     """
@@ -97,6 +101,12 @@ class AIAccessCeilingTest(TestCase):
                 content="SELECT 1",
                 visibility=visibility,
             )
+
+        Bucket.objects.create(name="legacy-bucket")
+        for person in (cls.SUPERUSER, cls.WORKSPACE_EDITOR, cls.ORG_MEMBER):
+            for workspace in (cls.W1, cls.W2, cls.W3):
+                Conversation.objects.create(user=person, workspace=workspace)
+                Webapp.objects.get(workspace=workspace).add_to_shortcuts(person)
 
         cls.APPLICATION = Application.objects.create(
             name="Claude",
@@ -182,6 +192,71 @@ class AIAccessCeilingTest(TestCase):
 
     def test_an_assistant_user_never_reaches_more_than_its_person(self):
         self.assert_never_reaches_more_than_its_person(self.assistant_user)
+
+    def test_a_workspace_token_never_reaches_more_than_its_person(self):
+        self.assert_never_reaches_more_than_its_person(
+            lambda user: WorkspaceTokenUser.from_user(user, self.W1)
+        )
+
+    def test_a_workspace_token_stays_in_its_workspace(self):
+        """Besides what its workspace owns, it only reaches the datasets that are linked
+        to it or shared with its organization, and that organization.
+        """
+        shared_dataset = Dataset.objects.get(workspace=self.W2)
+        linked_dataset = Dataset.objects.get(workspace=self.W1)
+        for user in (self.SUPERUSER, self.ORG_ADMIN, self.WORKSPACE_EDITOR):
+            for workspace, organization, datasets in (
+                (self.W1, self.ORG, {shared_dataset.id}),
+                (self.W3, self.OTHER_ORG, {linked_dataset.id}),
+            ):
+                token_user = WorkspaceTokenUser.from_user(user, workspace)
+                for model, manager in querysets_filtered_for_user():
+                    try:
+                        reached = list(manager.filter_for_user(token_user))
+                    except NotImplementedError:
+                        continue
+                    outside = [
+                        obj
+                        for obj in reached
+                        if workspace_id_of(obj) != workspace.id
+                        and dataset_id_of(obj) not in datasets
+                        and obj != organization
+                    ]
+                    with self.subTest(
+                        person=user.email,
+                        workspace=workspace.slug,
+                        model=model._meta.label,
+                    ):
+                        self.assertEqual([], outside)
+
+    def test_a_workspace_token_keeps_what_is_personal_in_its_workspace(self):
+        token_user = WorkspaceTokenUser.from_user(self.WORKSPACE_EDITOR, self.W1)
+        self.assertTrue(
+            SavedQuery.objects.filter_for_user(token_user)
+            .filter(
+                created_by=self.WORKSPACE_EDITOR,
+                visibility=SavedQueryVisibility.PRIVATE,
+            )
+            .exists()
+        )
+        for model in (Conversation, Shortcut):
+            self.assertEqual(
+                [self.W1.id],
+                list(
+                    model.objects.filter_for_user(token_user).values_list(
+                        "workspace_id", flat=True
+                    )
+                ),
+            )
+
+    def test_a_workspace_token_finds_only_its_workspace_by_slug(self):
+        slugs = [self.W1.slug, self.W2.slug, self.W3.slug]
+        for user in (self.SUPERUSER, self.WORKSPACE_EDITOR):
+            token_user = WorkspaceTokenUser.from_user(user, self.W1)
+            self.assertEqual(
+                [self.W1],
+                list(Workspace.objects.filter_for_workspace_slugs(token_user, slugs)),
+            )
 
     def assert_never_reaches_more_than_its_person(self, principal_for):
         people = (
