@@ -1,5 +1,17 @@
 # Changelog
 
+## [5.28.0](https://github.com/BLSQ/openhexa-app/compare/5.27.1...5.28.0) (2027-01-01)
+
+
+### Features
+
+* workspace scoped tokens step 1 - groundwork (HEXA-1972) ([#2425](https://github.com/BLSQ/openhexa-app/issues/2425)) ([8dfc0d5](https://github.com/BLSQ/openhexa-app/commit/8dfc0d5b0fffe878aba74c4d635fa9edb65d2bc8))
+
+
+### Bug Fixes
+
+* **frontend:** make req.query writable for Next.js API routes ([#2424](https://github.com/BLSQ/openhexa-app/issues/2424)) ([1fee9ea](https://github.com/BLSQ/openhexa-app/commit/1fee9eaa592ab28df9d5a7570b018f8d33c55421))
+
 ## [5.27.1](https://github.com/BLSQ/openhexa-app/compare/5.27.0...5.27.1) (2026-12-24)
 
 
